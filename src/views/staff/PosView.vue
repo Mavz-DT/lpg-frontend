@@ -46,11 +46,19 @@ function toggleDelivery() {
   if (d.enabled) {
     if (!d.address) d.address = form.customer?.address || "";
     if (!d.contact) d.contact = form.customer?.contactNumber || "";
-    if (form.deliveryFee === "" && settings.value.defaultDeliveryFee) form.deliveryFee = settings.value.defaultDeliveryFee;
+    // Fee: ang sa huling delivery ng customer (kung meron), kung wala ay ang default
+    const fee = prefillInfo.value?.deliveryFee || settings.value.defaultDeliveryFee;
+    if (form.deliveryFee === "" && fee) { form.deliveryFee = fee; autoFee = fee; }
     form.paymentMode = "COD";
     if (!riders.value.length) api.get("/deliveries/riders").then((r) => { riders.value = r.data; }).catch(() => {});
-  } else if (form.paymentMode === "COD") form.paymentMode = "PAID";
+  } else {
+    if (form.paymentMode === "COD") form.paymentMode = "PAID";
+    // In-off ang delivery: alisin ang fee na awtomatikong nilagay (hindi ang manu-manong tinype)
+    if (autoFee !== null && Number(form.deliveryFee) === Number(autoFee)) form.deliveryFee = "";
+    autoFee = null;
+  }
 }
+let autoFee = null;
 watch(() => form.customer?._id, () => {
   if (!form.delivery.enabled) return;
   form.delivery.address = form.customer?.address || "";
@@ -88,6 +96,11 @@ function onProductOrType(l) {
   l.prefilled = false;
   if (!typesFor(l).includes(l.lineType)) l.lineType = typesFor(l)[1] || "REFILL";
   if (l.lineType !== "SWAP") { l.emptyProductId = ""; l.swapFee = ""; }
+  // Kapag napalitan ang product (hal. galing sa auto-fill), huwag iwan ang empty na hindi na pwede —
+  // nakatago na ang select nito kaya hindi na maitatama ng cashier
+  else if (l.emptyProductId && !emptyOptions(l).some((p) => String(p._id) === String(l.emptyProductId))) {
+    l.emptyProductId = ""; l.swapFee = "";
+  }
 }
 const addLine = () => form.lines.push(blankLine());
 const removeLine = (i) => { form.lines.splice(i, 1); if (!form.lines.length) addLine(); };
@@ -110,8 +123,9 @@ watch(() => form.customer?._id, async (id) => {
       }));
     if (!lines.length) return;
     form.lines = lines;
-    if (data.deliveryFee && settings.value.enableDelivery) form.deliveryFee = data.deliveryFee;
-    prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate };
+    // HINDI kinokopya ang delivery fee dito — naisisingil ito sa benta sa counter nang hindi napapansin.
+    // Ilalagay lang ito kapag in-on ang Delivery (toggleDelivery).
+    prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate, deliveryFee: data.deliveryFee || 0 };
   } catch { /* hayaan — manual na lang */ }
 });
 // Babala: mas mababa ang presyo ng huling order kaysa sa kasalukuyang list price
@@ -225,6 +239,7 @@ function reset() {
     delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
   });
   prefillInfo.value = null;
+  autoFee = null;
   quote.value = null;
   saveErr.value = "";
   loadProducts();

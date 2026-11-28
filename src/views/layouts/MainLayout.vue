@@ -5,7 +5,8 @@ import { useAuthStore } from "../../stores/auth.js";
 import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import HelpCenter from "../../components/HelpCenter.vue";
-import { canInstall, promptInstall } from "../../pwa.js";
+import InstallGuide from "../../components/InstallGuide.vue";
+import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 
 const pwOpen = ref(false);
@@ -50,7 +51,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         </div>
       </div>
       <div class="ms-auto d-flex align-items-center gap-2">
-        <button v-if="canInstall" class="btn btn-sm btn-light" aria-label="Install App" title="Install App" @click="promptInstall"><i class="bi bi-download"></i></button>
+        <button v-if="canInstall || manualInstall" class="btn btn-sm btn-light" aria-label="Install App" title="Install App" @click="onInstallClick"><i class="bi bi-download"></i></button>
         <span class="badge bg-light text-primary" style="font-size: 0.65rem;">{{ auth.username }} · {{ auth.role }}</span>
         <button class="btn btn-sm btn-outline-light" aria-label="Logout" @click="logout">
           <i class="bi bi-box-arrow-left"></i>
@@ -97,7 +98,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
           <i class="bi bi-fire me-2"></i>{{ auth.businessName || "LPG Management System" }}
         </h6>
         <div class="d-flex align-items-center gap-3">
-          <button v-if="canInstall" class="btn btn-sm btn-outline-primary" @click="promptInstall"><i class="bi bi-download me-1"></i>Install App</button>
+          <button v-if="canInstall || manualInstall" class="btn btn-sm btn-outline-primary" @click="onInstallClick"><i class="bi bi-download me-1"></i>Install App</button>
           <small class="text-muted">{{ today }}</small>
         </div>
       </div>
@@ -108,6 +109,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
     <HelpCenter />
+    <InstallGuide v-if="installGuideOpen" @close="installGuideOpen = false" />
 
     <!-- Impersonation banner (✅ Phase 6a) -->
     <div v-if="auth.impersonating" class="imp-banner shadow">

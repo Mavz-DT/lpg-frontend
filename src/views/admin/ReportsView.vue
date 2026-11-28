@@ -104,6 +104,8 @@ const COLUMNS = {
     { key: "pc", label: "Bayad: Cash", type: "money", get: (r) => r.payments?.CASH },
     { key: "pg", label: "Bayad: GCash", type: "money", get: (r) => r.payments?.GCASH },
     { key: "pb", label: "Bayad: Bank", type: "money", get: (r) => r.payments?.BANK },
+    // Kasama sa "Cash sa kaha" ang naiabot ng rider — dapat makita para sumakto ang row
+    { key: "remitted", label: "Remit ng rider", type: "money" },
     { key: "cashRefund", label: "Refund (cash)", type: "money" },
     { key: "cashOnHand", label: "Cash sa kaha", type: "money" },
     { key: "newCredit", label: "Bagong utang", type: "money" },
