@@ -78,6 +78,8 @@ export const useAuthStore = defineStore("auth", () => {
   const logout = async (type = "LOGOUT") => {
     const t = token.value || localStorage.getItem("token");
     clearSession();
+    ["sa_token", "sa_user", "sa_expiresAt", "impersonating"].forEach((k) => localStorage.removeItem(k));
+    impersonating.value = null;
     if (t) {
       try { await api.post("/auth/logout-session", { token: t, type }); } catch { /* ok lang */ }
     }
@@ -93,8 +95,39 @@ export const useAuthStore = defineStore("auth", () => {
     );
   };
 
+  // ===== Impersonation ("View as", ✅ Phase 6a) =====
+  // Naka-backup ang session ng SuperAdmin habang naka-impersonate; ibinabalik sa "Bumalik".
+  const SA_KEYS = { token: "sa_token", user: "sa_user", expiresAt: "sa_expiresAt" };
+  const readImp = () => { try { return JSON.parse(localStorage.getItem("impersonating") || "null"); } catch { return null; } };
+  const impersonating = ref(readImp());
+
+  const startImpersonation = (data) => {
+    localStorage.setItem(SA_KEYS.token, token.value);
+    localStorage.setItem(SA_KEYS.user, JSON.stringify(user.value));
+    localStorage.setItem(SA_KEYS.expiresAt, expiresAt.value);
+    const info = { businessName: data.user.tenant?.businessName, username: data.user.username, role: data.user.role, by: data.user.impersonatedBy };
+    localStorage.setItem("impersonating", JSON.stringify(info));
+    impersonating.value = info;
+    setSession(data);
+  };
+  // Ibalik ang session ng SuperAdmin. false kapag wala nang (o expired na) SA session.
+  const stopImpersonation = () => {
+    const t = localStorage.getItem(SA_KEYS.token);
+    const u = localStorage.getItem(SA_KEYS.user);
+    const e = localStorage.getItem(SA_KEYS.expiresAt);
+    Object.values(SA_KEYS).forEach((k) => localStorage.removeItem(k));
+    localStorage.removeItem("impersonating");
+    impersonating.value = null;
+    if (!t || !e || Date.now() >= new Date(e).getTime()) { clearSession(); return false; }
+    setSession({ token: t, user: JSON.parse(u), expiresAt: e });
+    return true;
+  };
+
   // Linisin ang lumang session sa pagbukas ng app (lampas na sa 3 AM)
-  if (token.value && isExpired.value) clearSession();
+  if (token.value && isExpired.value) {
+    if (impersonating.value) stopImpersonation();
+    else clearSession();
+  }
 
   return {
     token, user, expiresAt,
@@ -102,5 +135,6 @@ export const useAuthStore = defineStore("auth", () => {
     isSuperAdmin, isAdmin, isStaff, isRider,
     enabledMenus, tenant, slug, businessName, settings,
     canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession,
+    impersonating, startImpersonation, stopImpersonation,
   };
 });

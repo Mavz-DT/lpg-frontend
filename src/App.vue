@@ -1,17 +1,22 @@
 <script setup>
-import { watch, onUnmounted } from "vue";
+import { ref, computed, watch, onUnmounted } from "vue";
+import api from "./services/api.js";
 import { useAuthStore } from "./stores/auth.js";
 import { sessionState } from "./utils/sessionState.js";
 import { startSessionScheduler, stopSessionScheduler } from "./utils/sessionScheduler.js";
 
 const auth = useAuthStore();
 
-// 3:00 AM PHT auto-logout — sinisimulan tuwing may bagong session
+// 3:00 AM PHT auto-logout (o 1 oras para sa impersonation → balik sa SuperAdmin)
 watch(
   () => (auth.isAuthenticated ? auth.expiresAt : ""),
   (exp) => {
     if (!exp) return stopSessionScheduler();
     startSessionScheduler(exp, async () => {
+      if (auth.impersonating) {
+        window.location.href = auth.stopImpersonation() ? "/superadmin" : "/login";
+        return;
+      }
       await auth.logout("AUTO_LOGOUT");
       window.location.href = "/login?reason=3am";
     });
@@ -23,13 +28,86 @@ onUnmounted(stopSessionScheduler);
 async function relogin() {
   sessionState.expired = false;
   sessionState.suspended = false;
+  if (auth.impersonating) {
+    window.location.href = auth.stopImpersonation() ? "/superadmin" : "/login";
+    return;
+  }
   await auth.logout("LOGOUT");
   window.location.href = "/login";
 }
+
+// ===== Forced notice + announcements mula sa SuperAdmin (✅ Phase 6a) — poll kada 60s =====
+const forced = ref("");
+const announcements = ref([]);
+const readDismissed = () => { try { return JSON.parse(localStorage.getItem("dismissedAnnouncements") || "[]"); } catch { return []; } };
+const dismissed = ref(readDismissed());
+const visibleAnn = computed(() => announcements.value.filter((a) => !dismissed.value.includes(a._id)));
+const ANN = {
+  INFO: { cls: "alert-info", icon: "bi-info-circle-fill" },
+  WARNING: { cls: "alert-warning", icon: "bi-exclamation-triangle-fill" },
+  MAINTENANCE: { cls: "alert-secondary", icon: "bi-tools" },
+  URGENT: { cls: "alert-danger", icon: "bi-exclamation-octagon-fill" },
+  UPDATE: { cls: "alert-primary", icon: "bi-arrow-up-circle-fill" },
+};
+const isTenantUser = computed(() => auth.isAuthenticated && !!auth.tenant);
+let noticeTimer = null;
+async function checkNotice() {
+  if (!isTenantUser.value || document.visibilityState !== "visible") return;
+  try {
+    const { data } = await api.get("/notice");
+    forced.value = auth.impersonating ? "" : data.forcedMessage; // ang SuperAdmin mismo ang nagpadala
+    announcements.value = data.announcements;
+  } catch { /* hayaan */ }
+}
+function dismiss(a) {
+  dismissed.value = [...dismissed.value, a._id].slice(-50);
+  try { localStorage.setItem("dismissedAnnouncements", JSON.stringify(dismissed.value)); } catch { /* ok */ }
+}
+const reloadPage = () => window.location.reload();
+async function closeForced() {
+  // Ayon sa disenyo (gaya ng Laundry): mala-logout kapag isinara ang forced notice
+  forced.value = "";
+  await auth.logout("LOGOUT");
+  window.location.href = "/login";
+}
+watch(isTenantUser, (on) => {
+  clearInterval(noticeTimer);
+  if (!on) { forced.value = ""; announcements.value = []; return; }
+  checkNotice();
+  noticeTimer = setInterval(checkNotice, 60000);
+}, { immediate: true });
+onUnmounted(() => clearInterval(noticeTimer));
 </script>
 
 <template>
+  <!-- Announcements (maaaring i-dismiss) -->
+  <div v-if="visibleAnn.length" class="announce-wrap">
+    <div v-for="a in visibleAnn" :key="a._id" class="alert d-flex align-items-start gap-2 py-2 px-3 mb-1 shadow-sm" :class="ANN[a.type]?.cls">
+      <i :class="['bi', ANN[a.type]?.icon, 'mt-1']"></i>
+      <div class="small flex-grow-1">
+        <strong>{{ a.title }}</strong>
+        <div v-if="a.body" class="mb-0" style="white-space: pre-line;">{{ a.body }}</div>
+        <button v-if="a.type === 'UPDATE'" class="btn btn-sm btn-primary mt-1" @click="dismiss(a); reloadPage()">I-refresh ngayon</button>
+      </div>
+      <button type="button" class="btn-close small" aria-label="Isara" @click="dismiss(a)"></button>
+    </div>
+  </div>
+
   <router-view />
+
+  <!-- Forced notice (full-screen; mala-logout kapag isinara) -->
+  <div v-if="forced" class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+    style="background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 10002;">
+    <div class="card border-0 shadow-lg rounded-4" style="max-width: 440px; width: 100%;">
+      <div class="card-body text-center p-4">
+        <div class="mb-3" style="font-size: 2.5rem;">📢</div>
+        <h6 class="fw-bold mb-3">Mensahe mula sa Support</h6>
+        <p class="small mb-4" style="white-space: pre-line;">{{ forced }}</p>
+        <button class="btn btn-primary w-100 fw-semibold" @click="closeForced">Naiintindihan ko</button>
+        <div class="form-text mt-2">Mala-logout ka pagkatapos.</div>
+      </div>
+    </div>
+  </div>
 
   <!-- Re-login banner (expired / revoked na session) -->
   <div v-if="sessionState.expired && !sessionState.suspended"
@@ -65,3 +143,7 @@ async function relogin() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.announce-wrap { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1090; width: min(560px, calc(100% - 16px)); }
+</style>

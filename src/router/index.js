@@ -8,6 +8,7 @@ import DashboardView from "../views/admin/DashboardView.vue";
 
 const routes = [
   { path: "/login", name: "login", component: LoginView, meta: { guest: true } },
+  { path: "/register", name: "register", component: () => import("../views/auth/RegisterView.vue"), meta: { guest: true } },
 
   // Tenant pages — nasa loob ng MainLayout (sidebar)
   {

@@ -18,7 +18,12 @@ const APP_TAGLINE = "LPG Retail & Distribution System";
 
 watch(() => route.path, () => { sidebarOpen.value = false; });
 
+function backToSuperAdmin() {
+  window.location.href = auth.stopImpersonation() ? "/superadmin" : "/login";
+}
+
 async function logout() {
+  if (auth.impersonating) return backToSuperAdmin();
   await auth.logout("LOGOUT");
   window.location.href = "/login";
 }
@@ -96,11 +101,22 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
       </div>
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
+
+    <!-- Impersonation banner (✅ Phase 6a) -->
+    <div v-if="auth.impersonating" class="imp-banner shadow">
+      <i class="bi bi-eye me-1"></i>Viewing: <strong>{{ auth.impersonating.businessName }}</strong>
+      bilang <strong>{{ auth.impersonating.username }}</strong> ({{ auth.impersonating.role }}) · may tatak na [SA] ang mga gagawin mo
+      <button class="btn btn-sm btn-dark ms-2 py-0" @click="backToSuperAdmin"><i class="bi bi-arrow-return-left me-1"></i>Bumalik sa Super Admin</button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .min-w-0 { min-width: 0; }
+.imp-banner {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080;
+  background: #ffc107; color: #212529; font-size: 0.8rem; text-align: center; padding: 6px 12px;
+}
 
 /* Mobile: off-canvas drawer */
 .sidebar {

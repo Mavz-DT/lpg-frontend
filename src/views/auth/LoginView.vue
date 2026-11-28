@@ -43,7 +43,11 @@ async function connect() {
     if (attempts >= 2) waking.value = true;
     await new Promise((r) => setTimeout(r, 2500));
   }
+  // Mga announcement para sa login page (global, showOnLogin)
+  try { loginAnnouncements.value = (await api.get("/announcements/login")).data; } catch { /* hindi kritikal */ }
 }
+const loginAnnouncements = ref([]);
+const ANN_CLS = { INFO: "alert-info", WARNING: "alert-warning", MAINTENANCE: "alert-secondary", URGENT: "alert-danger", UPDATE: "alert-primary" };
 
 async function handleLogin() {
   error.value = "";
@@ -79,6 +83,9 @@ onMounted(connect);
     </div>
 
     <div v-else class="w-100 login-wrap" style="max-width: 420px;">
+      <div v-for="a in loginAnnouncements" :key="a._id" class="alert py-2 px-3 shadow-sm mb-2 small" :class="ANN_CLS[a.type]">
+        <strong>{{ a.title }}</strong><div v-if="a.body" style="white-space: pre-line;">{{ a.body }}</div>
+      </div>
       <div v-if="reasonMsg"
         class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3 shadow-sm mb-3">
         <i class="bi bi-clock-history fs-5"></i>
@@ -145,6 +152,9 @@ onMounted(connect);
             </template>
           </button>
 
+          <div class="text-center mt-3 small">
+            Bagong negosyo? <router-link to="/register" class="fw-semibold">Mag-register dito</router-link>
+          </div>
           <hr class="my-3 opacity-25">
           <div class="text-center">
             <small class="text-muted">© 2026 Designed by: RDT Systems</small>
