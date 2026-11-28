@@ -16,6 +16,8 @@ const form = reactive({
   defaultDeposits: {},
   enableCredit: true,
   enableDelivery: false,
+  defaultDeliveryFee: 0,
+  enableScheduledDelivery: false,
   allowCrossBrandSwap: false,
   crossBrandSwapFee: 0,
 });
@@ -26,6 +28,8 @@ function fill(s) {
   form.defaultDeposits = { ...(s.defaultDeposits || {}) };
   form.enableCredit = s.enableCredit;
   form.enableDelivery = s.enableDelivery;
+  form.defaultDeliveryFee = s.defaultDeliveryFee ?? 0;
+  form.enableScheduledDelivery = !!s.enableScheduledDelivery;
   form.allowCrossBrandSwap = s.allowCrossBrandSwap;
   form.crossBrandSwapFee = s.crossBrandSwapFee ?? 0;
 }
@@ -132,7 +136,19 @@ onMounted(load);
             </div>
             <div class="form-check form-switch mb-2">
               <input id="tgDelivery" v-model="form.enableDelivery" class="form-check-input" type="checkbox" />
-              <label class="form-check-label small" for="tgDelivery">Delivery fee sa POS <span class="text-muted">(rider module — susunod)</span></label>
+              <label class="form-check-label small" for="tgDelivery">Delivery <span class="text-muted">(riders, COD, remittance)</span></label>
+            </div>
+            <div v-if="form.enableDelivery" class="ms-4 mb-2">
+              <label class="form-label small fw-semibold mb-1">Default na delivery fee</label>
+              <div class="input-group input-group-sm mb-1" style="max-width: 220px;">
+                <span class="input-group-text">₱</span>
+                <input v-model.number="form.defaultDeliveryFee" type="number" min="0" step="0.01" class="form-control" />
+              </div>
+              <div class="form-text mt-0 mb-2">Pwedeng baguhin kada order.</div>
+              <div class="form-check form-switch">
+                <input id="tgSched" v-model="form.enableScheduledDelivery" class="form-check-input" type="checkbox" />
+                <label class="form-check-label small" for="tgSched">Scheduled delivery ("Para kailan")</label>
+              </div>
             </div>
 
             <hr class="my-3">

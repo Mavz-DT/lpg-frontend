@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
-import { menuByKey } from "../menus.js";
+import { menuForRoute } from "../menus.js";
 
 import LoginView from "../views/auth/LoginView.vue";
 import MainLayout from "../views/layouts/MainLayout.vue";
@@ -23,6 +23,8 @@ const routes = [
       { path: "customers/:id", name: "customer", component: () => import("../views/staff/CustomerDetailView.vue"), meta: { menu: "customers" } },
       { path: "follow-up", name: "follow-up", component: () => import("../views/staff/FollowUpView.vue"), meta: { menu: "customers" } },
       { path: "deposits", name: "deposits", component: () => import("../views/staff/DepositsView.vue"), meta: { menu: "customers" } },
+      { path: "deliveries", name: "deliveries", component: () => import("../views/staff/DeliveriesView.vue"), meta: { menu: "pos" } },
+      { path: "remittances", name: "remittances", component: () => import("../views/admin/RemittancesView.vue"), meta: { menu: "remittances" } },
       { path: "reports", name: "reports", component: () => import("../views/admin/ReportsView.vue"), meta: { menu: "reports" } },
       { path: "users", name: "users", component: () => import("../views/admin/UsersView.vue"), meta: { menu: "users" } },
       { path: "inventory", name: "inventory", component: () => import("../views/staff/InventoryView.vue"), meta: { menu: "inventory" } },
@@ -47,7 +49,7 @@ const router = createRouter({
   routes,
 });
 
-const homeFor = (auth) => (auth.isSuperAdmin ? "/superadmin" : "/dashboard");
+const homeFor = (auth) => (auth.isSuperAdmin ? "/superadmin" : auth.isRider ? "/deliveries" : "/dashboard");
 
 router.beforeEach((to) => {
   const auth = useAuthStore();
@@ -64,7 +66,10 @@ router.beforeEach((to) => {
 
   // Per-menu access (frontend-hide; may sariling role guard ang backend)
   const menuKey = to.meta.menu;
-  if (menuKey && !auth.canSeeMenu(menuByKey(menuKey))) return "/dashboard";
+  if (menuKey && !auth.canSeeMenu(menuForRoute(to.path, menuKey))) {
+    const home = homeFor(auth);
+    return to.path === home ? true : home;
+  }
   return true;
 });
 

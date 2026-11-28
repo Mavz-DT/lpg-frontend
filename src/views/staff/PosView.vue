@@ -36,6 +36,25 @@ const form = reactive({
   amountPaid: "",
   cashTendered: "",
   notes: "",
+  // Delivery (✅ Phase 5)
+  delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
+});
+const riders = ref([]);
+function toggleDelivery() {
+  const d = form.delivery;
+  d.enabled = !d.enabled;
+  if (d.enabled) {
+    if (!d.address) d.address = form.customer?.address || "";
+    if (!d.contact) d.contact = form.customer?.contactNumber || "";
+    if (form.deliveryFee === "" && settings.value.defaultDeliveryFee) form.deliveryFee = settings.value.defaultDeliveryFee;
+    form.paymentMode = "COD";
+    if (!riders.value.length) api.get("/deliveries/riders").then((r) => { riders.value = r.data; }).catch(() => {});
+  } else if (form.paymentMode === "COD") form.paymentMode = "PAID";
+}
+watch(() => form.customer?._id, () => {
+  if (!form.delivery.enabled) return;
+  form.delivery.address = form.customer?.address || "";
+  form.delivery.contact = form.customer?.contactNumber || "";
 });
 const prefillInfo = ref(null);
 
@@ -122,11 +141,12 @@ const baseBody = () => ({
   discount: form.discount === "" ? 0 : Number(form.discount),
   discountReason: form.discountReason,
   deliveryFee: settings.value.enableDelivery && form.deliveryFee !== "" ? Number(form.deliveryFee) : 0,
+  delivery: form.delivery.enabled ? { enabled: true } : undefined,
 });
 const ready = computed(() => form.lines.length && form.lines.every((l) => l.productId && Number(l.qty) >= 1));
 
 watch(
-  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee],
+  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled],
   () => {
     clearTimeout(qTimer);
     if (!ready.value) { quote.value = null; quoteErr.value = ""; return; }
@@ -151,14 +171,14 @@ const cents = (v) => Math.round(Number(v || 0) * 100);
 const paidNow = computed(() => {
   if (!quote.value) return 0;
   const due = cents(quote.value.amountDue);
-  if (form.paymentMode === "CREDIT") return 0;
+  if (form.paymentMode === "CREDIT" || form.paymentMode === "COD") return 0;
   if (form.paymentMode === "PARTIAL") return Math.min(cents(form.amountPaid), due);
   return due;
 });
-const utangNow = computed(() => (quote.value ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
-const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || form.paymentMode === "CREDIT" ? null : (cents(form.cashTendered) - paidNow.value) / 100));
+const utangNow = computed(() => (quote.value && form.paymentMode !== "COD" ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
+const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || ["CREDIT", "COD"].includes(form.paymentMode) ? null : (cents(form.cashTendered) - paidNow.value) / 100));
 const canCredit = computed(() => settings.value.enableCredit && !!form.customer);
-watch(canCredit, (ok) => { if (!ok) form.paymentMode = "PAID"; });
+watch(canCredit, (ok) => { if (!ok && form.paymentMode !== "COD") form.paymentMode = "PAID"; });
 
 // ===== Save =====
 const saving = ref(false);
@@ -177,8 +197,13 @@ async function save(confirmStockCorrection = false) {
       ...(form.paymentMode === "PARTIAL" ? { amountPaid: Number(form.amountPaid) } : {}),
       paymentMethod: form.paymentMethod,
       paymentRefNo: form.paymentMethod === "CASH" ? "" : form.paymentRefNo,
-      ...(form.cashTendered !== "" && form.paymentMode !== "CREDIT" && form.paymentMethod === "CASH" ? { cashTendered: Number(form.cashTendered) } : {}),
+      ...(form.cashTendered !== "" && !["CREDIT", "COD"].includes(form.paymentMode) && form.paymentMethod === "CASH" ? { cashTendered: Number(form.cashTendered) } : {}),
       notes: form.notes,
+      ...(form.delivery.enabled ? { delivery: {
+        enabled: true, address: form.delivery.address, contact: form.delivery.contact, notes: form.delivery.notes,
+        riderId: form.delivery.riderId || undefined,
+        scheduledAt: form.delivery.scheduledAt ? new Date(form.delivery.scheduledAt).toISOString() : undefined,
+      } } : {}),
       confirmStockCorrection,
     };
     const { data } = await api.post("/sales", body);
@@ -197,6 +222,7 @@ function reset() {
   Object.assign(form, {
     clientId: newClientId(), customer: null, lines: [blankLine()], discount: "", discountReason: "",
     deliveryFee: "", paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "", amountPaid: "", cashTendered: "", notes: "",
+    delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
   });
   prefillInfo.value = null;
   quote.value = null;
@@ -237,6 +263,42 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
             <div v-if="prefillInfo" class="small text-primary mt-2">
               <i class="bi bi-arrow-repeat me-1"></i>Na-auto-fill mula sa huling order #{{ prefillInfo.saleNo }}
               ({{ new Date(prefillInfo.saleDate).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" }) }}). I-edit kung may pagbabago.
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery (✅ Phase 5) -->
+        <div v-if="settings.enableDelivery" class="card border-0 shadow-sm mb-3">
+          <div class="card-body py-2">
+            <div class="form-check form-switch mb-0">
+              <input id="posDelivery" class="form-check-input" type="checkbox" :checked="form.delivery.enabled" @change="toggleDelivery" />
+              <label class="form-check-label fw-semibold small" for="posDelivery"><i class="bi bi-truck me-1"></i>Delivery</label>
+            </div>
+            <div v-if="form.delivery.enabled" class="row g-2 mt-1">
+              <div v-if="!form.customer" class="col-12"><div class="alert alert-warning py-1 px-2 small mb-0">Pumili ng customer para sa delivery.</div></div>
+              <div class="col-12 col-sm-8">
+                <label class="form-label small mb-0 text-muted">Address *</label>
+                <input v-model="form.delivery.address" type="text" maxlength="200" class="form-control form-control-sm" />
+              </div>
+              <div class="col-12 col-sm-4">
+                <label class="form-label small mb-0 text-muted">Contact</label>
+                <input v-model="form.delivery.contact" type="tel" maxlength="30" class="form-control form-control-sm" />
+              </div>
+              <div class="col-6 col-sm-4">
+                <label class="form-label small mb-0 text-muted">Rider</label>
+                <select v-model="form.delivery.riderId" class="form-select form-select-sm">
+                  <option value="">— Mamaya na —</option>
+                  <option v-for="r in riders" :key="r._id" :value="r._id">{{ r.fullName || r.username }} ({{ r.open }})</option>
+                </select>
+              </div>
+              <div v-if="settings.enableScheduledDelivery" class="col-6 col-sm-4">
+                <label class="form-label small mb-0 text-muted">Para kailan</label>
+                <input v-model="form.delivery.scheduledAt" type="datetime-local" class="form-control form-control-sm" />
+              </div>
+              <div class="col-12 col-sm">
+                <label class="form-label small mb-0 text-muted">Note sa rider</label>
+                <input v-model="form.delivery.notes" type="text" maxlength="200" class="form-control form-control-sm" placeholder="hal. sa tabi ng sari-sari store" />
+              </div>
             </div>
           </div>
         </div>
@@ -365,12 +427,14 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
 
               <template v-if="quote.amountDue > 0">
                 <div class="btn-group btn-group-sm w-100 mb-2">
+                  <button v-if="form.delivery.enabled" class="btn" :class="form.paymentMode === 'COD' ? 'btn-primary' : 'btn-outline-primary'" @click="form.paymentMode = 'COD'">COD</button>
                   <button class="btn" :class="form.paymentMode === 'PAID' ? 'btn-success' : 'btn-outline-success'" @click="form.paymentMode = 'PAID'">Bayad</button>
                   <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'CREDIT' ? 'btn-danger' : 'btn-outline-danger'" @click="form.paymentMode = 'CREDIT'">Utang</button>
                   <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'PARTIAL' ? 'btn-warning' : 'btn-outline-warning'" @click="form.paymentMode = 'PARTIAL'">Partial</button>
                 </div>
                 <div v-if="!canCredit && settings.enableCredit" class="form-text mt-0 mb-2">Pumili ng customer para sa utang/partial.</div>
-                <div v-if="form.paymentMode !== 'CREDIT'" class="d-flex gap-2 align-items-center mb-2">
+                <div v-if="form.paymentMode === 'COD'" class="small text-primary mb-2"><i class="bi bi-truck me-1"></i>Kokolektahin ng rider pag-deliver: <strong>{{ formatPeso(quote.amountDue) }}</strong></div>
+                <div v-if="!['CREDIT', 'COD'].includes(form.paymentMode)" class="d-flex gap-2 align-items-center mb-2">
                   <div class="btn-group btn-group-sm" role="group" aria-label="Paraan ng bayad">
                     <button v-for="m in [['CASH', 'Cash'], ['GCASH', 'GCash'], ['BANK', 'Bank']]" :key="m[0]" type="button" class="btn"
                       :class="form.paymentMethod === m[0] ? 'btn-secondary' : 'btn-outline-secondary'" @click="form.paymentMethod = m[0]">{{ m[1] }}</button>
@@ -382,7 +446,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                     <label class="form-label small mb-0 text-muted">Ibinayad</label>
                     <input v-model="form.amountPaid" type="number" min="0" step="0.01" class="form-control form-control-sm" />
                   </div>
-                  <div v-if="form.paymentMode !== 'CREDIT' && form.paymentMethod === 'CASH'" class="col-6">
+                  <div v-if="!['CREDIT', 'COD'].includes(form.paymentMode) && form.paymentMethod === 'CASH'" class="col-6">
                     <label class="form-label small mb-0 text-muted">Cash na inabot</label>
                     <input v-model="form.cashTendered" type="number" min="0" step="0.01" class="form-control form-control-sm" />
                   </div>

@@ -6,7 +6,7 @@
 // ============================================================================
 
 export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return" };
-export const PAY_LABEL = { PAID: "Bayad", CREDIT: "Utang", PARTIAL: "Partial" };
+export const PAY_LABEL = { PAID: "Bayad", CREDIT: "Utang", PARTIAL: "Partial", COD: "COD" };
 
 const PREF_KEY = "printerWidth";
 export const getPrinterWidth = () => {
@@ -53,6 +53,7 @@ export function totalRows(sale) {
   if (sale.refundToDebt) r.push(["Refund ibinawas sa utang", money(sale.refundToDebt)]);
   r.push(["BABAYARAN", money(sale.amountDue), true]);
   r.push([sale.paymentMethod && sale.paymentMethod !== "CASH" ? `Ibinayad (${sale.paymentMethod === "GCASH" ? "GCash" : "Bank"}${sale.paymentRefNo ? " " + sale.paymentRefNo : ""})` : "Ibinayad", money(sale.amountPaid)]);
+  if (sale.paymentStatus === "COD") r.push(["COD (babayaran sa rider)", money(sale.codDue), true]);
   if (sale.balanceDue) r.push(["Utang", money(sale.balanceDue), true]);
   if (sale.cashTendered !== null && sale.cashTendered !== undefined) {
     r.push(["Cash", money(sale.cashTendered)]);
