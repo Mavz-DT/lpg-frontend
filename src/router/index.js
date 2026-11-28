@@ -17,6 +17,9 @@ const routes = [
     children: [
       { path: "", redirect: { name: "dashboard" } },
       { path: "dashboard", name: "dashboard", component: DashboardView, meta: { menu: "dashboard" } },
+      { path: "inventory", name: "inventory", component: () => import("../views/staff/InventoryView.vue"), meta: { menu: "inventory" } },
+      { path: "pricing", name: "pricing", component: () => import("../views/admin/PricingView.vue"), meta: { menu: "pricing" } },
+      { path: "settings", name: "settings", component: () => import("../views/admin/SettingsView.vue"), meta: { menu: "settings" } },
     ],
   },
 

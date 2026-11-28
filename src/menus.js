@@ -1,18 +1,21 @@
 // ============================================================================
 // Mga menu ng sidebar. Isang lugar lang — ginagamit ng MainLayout (display) at
-// ng router guard (access). Ang `key` ang sine-save sa User.enabledMenus.
+// ng router guard (access). Ang `key` ang sine-save sa User.enabledMenus at
+// tinitingnan din ng backend (requireMenu).
 //
 //   always:    nakikita ng lahat ng tenant users (hindi kailangang i-enable)
 //   adminOnly: ADMIN lang
-//
-// Idadagdag ang ibang menu kada phase (POS, Inventory, Customers, ...).
 // ============================================================================
 
 export const STAFF_MENUS = [
   { key: "dashboard", path: "/dashboard", icon: "bi-speedometer2", label: "Dashboard", always: true },
+  { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },
 ];
 
-export const ADMIN_MENUS = [];
+export const ADMIN_MENUS = [
+  { key: "pricing", path: "/pricing", icon: "bi-tags", label: "Products & Pricing", adminOnly: true },
+  { key: "settings", path: "/settings", icon: "bi-gear", label: "Settings", adminOnly: true },
+];
 
 export const ALL_MENUS = [...STAFF_MENUS, ...ADMIN_MENUS];
 

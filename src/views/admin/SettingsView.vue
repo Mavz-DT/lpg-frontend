@@ -1,0 +1,165 @@
+<script setup>
+import { ref, reactive, onMounted } from "vue";
+import api, { errMsg } from "../../services/api.js";
+import { useAuthStore } from "../../stores/auth.js";
+import ChipListInput from "../../components/ChipListInput.vue";
+
+const auth = useAuthStore();
+const loading = ref(true);
+const saving = ref(false);
+const error = ref("");
+const success = ref("");
+
+const form = reactive({
+  enabledBrands: [],
+  enabledSizes: [],
+  defaultDeposits: {},
+  enableCredit: true,
+  enableDelivery: true,
+  allowCrossBrandSwap: false,
+  crossBrandSwapFee: 0,
+});
+
+function fill(s) {
+  form.enabledBrands = [...(s.enabledBrands || [])];
+  form.enabledSizes = [...(s.enabledSizes || [])];
+  form.defaultDeposits = { ...(s.defaultDeposits || {}) };
+  form.enableCredit = s.enableCredit;
+  form.enableDelivery = s.enableDelivery;
+  form.allowCrossBrandSwap = s.allowCrossBrandSwap;
+  form.crossBrandSwapFee = s.crossBrandSwapFee ?? 0;
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    fill((await api.get("/settings")).data);
+  } catch (e) {
+    error.value = errMsg(e);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function save() {
+  error.value = "";
+  success.value = "";
+  saving.value = true;
+  try {
+    const { data } = await api.put("/settings", { ...form });
+    fill(data);
+    success.value = "Na-save ang settings.";
+    auth.refreshMe().catch(() => {});
+  } catch (e) {
+    error.value = errMsg(e, "Hindi ma-save.");
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-gear me-2 text-primary"></i>Settings</h5>
+        <small class="text-muted">Brands, sizes, default deposit, at mga feature toggle ng negosyo</small>
+      </div>
+      <button class="btn btn-primary btn-sm fw-semibold" :disabled="saving || loading" @click="save">
+        <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
+        <i v-else class="bi bi-check2-circle me-1"></i>Save
+      </button>
+    </div>
+
+    <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+    <div v-if="success" class="alert alert-success py-2 small">{{ success }}</div>
+
+    <div v-if="loading" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
+
+    <div v-else class="row g-3">
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1">Mga Brand na Hawak</h6>
+            <p class="small text-muted mb-3">Hal. Petron Gasul, Solane, Phoenix. Kailangan muna dito bago gumawa ng product.</p>
+            <ChipListInput v-model="form.enabledBrands" placeholder="Bagong brand…" :max-length="40" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1">Mga Cylinder Size</h6>
+            <p class="small text-muted mb-3">Hal. 2.7kg, 11kg, 22kg, 50kg.</p>
+            <ChipListInput v-model="form.enabledSizes" placeholder="Bagong size (hal. 11kg)…" :max-length="20" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1">Default na Deposit kada Size</h6>
+            <p class="small text-muted mb-3">
+              Pang-prefill lang ito kapag gumagawa ng bagong product (para sa BORROW). Ang deposit ng mismong product ang masusunod.
+            </p>
+            <div v-if="!form.enabledSizes.length" class="small text-muted">Magdagdag muna ng size.</div>
+            <div class="row g-2">
+              <div v-for="size in form.enabledSizes" :key="size" class="col-6 col-md-4">
+                <label class="form-label small fw-semibold mb-1">{{ size }}</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">₱</span>
+                  <input v-model.number="form.defaultDeposits[size]" type="number" min="0" step="0.01"
+                    class="form-control" placeholder="0.00" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-3">Mga Feature</h6>
+
+            <div class="form-check form-switch mb-2">
+              <input id="tgCredit" v-model="form.enableCredit" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgCredit">Utang / Credit ng suki</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+              <input id="tgDelivery" v-model="form.enableDelivery" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgDelivery">Delivery</label>
+            </div>
+
+            <hr class="my-3">
+            <div class="form-check form-switch mb-2">
+              <input id="tgCross" v-model="form.allowCrossBrandSwap" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgCross">
+                Payagan ang <strong>cross-brand swap</strong>
+                <span class="text-muted">(parehong size lang, hal. empty Solane 11kg → full Petron 11kg)</span>
+              </label>
+            </div>
+            <div v-if="form.allowCrossBrandSwap" class="ms-4 mb-2" style="max-width: 260px;">
+              <label class="form-label small fw-semibold mb-1">Default na swap fee</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">₱</span>
+                <input v-model.number="form.crossBrandSwapFee" type="number" min="0" step="0.01" class="form-control" />
+              </div>
+              <div class="form-text">0 = walang dagdag. Pwedeng baguhin ng cashier kada transaksyon.</div>
+            </div>
+
+            <hr class="my-3">
+            <div class="form-check form-switch opacity-50">
+              <input id="tgAuto" class="form-check-input" type="checkbox" disabled />
+              <label class="form-check-label small" for="tgAuto">Auto-LPG (per liter) <span class="badge text-bg-secondary">Malapit na</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
