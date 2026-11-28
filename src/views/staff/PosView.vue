@@ -31,6 +31,8 @@ const form = reactive({
   discountReason: "",
   deliveryFee: "",
   paymentMode: "PAID",
+  paymentMethod: "CASH",
+  paymentRefNo: "",
   amountPaid: "",
   cashTendered: "",
   notes: "",
@@ -154,7 +156,7 @@ const paidNow = computed(() => {
   return due;
 });
 const utangNow = computed(() => (quote.value ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
-const sukli = computed(() => (form.cashTendered === "" ? null : (cents(form.cashTendered) - paidNow.value) / 100));
+const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || form.paymentMode === "CREDIT" ? null : (cents(form.cashTendered) - paidNow.value) / 100));
 const canCredit = computed(() => settings.value.enableCredit && !!form.customer);
 watch(canCredit, (ok) => { if (!ok) form.paymentMode = "PAID"; });
 
@@ -173,7 +175,9 @@ async function save(confirmStockCorrection = false) {
       clientId: form.clientId,
       paymentMode: quote.value && quote.value.amountDue === 0 ? "PAID" : form.paymentMode,
       ...(form.paymentMode === "PARTIAL" ? { amountPaid: Number(form.amountPaid) } : {}),
-      ...(form.cashTendered !== "" && form.paymentMode !== "CREDIT" ? { cashTendered: Number(form.cashTendered) } : {}),
+      paymentMethod: form.paymentMethod,
+      paymentRefNo: form.paymentMethod === "CASH" ? "" : form.paymentRefNo,
+      ...(form.cashTendered !== "" && form.paymentMode !== "CREDIT" && form.paymentMethod === "CASH" ? { cashTendered: Number(form.cashTendered) } : {}),
       notes: form.notes,
       confirmStockCorrection,
     };
@@ -192,7 +196,7 @@ function reset() {
   receipt.value = null;
   Object.assign(form, {
     clientId: newClientId(), customer: null, lines: [blankLine()], discount: "", discountReason: "",
-    deliveryFee: "", paymentMode: "PAID", amountPaid: "", cashTendered: "", notes: "",
+    deliveryFee: "", paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "", amountPaid: "", cashTendered: "", notes: "",
   });
   prefillInfo.value = null;
   quote.value = null;
@@ -366,12 +370,19 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                   <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'PARTIAL' ? 'btn-warning' : 'btn-outline-warning'" @click="form.paymentMode = 'PARTIAL'">Partial</button>
                 </div>
                 <div v-if="!canCredit && settings.enableCredit" class="form-text mt-0 mb-2">Pumili ng customer para sa utang/partial.</div>
+                <div v-if="form.paymentMode !== 'CREDIT'" class="d-flex gap-2 align-items-center mb-2">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Paraan ng bayad">
+                    <button v-for="m in [['CASH', 'Cash'], ['GCASH', 'GCash'], ['BANK', 'Bank']]" :key="m[0]" type="button" class="btn"
+                      :class="form.paymentMethod === m[0] ? 'btn-secondary' : 'btn-outline-secondary'" @click="form.paymentMethod = m[0]">{{ m[1] }}</button>
+                  </div>
+                  <input v-if="form.paymentMethod !== 'CASH'" v-model="form.paymentRefNo" type="text" maxlength="60" class="form-control form-control-sm" placeholder="Ref no." />
+                </div>
                 <div class="row g-2">
                   <div v-if="form.paymentMode === 'PARTIAL'" class="col-6">
                     <label class="form-label small mb-0 text-muted">Ibinayad</label>
                     <input v-model="form.amountPaid" type="number" min="0" step="0.01" class="form-control form-control-sm" />
                   </div>
-                  <div v-if="form.paymentMode !== 'CREDIT'" class="col-6">
+                  <div v-if="form.paymentMode !== 'CREDIT' && form.paymentMethod === 'CASH'" class="col-6">
                     <label class="form-label small mb-0 text-muted">Cash na inabot</label>
                     <input v-model="form.cashTendered" type="number" min="0" step="0.01" class="form-control form-control-sm" />
                   </div>

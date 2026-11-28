@@ -1,50 +1,188 @@
 <script setup>
+import { ref, computed, onMounted } from "vue";
+import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
-import { businessDay } from "../../utils/phTime.js";
+import CylinderMeter from "../../components/charts/CylinderMeter.vue";
+import ColumnChart from "../../components/charts/ColumnChart.vue";
+import { formatPeso } from "../../composables/useMoney.js";
+import { LINE_LABEL } from "../../utils/receipt.js";
 
-// Phase 0: empty shell. Ang KPIs, cylinder meter, at graphs ay sa Phase 4.
+// ADMIN: buong KPIs + graphs + tubo. STAFF: ngayong araw lang (walang revenue/cost).
 const auth = useAuthStore();
-const day = businessDay();
+const data = ref(null);
+const trends = ref([]);
+const error = ref("");
 
-const placeholders = [
-  { label: "Benta Ngayong Araw", icon: "bi-cash-coin", color: "primary" },
-  { label: "Refill / Swap / New Set", icon: "bi-arrow-left-right", color: "success" },
-  { label: "Outstanding na Utang", icon: "bi-journal-text", color: "danger" },
-  { label: "Deposit Liability", icon: "bi-safe", color: "warning" },
-];
+// Para sa axis: buong piso, IISANG istilo sa buong axis (compact kapag umabot ng 10K)
+const revenueAxisMax = computed(() => Math.max(0, ...trends.value.map((t) => t.revenue)));
+const pesoShort = (v) => {
+  if (!v) return "₱0";
+  if (revenueAxisMax.value >= 1e6) return `₱${(v / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+  if (revenueAxisMax.value >= 1e4) return `₱${(v / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return `₱${Math.round(v).toLocaleString("en-PH")}`;
+};
+const kgFmt = (v) => `${Number(v || 0).toLocaleString("en-PH", { maximumFractionDigits: 1 })} kg`;
+const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", timeZone: "UTC" });
+const monthTitle = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
+
+// Pagbabago vs nakaraang buwan (parehong bilang ng araw)
+const change = (cur, prev) => (prev ? Math.round(((cur - prev) / prev) * 100) : null);
+const mtdChange = computed(() => (data.value?.mtd ? change(data.value.mtd.revenue, data.value.prevMtd.revenue) : null));
+
+const series = (f) => trends.value.map((t) => ({ label: monthLabel(t.month), title: monthTitle(t.month), value: t[f] }));
+
+// Unit economics (MTD, mga benta na may cost lang)
+const ue = computed(() => {
+  const m = data.value?.mtd;
+  if (!m || !m.costedQty) return null;
+  const price = m.avgPricePerTank, cost = m.avgCostPerTank;
+  const margin = price - cost;
+  return { price, cost, margin, marginPct: price ? Math.round((margin / price) * 100) : 0, costShare: price ? Math.min(100, (cost / price) * 100) : 0, qty: m.costedQty, profit: m.profit };
+});
+
+onMounted(async () => {
+  try {
+    data.value = (await api.get("/dashboard")).data;
+    if (data.value.role === "ADMIN") trends.value = (await api.get("/dashboard/trends", { params: { months: 12 } })).data;
+  } catch (e) {
+    error.value = errMsg(e);
+  }
+});
 </script>
 
 <template>
-  <div>
+  <div class="viz-root">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0">Dashboard</h5>
-        <small class="text-muted">Business day: {{ day }} · Mabuhay, {{ auth.fullName || auth.username }}!</small>
+        <small class="text-muted">Business day {{ data?.today }} · Mabuhay, {{ auth.fullName || auth.username }}!</small>
       </div>
+      <router-link v-if="auth.isAdmin" to="/reports" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up me-1"></i>Reports</router-link>
     </div>
+    <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+    <div v-if="!data && !error" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
 
-    <div class="row g-3 mb-3">
-      <div v-for="p in placeholders" :key="p.label" class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <span :class="`badge bg-${p.color}-subtle text-${p.color}-emphasis p-2`">
-                <i :class="['bi', p.icon]"></i>
-              </span>
-              <small class="text-muted fw-semibold">{{ p.label }}</small>
-            </div>
-            <div class="fs-4 fw-bold text-body-tertiary">—</div>
+    <!-- ===================== STAFF ===================== -->
+    <template v-if="data && data.role === 'STAFF'">
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Benta ngayon</small>
+          <div class="fs-3 fw-bold">{{ data.todayLite.salesCount }}</div>
+          <small v-if="data.todayLite.voidCount" class="text-danger">{{ data.todayLite.voidCount }} voided</small>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Cash sa kaha (ngayon)</small>
+          <div class="fs-3 fw-bold text-success">{{ formatPeso(data.todayLite.cashOnHand) }}</div>
+          <small class="text-muted">Cash na benta + bayad − refund</small>
+        </div></div></div>
+        <div class="col-12 col-lg-6"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Dami ngayon</small>
+          <div class="d-flex flex-wrap gap-3 mt-1">
+            <div v-for="(q, k) in data.todayLite.qty" :key="k"><div class="fs-5 fw-bold">{{ q }}</div><small class="text-muted">{{ LINE_LABEL[k] }}</small></div>
           </div>
-        </div>
+        </div></div></div>
       </div>
-    </div>
+      <div class="card border-0 shadow-sm"><div class="card-body">
+        <h6 class="fw-bold mb-2">Cylinder Inventory</h6>
+        <CylinderMeter :rows="data.meter.rows" :totals="data.meter.totals" />
+      </div></div>
+    </template>
 
-    <div class="card border-0 shadow-sm">
-      <div class="card-body text-center text-muted py-5">
-        <i class="bi bi-cone-striped fs-1 d-block mb-2"></i>
-        <div class="fw-semibold">Ginagawa pa ang dashboard</div>
-        <small>Lalabas dito ang benta, cylinder inventory (Full / Empty / Customer-held), at monthly graphs.</small>
+    <!-- ===================== ADMIN ===================== -->
+    <template v-if="data && data.role === 'ADMIN'">
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Benta ngayon</small>
+          <div class="fs-5 fw-bold">{{ formatPeso(data.todaySummary.revenue) }}</div>
+          <small class="text-muted">{{ data.todaySummary.salesCount }} benta</small>
+        </div></div></div>
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Benta ngayong buwan</small>
+          <div class="fs-5 fw-bold">{{ formatPeso(data.mtd.revenue) }}</div>
+          <small v-if="mtdChange !== null" :class="mtdChange >= 0 ? 'text-success' : 'text-danger'">
+            <i :class="mtdChange >= 0 ? 'bi bi-arrow-up' : 'bi bi-arrow-down'"></i> {{ Math.abs(mtdChange) }}% vs nakaraang buwan
+          </small>
+          <small v-else class="text-muted">Walang datos noong nakaraang buwan</small>
+        </div></div></div>
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Kg ngayong buwan</small>
+          <div class="fs-5 fw-bold">{{ kgFmt(data.mtd.kg) }}</div>
+          <small class="text-muted">{{ data.mtd.activeCustomers }} active na customer</small>
+        </div></div></div>
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Cash sa kaha ngayon</small>
+          <div class="fs-5 fw-bold text-success">{{ formatPeso(data.todaySummary.cashOnHand) }}</div>
+          <small class="text-muted">GCash/Bank: {{ formatPeso(data.todaySummary.salePaid.GCASH + data.todaySummary.salePaid.BANK + data.todaySummary.payments.GCASH + data.todaySummary.payments.BANK) }}</small>
+        </div></div></div>
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Outstanding na utang</small>
+          <div class="fs-5 fw-bold text-danger">{{ formatPeso(data.outstanding.debt) }}</div>
+          <router-link to="/follow-up" class="small">{{ data.outstanding.debtors }} customer</router-link>
+        </div></div></div>
+        <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Deposit liability</small>
+          <div class="fs-5 fw-bold">{{ formatPeso(data.outstanding.deposits) }}</div>
+          <router-link to="/deposits" class="small">Tingnan</router-link>
+        </div></div></div>
       </div>
-    </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-7"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <h6 class="fw-bold mb-2">Cylinder Inventory</h6>
+          <CylinderMeter :rows="data.meter.rows" :totals="data.meter.totals" />
+        </div></div></div>
+        <div class="col-12 col-lg-5"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <h6 class="fw-bold mb-1">Ngayong buwan, kada uri</h6>
+          <div class="row g-2 mb-3">
+            <div v-for="(q, k) in data.mtd.qty" :key="k" class="col-4"><div class="fs-5 fw-bold">{{ q }}</div><small class="text-muted">{{ LINE_LABEL[k] }}</small></div>
+          </div>
+          <h6 class="fw-bold mb-1">Kita kada tangke <small class="text-muted fw-normal">(ngayong buwan)</small></h6>
+          <div v-if="!ue" class="small text-muted">Wala pang benta na may puhunan. Ilagay ang <router-link to="/pricing">puhunan</router-link> sa Price Update.</div>
+          <template v-else>
+            <div class="d-flex justify-content-between small"><span>Average na presyo</span><strong>{{ formatPeso(ue.price) }}</strong></div>
+            <div class="ue-bar my-1" role="img" :aria-label="`Puhunan ${ue.costShare.toFixed(0)}%, tubo ${ue.marginPct}%`">
+              <div class="seg s2" :style="{ flexGrow: ue.cost }"></div>
+              <div v-if="ue.margin > 0" class="seg s1" :style="{ flexGrow: ue.margin }"></div>
+            </div>
+            <div class="d-flex flex-wrap gap-3 small">
+              <span><span class="swatch s2"></span> Puhunan {{ formatPeso(ue.cost) }}</span>
+              <span><span class="swatch s1"></span> Tubo {{ formatPeso(ue.margin) }} ({{ ue.marginPct }}%)</span>
+            </div>
+            <div class="small text-muted mt-1">Kabuuang tubo: <strong class="text-body">{{ formatPeso(ue.profit) }}</strong> mula sa {{ ue.qty }} tangke na may puhunan</div>
+          </template>
+        </div></div></div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <h6 class="fw-bold mb-0">Benta kada buwan</h6>
+          <small class="text-muted">12 buwan · walang deposit</small>
+          <ColumnChart :data="series('revenue')" :format="formatPeso" :format-axis="pesoShort" aria-label="Benta kada buwan" />
+        </div></div></div>
+        <div class="col-12 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <h6 class="fw-bold mb-0">Kg na naibenta</h6>
+          <small class="text-muted">12 buwan</small>
+          <ColumnChart :data="series('kg')" :format="kgFmt" aria-label="Kg na naibenta kada buwan" />
+        </div></div></div>
+        <div class="col-12 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <h6 class="fw-bold mb-0">Active na customer</h6>
+          <small class="text-muted">May benta sa buwan</small>
+          <ColumnChart :data="series('activeCustomers')" :format="(v) => String(v)" aria-label="Active na customer kada buwan" />
+        </div></div></div>
+      </div>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.viz-root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+}
+.ue-bar { display: flex; gap: 2px; height: 10px; }
+.ue-bar .seg { border-radius: 4px; }
+.s1 { background: var(--series-1); }
+.s2 { background: var(--series-2); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+</style>

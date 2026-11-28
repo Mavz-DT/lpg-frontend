@@ -52,7 +52,7 @@ export function totalRows(sale) {
   if (sale.refundToCharges) r.push(["Refund na ibinawas", `-${money(sale.refundToCharges)}`]);
   if (sale.refundToDebt) r.push(["Refund ibinawas sa utang", money(sale.refundToDebt)]);
   r.push(["BABAYARAN", money(sale.amountDue), true]);
-  r.push(["Ibinayad", money(sale.amountPaid)]);
+  r.push([sale.paymentMethod && sale.paymentMethod !== "CASH" ? `Ibinayad (${sale.paymentMethod === "GCASH" ? "GCash" : "Bank"}${sale.paymentRefNo ? " " + sale.paymentRefNo : ""})` : "Ibinayad", money(sale.amountPaid)]);
   if (sale.balanceDue) r.push(["Utang", money(sale.balanceDue), true]);
   if (sale.cashTendered !== null && sale.cashTendered !== undefined) {
     r.push(["Cash", money(sale.cashTendered)]);

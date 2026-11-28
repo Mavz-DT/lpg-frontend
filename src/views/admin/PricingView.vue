@@ -44,10 +44,10 @@ function notify(msg) {
 const addOpen = ref(false);
 const addErr = ref("");
 const addBusy = ref(false);
-const addForm = reactive({ brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, lowStockThreshold: 0 });
+const addForm = reactive({ brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
 
 function openAdd() {
-  Object.assign(addForm, { brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, lowStockThreshold: 0 });
+  Object.assign(addForm, { brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
   addErr.value = "";
   addOpen.value = true;
 }
@@ -103,13 +103,17 @@ function openUpdate() {
   updForm.note = `${monthName} price adjustment`;
   updForm.rows = products.value.filter((p) => p.active).map((p) => ({
     productId: p._id, label: `${p.brand} ${p.size}`,
-    cur: { refillPrice: p.refillPrice, newSetPrice: p.newSetPrice, depositAmount: p.depositAmount },
+    cur: { refillPrice: p.refillPrice, newSetPrice: p.newSetPrice, depositAmount: p.depositAmount, refillCost: p.refillCost ?? null, newSetCost: p.newSetCost ?? null },
     refillPrice: p.refillPrice, newSetPrice: p.newSetPrice, depositAmount: p.depositAmount,
+    refillCost: p.refillCost ?? "", newSetCost: p.newSetCost ?? "",
   }));
   updErr.value = "";
   updOpen.value = true;
 }
-const isChanged = (r) => ["refillPrice", "newSetPrice", "depositAmount"].some((f) => Number(r[f]) !== r.cur[f]);
+const UPD_FIELDS = ["refillPrice", "newSetPrice", "depositAmount", "refillCost", "newSetCost"];
+const COST = ["refillCost", "newSetCost"];
+const norm = (f, v) => (COST.includes(f) ? (v === "" || v === null ? null : Number(v)) : Number(v));
+const isChanged = (r) => UPD_FIELDS.some((f) => norm(f, r[f]) !== norm(f, r.cur[f]));
 const changedRows = computed(() => updForm.rows.filter(isChanged));
 
 // Mabilis na +/− sa lahat ng refill (hal. +₱0.85/kg × 11kg)
@@ -131,7 +135,7 @@ async function submitUpdate() {
     const { data } = await api.post("/pricing/update", {
       effectiveDate: updForm.effectiveDate === today ? "" : updForm.effectiveDate,
       note: updForm.note,
-      items: changedRows.value.map(({ productId, refillPrice, newSetPrice, depositAmount }) => ({ productId, refillPrice, newSetPrice, depositAmount })),
+      items: changedRows.value.map((r) => ({ productId: r.productId, refillPrice: r.refillPrice, newSetPrice: r.newSetPrice, depositAmount: r.depositAmount, refillCost: norm("refillCost", r.refillCost), newSetCost: norm("newSetCost", r.newSetCost) })),
     });
     updOpen.value = false;
     notify(data.scheduled
@@ -220,6 +224,7 @@ onMounted(load);
                 <th class="text-end">Refill / Swap</th>
                 <th class="text-end">New Set</th>
                 <th class="text-end">Deposit</th>
+                <th class="text-end">Puhunan</th>
                 <th class="text-center">Low-stock</th>
                 <th>Naka-schedule</th>
                 <th class="text-end"></th>
@@ -237,6 +242,7 @@ onMounted(load);
                 <td class="text-end fw-semibold">{{ formatPeso(p.refillPrice) }}</td>
                 <td class="text-end">{{ p.newSetPrice > 0 ? formatPeso(p.newSetPrice) : "—" }}</td>
                 <td class="text-end">{{ p.depositAmount > 0 ? formatPeso(p.depositAmount) : "—" }}</td>
+                <td class="text-end text-muted">{{ p.refillCost == null ? "—" : formatPeso(p.refillCost) }}</td>
                 <td class="text-center">{{ p.lowStockThreshold > 0 ? `≤ ${p.lowStockThreshold}` : "—" }}</td>
                 <td>
                   <div v-for="s in p.scheduled" :key="s._id" class="d-flex align-items-center gap-1 mb-1">
@@ -296,6 +302,17 @@ onMounted(load);
           <label class="form-label small fw-semibold">Deposit (Borrow)</label>
           <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
             <input v-model.number="addForm.depositAmount" type="number" min="0" step="0.01" class="form-control" placeholder="0 = wala" /></div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">Puhunan kada refill</label>
+          <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+            <input v-model="addForm.refillCost" type="number" min="0" step="0.01" class="form-control" placeholder="blangko = hindi alam" /></div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">Puhunan kada new set</label>
+          <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+            <input v-model="addForm.newSetCost" type="number" min="0" step="0.01" class="form-control" placeholder="blangko = hindi alam" /></div>
+          <div class="form-text">Admin lang ang nakakakita. Para sa tubo sa Reports.</div>
         </div>
         <div class="col-6">
           <label class="form-label small fw-semibold">Low-stock alert (FULL ≤)</label>
@@ -360,14 +377,16 @@ onMounted(load);
               <th style="min-width: 130px;">Refill / Swap</th>
               <th style="min-width: 130px;">New Set</th>
               <th style="min-width: 130px;">Deposit</th>
+              <th style="min-width: 120px;">Puhunan refill</th>
+              <th style="min-width: 120px;">Puhunan set</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="r in updForm.rows" :key="r.productId" :class="{ 'table-warning': isChanged(r) }">
               <td class="fw-semibold">{{ r.label }}</td>
-              <td v-for="f in ['refillPrice', 'newSetPrice', 'depositAmount']" :key="f">
-                <input v-model.number="r[f]" type="number" min="0" step="0.01" class="form-control form-control-sm" />
-                <div class="text-muted" style="font-size: 0.7rem;">dati: {{ formatPeso(r.cur[f]) }}</div>
+              <td v-for="f in UPD_FIELDS" :key="f">
+                <input v-model="r[f]" type="number" min="0" step="0.01" class="form-control form-control-sm" :placeholder="COST.includes(f) ? 'hindi alam' : ''" />
+                <div class="text-muted" style="font-size: 0.7rem;">dati: {{ r.cur[f] === null ? '—' : formatPeso(r.cur[f]) }}</div>
               </td>
             </tr>
           </tbody>
@@ -388,7 +407,7 @@ onMounted(load);
       <div v-else class="table-responsive">
         <table class="table table-sm small align-middle mb-0">
           <thead class="table-light">
-            <tr><th>Simula</th><th>Hanggang</th><th class="text-end">Refill/Swap</th><th class="text-end">New Set</th><th class="text-end">Deposit</th><th>Note</th></tr>
+            <tr><th>Simula</th><th>Hanggang</th><th class="text-end">Refill/Swap</th><th class="text-end">New Set</th><th class="text-end">Deposit</th><th class="text-end">Puhunan</th><th>Note</th></tr>
           </thead>
           <tbody>
             <tr v-for="h in histRows" :key="h._id">
@@ -397,6 +416,7 @@ onMounted(load);
               <td class="text-end fw-semibold">{{ formatPeso(h.refillPrice) }}</td>
               <td class="text-end">{{ formatPeso(h.newSetPrice) }}</td>
               <td class="text-end">{{ formatPeso(h.depositAmount) }}</td>
+              <td class="text-end text-muted">{{ h.refillCost == null ? "—" : formatPeso(h.refillCost) }}</td>
               <td class="text-muted">{{ h.note }}</td>
             </tr>
           </tbody>

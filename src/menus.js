@@ -25,6 +25,7 @@ export const ASSIGNABLE_MENUS = [
 ];
 
 export const ADMIN_MENUS = [
+  { key: "reports", path: "/reports", icon: "bi-graph-up", label: "Reports", adminOnly: true },
   { key: "users", path: "/users", icon: "bi-person-gear", label: "Manage Users", adminOnly: true },
   { key: "pricing", path: "/pricing", icon: "bi-tags", label: "Products & Pricing", adminOnly: true },
   { key: "settings", path: "/settings", icon: "bi-gear", label: "Settings", adminOnly: true },
