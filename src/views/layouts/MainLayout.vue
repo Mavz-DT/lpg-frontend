@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
+import HelpCenter from "../../components/HelpCenter.vue";
 import { canInstall, promptInstall } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 
@@ -106,6 +107,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
       </div>
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
+    <HelpCenter />
 
     <!-- Impersonation banner (✅ Phase 6a) -->
     <div v-if="auth.impersonating" class="imp-banner shadow">

@@ -1,0 +1,163 @@
+// ============================================================================
+// In-app guide (✅ Phase 6c) — Taglish, maikli, praktikal. Kada screen (route).
+// Ang key ay ang simula ng path (hal. "/customers" ay para rin sa "/customers/:id").
+// ============================================================================
+
+export const HELP = {
+  "/dashboard": {
+    title: "Dashboard",
+    sections: [
+      { h: "Ano ang makikita dito", items: [
+        "Benta ngayon at ngayong buwan — gas/set + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
+        "Cash sa kaha = cash na benta + cash na bayad sa utang + naiabot ng rider − refund na cash.",
+        "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram na may deposit).",
+        "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
+      ] },
+    ],
+  },
+  "/pos": {
+    title: "Bagong Benta (POS)",
+    sections: [
+      { h: "Mga uri ng benta", items: [
+        "REFILL — sariling tangke ng customer ang pinuno. Gas lang ang bayad; walang galaw sa stock.",
+        "SWAP — empty ng customer, kapalit ang full namin. FULL −1, EMPTY +1. Pwedeng ibang brand kung naka-on sa Settings (parehong size lang).",
+        "NEW SET — bibili ng buong tangke + gas. FULL −1; sa customer na ang tangke (walang deposit).",
+        "BORROW — hihiramin ang tangke: gas + refundable na deposit. Itatala sa \"Nasa Customer\".",
+        "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
+      ] },
+      { h: "Mga tip", items: [
+        "Piliin ang customer para awtomatikong lumabas ang huling order niya — i-edit na lang kung may pagbabago.",
+        "Dilaw ang presyo kapag mas mababa sa kasalukuyang presyo — pindutin ang \"Gamitin ang bagong presyo\" kung kailangan.",
+        "Kapag 0 ang FULL sa system pero may stock pa sa aktwal: ituloy lang — itatama ng system at makikita ito ng admin.",
+        "Delivery: i-on ang Delivery, piliin ang rider (o mamaya na), at COD kung babayaran sa rider.",
+      ] },
+    ],
+  },
+  "/sales": {
+    title: "Mga Benta",
+    sections: [
+      { h: "Paano", items: [
+        "I-tap ang benta para makita ang resibo at mag-print ulit (RawBT o USB).",
+        "Void: kailangan ng dahilan. Ibinabalik ang stock, deposit, at utang. Hindi nabubura — nakatala na VOIDED.",
+        "STAFF: ngayong araw lang ang pwedeng i-void. ADMIN: kahit kailan.",
+      ] },
+    ],
+  },
+  "/deliveries": {
+    title: "Mga Delivery",
+    sections: [
+      { h: "Para sa rider", items: [
+        "\"Kunin\" ang delivery na wala pang rider — isa lang ang makakakuha.",
+        "\"Paalis na\" bago umalis; \"Na-deliver\" pagdating. Sa COD, ilagay ang aktwal na nakolekta — ang kulang ay magiging utang ng customer.",
+        "\"Hindi natuloy\" — kakanselahin at ibabalik ang stock.",
+        "I-on ang notifications para malaman agad kapag may bagong delivery.",
+        "Iaabot sa admin ang nakolektang cash (remittance) — hindi pa ito \"cash sa kaha\" hangga't hindi natatanggap.",
+      ] },
+    ],
+  },
+  "/customers": {
+    title: "Customers at Utang",
+    sections: [
+      { h: "Paano", items: [
+        "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
+        "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
+        "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad.",
+        "ADMIN: Opening na utang / hawak na tangke — para sa mga galing pa sa kuwaderno.",
+      ] },
+    ],
+  },
+  "/follow-up": {
+    title: "Follow-up",
+    sections: [{ h: "Paano", items: [
+      "May utang — pinakamalaki muna. I-tap ang tawag para tawagan.",
+      "Malapit nang umorder — base sa karaniwang pagitan ng order nila (kailangan ng ≥3 araw na may benta).",
+    ] }],
+  },
+  "/deposits": {
+    title: "Deposits",
+    sections: [{ h: "Ano ito", items: [
+      "Ang deposit ay pera ng customer na hawak ng negosyo — ibabalik kapag isinauli ang tangke (POS → Return).",
+      "Tingnan kung gaano na katagal hawak ang tangke — pula kapag higit 180 araw.",
+    ] }],
+  },
+  "/inventory": {
+    title: "Inventory",
+    sections: [{ h: "Paano", items: [
+      "Tanggap ng Stock → Refiller exchange: ibinigay ang empties, tinanggap ang full (FULL +N, EMPTY −N).",
+      "Tanggap ng Stock → Bagong biling tangke: FULL +N lang.",
+      "Adjust (ADMIN): para sa paunang bilang o recount — kailangan ng dahilan; nasa audit list lahat ng galaw.",
+    ] }],
+  },
+  "/safety": {
+    title: "Safety Log",
+    sections: [{ h: "Paano", items: [
+      "Itala ang bawat leak check / inspection. Kapag Fail, ilagay ang aksyon at kung ano ang nakita.",
+      "Tala lang ito — hindi nagbabawas sa inventory. Kung inalis ang tangke sa benta, mag-Adjust ang ADMIN sa Inventory.",
+    ] }],
+  },
+  "/pricing": {
+    title: "Products at Pricing",
+    sections: [{ h: "Paano", items: [
+      "Magdagdag muna ng brands at sizes sa Settings, saka gumawa ng product (brand × size).",
+      "Price Update: pwedeng ngayon na, o naka-schedule (simula 3:00 AM ng araw na iyon). Hindi pwedeng mag-backdate.",
+      "Ilagay ang puhunan para makita ang tubo sa Dashboard at Reports (admin lang ang nakakakita).",
+    ] }],
+  },
+  "/settings": {
+    title: "Settings",
+    sections: [{ h: "Paano", items: [
+      "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
+      "Mga feature: utang, delivery (default fee, scheduled), cross-brand swap. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+    ] }],
+  },
+  "/users": {
+    title: "Manage Users",
+    sections: [{ h: "Paano", items: [
+      "STAFF: piliin ang mga menu na makikita (POS, Customers, Inventory).",
+      "RIDER: \"Mga Delivery\" lang ang makikita.",
+      "Reset password / i-deactivate: mala-logout agad ang user sa lahat ng device.",
+    ] }],
+  },
+  "/reports": {
+    title: "Reports",
+    sections: [{ h: "Paano", items: [
+      "Piliin ang range (Ngayon, Ngayong buwan, …) at i-export bilang CSV (Excel) o PDF.",
+      "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang.",
+      "Audit: voided, discount, binagong presyo, at stock correction — para sa pag-review.",
+    ] }],
+  },
+  "/remittances": {
+    title: "Rider Remittance",
+    sections: [{ h: "Paano", items: [
+      "Tanggapin ang cash na iniabot ng rider. Kung kulang, itatala bilang shortage.",
+      "Ang COD na GCash/Bank ay diretso sa account — walang remittance.",
+    ] }],
+  },
+};
+
+export const helpFor = (path) => {
+  const key = Object.keys(HELP).sort((a, b) => b.length - a.length).find((k) => path === k || path.startsWith(`${k}/`));
+  return key ? HELP[key] : null;
+};
+
+// Guided tour sa unang login — iba kada role
+export const TOUR = {
+  ADMIN: [
+    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button anumang oras." },
+    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, delivery).", to: "/settings" },
+    { icon: "bi-tags", title: "2. Products at Presyo", text: "Gumawa ng product kada brand × size at ilagay ang presyo (at puhunan kung gusto mong makita ang tubo).", to: "/pricing" },
+    { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty.", to: "/inventory" },
+    { icon: "bi-cart-plus", title: "4. Magbenta", text: "Sa Bagong Benta: Refill, Swap, New Set, Borrow, Return — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
+    { icon: "bi-person-gear", title: "5. Staff", text: "Gumawa ng account para sa cashier at rider sa Manage Users.", to: "/users" },
+  ],
+  STAFF: [
+    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nandito lagi ang Help (?) button kung may tanong." },
+    { icon: "bi-cart-plus", title: "Bagong Benta", text: "Piliin ang customer (o walk-in), ang uri (Refill, Swap, …), at ang product. Ang total ay galing sa system.", to: "/pos" },
+    { icon: "bi-receipt-cutoff", title: "Mga Benta", text: "Dito ang mga benta ngayong araw — pwedeng mag-print ulit o mag-void (may dahilan).", to: "/sales" },
+  ],
+  RIDER: [
+    { icon: "bi-truck", title: "Hello, rider!", text: "Dito mo makikita ang mga delivery mo at ang mga pwedeng kunin." },
+    { icon: "bi-bell", title: "I-on ang notifications", text: "Para malaman agad kapag may bagong delivery. Sa iPhone: Add to Home Screen muna." },
+    { icon: "bi-cash-coin", title: "COD", text: "Pag-deliver, ilagay ang aktwal na nakolekta. Iabot ang cash sa admin sa dulo ng araw." },
+  ],
+};

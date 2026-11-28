@@ -17,13 +17,14 @@ export const STAFF_MENUS = [
   { key: "customers", path: "/follow-up", icon: "bi-telephone-outbound", label: "Follow-up" },
   { key: "customers", path: "/deposits", icon: "bi-safe", label: "Deposits" },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },
+  { key: "inventory", path: "/safety", icon: "bi-shield-check", label: "Safety Log" },
 ];
 
 // Mga menu na pwedeng i-enable sa STAFF/RIDER (tugma sa MENU_KEYS ng backend)
 export const ASSIGNABLE_MENUS = [
   { key: "pos", label: "POS (Bagong Benta + Mga Benta)" },
   { key: "customers", label: "Customers, Utang, Follow-up, Deposits" },
-  { key: "inventory", label: "Inventory (tanggap ng stock)" },
+  { key: "inventory", label: "Inventory (tanggap ng stock) + Safety Log" },
 ];
 
 export const ADMIN_MENUS = [
