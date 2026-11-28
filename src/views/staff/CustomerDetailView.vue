@@ -1,0 +1,437 @@
+<script setup>
+import { ref, reactive, computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
+import api, { errMsg } from "../../services/api.js";
+import { useAuthStore } from "../../stores/auth.js";
+import AppModal from "../../components/AppModal.vue";
+import ReceiptModal from "../../components/ReceiptModal.vue";
+import { formatPeso } from "../../composables/useMoney.js";
+import { businessDay } from "../../utils/phTime.js";
+import {
+  LINE_LABEL, PAY_LABEL, METHOD_LABEL, saleNoLabel, paymentNoLabel,
+  getPrinterWidth, printPaymentRawBT, printPaymentSystem,
+} from "../../utils/receipt.js";
+
+const route = useRoute();
+const auth = useAuthStore();
+const id = route.params.id;
+const today = businessDay();
+
+const c = ref(null);
+const ledger = ref([]);
+const ledgerAcct = ref("");
+const ledgerMore = ref(false);
+const history = ref({ sales: [], payments: [] });
+const loans = ref([]);
+const products = ref([]);
+const tab = ref("ledger");
+const error = ref("");
+const flash = ref("");
+
+const KIND = {
+  SALE_CREDIT: "Utang (benta)", PAYMENT: "Bayad", REFUND_TO_DEBT: "Refund → utang",
+  DEPOSIT_IN: "Deposit (borrow)", DEPOSIT_REFUND: "Refund ng deposit", VOID: "Void", ADJUSTMENT: "Adjustment (admin)",
+};
+const fmt = (d) => new Date(d).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+const fmtDay = (d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
+const daysAgo = (d) => Math.floor((Date.now() - new Date(d)) / 86400000);
+const notify = (m) => { flash.value = m; setTimeout(() => { if (flash.value === m) flash.value = ""; }, 4000); };
+
+async function loadCustomer() { c.value = (await api.get(`/customers/${id}`)).data; }
+async function loadLedger(more = false) {
+  const before = more && ledger.value.length ? ledger.value.at(-1).date : undefined;
+  const rows = (await api.get(`/customers/${id}/ledger`, { params: { limit: 50, before, account: ledgerAcct.value || undefined } })).data;
+  ledger.value = more ? [...ledger.value, ...rows] : rows;
+  ledgerMore.value = rows.length === 50;
+}
+async function loadHistory() { history.value = (await api.get(`/customers/${id}/history`)).data; }
+async function loadLoans() { loans.value = (await api.get(`/customers/${id}/loans`)).data; }
+async function reloadAll() {
+  error.value = "";
+  try {
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans()]);
+  } catch (e) {
+    error.value = errMsg(e);
+  }
+}
+
+// ===================== Edit =====================
+const editOpen = ref(false);
+const editErr = ref("");
+const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", active: true });
+function openEdit() {
+  Object.assign(edit, { name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", active: c.value.active });
+  editErr.value = "";
+  editOpen.value = true;
+}
+async function saveEdit() {
+  editErr.value = "";
+  try {
+    await api.patch(`/customers/${id}`, { ...edit });
+    editOpen.value = false;
+    await loadCustomer();
+  } catch (e) { editErr.value = errMsg(e); }
+}
+
+// ===================== Payment =====================
+const payOpen = ref(false);
+const payErr = ref("");
+const payBusy = ref(false);
+const pay = reactive({ clientId: "", method: "CASH", refNo: "", tendered: "", notes: "" });
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+function openPay() {
+  Object.assign(pay, { clientId: newId(), method: "CASH", refNo: "", tendered: "", notes: "" });
+  payErr.value = "";
+  payOpen.value = true;
+}
+const cents = (v) => Math.round(Number(v || 0) * 100);
+const payApplied = computed(() => Math.min(cents(pay.tendered), cents(c.value?.balance)) / 100);
+const paySukli = computed(() => Math.max(0, cents(pay.tendered) - cents(c.value?.balance)) / 100);
+const payReceipt = ref(null);
+async function submitPay() {
+  payErr.value = "";
+  payBusy.value = true;
+  try {
+    const { data } = await api.post(`/customers/${id}/payments`, { ...pay, tendered: Number(pay.tendered) });
+    payOpen.value = false;
+    payReceipt.value = data;
+    await reloadAll();
+  } catch (e) { payErr.value = errMsg(e, "Hindi ma-save ang bayad."); } finally { payBusy.value = false; }
+}
+const printWidth = ref(getPrinterWidth());
+
+// Void ng bayad
+const voidPay = ref(null);
+const voidReason = ref("");
+const voidErr = ref("");
+const canVoidPay = (p) => p.status === "ACTIVE" && (auth.isAdmin || p.businessDay === today);
+async function doVoidPay() {
+  voidErr.value = "";
+  try {
+    await api.post(`/payments/${voidPay.value._id}/void`, { reason: voidReason.value });
+    notify(`Na-void ang bayad ${paymentNoLabel(voidPay.value.paymentNo)}.`);
+    voidPay.value = null;
+    await reloadAll();
+  } catch (e) { voidErr.value = errMsg(e); }
+}
+
+// Benta (resibo)
+const saleOpen = ref(null);
+
+// ===================== ADMIN: opening utang / opening loans =====================
+const adjOpen = ref(false);
+const adjErr = ref("");
+const adj = reactive({ amount: "", note: "Utang mula sa kuwaderno (bago ang system)" });
+async function submitAdj() {
+  adjErr.value = "";
+  try {
+    await api.post(`/customers/${id}/adjust-balance`, { amount: Number(adj.amount), note: adj.note });
+    adjOpen.value = false;
+    notify("Na-update ang utang.");
+    await reloadAll();
+  } catch (e) { adjErr.value = errMsg(e); }
+}
+const olOpen = ref(false);
+const olErr = ref("");
+const ol = reactive({ productId: "", qty: 1, depositPaid: "", note: "Hiniram bago ang system" });
+async function openOpeningLoan() {
+  olErr.value = "";
+  if (!products.value.length) products.value = (await api.get("/products")).data;
+  Object.assign(ol, { productId: "", qty: 1, depositPaid: "", note: "Hiniram bago ang system" });
+  olOpen.value = true;
+}
+function onOlProduct() {
+  const p = products.value.find((x) => x._id === ol.productId);
+  if (p && ol.depositPaid === "") ol.depositPaid = p.depositAmount;
+}
+async function submitOpeningLoan() {
+  olErr.value = "";
+  try {
+    await api.post(`/customers/${id}/opening-loans`, { ...ol, qty: Number(ol.qty), depositPaid: Number(ol.depositPaid || 0) });
+    olOpen.value = false;
+    notify("Naidagdag ang hawak na cylinder.");
+    await reloadAll();
+  } catch (e) { olErr.value = errMsg(e); }
+}
+
+const heldGroups = computed(() => c.value?.cylindersHeld || []);
+onMounted(reloadAll);
+</script>
+
+<template>
+  <div>
+    <router-link to="/customers" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Customers</router-link>
+    <div v-if="error" class="alert alert-danger py-2 small mt-2">{{ error }}</div>
+    <div v-if="flash" class="alert alert-success py-2 small mt-2">{{ flash }}</div>
+
+    <template v-if="c">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 my-2">
+        <div>
+          <h5 class="fw-bold mb-0">{{ c.name }} <span v-if="!c.active" class="badge text-bg-secondary">Inactive</span></h5>
+          <div class="small text-muted">
+            <i class="bi bi-telephone me-1"></i>{{ c.contactNumber || "—" }}
+            <span class="ms-2"><i class="bi bi-geo-alt me-1"></i>{{ c.address || "—" }}</span>
+          </div>
+          <div v-if="c.notes" class="small text-muted"><i class="bi bi-sticky me-1"></i>{{ c.notes }}</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-secondary btn-sm" @click="openEdit"><i class="bi bi-pencil me-1"></i>Edit</button>
+          <div v-if="auth.isAdmin" class="dropdown">
+            <button class="btn btn-outline-warning btn-sm dropdown-toggle" data-bs-toggle="dropdown">Admin</button>
+            <ul class="dropdown-menu dropdown-menu-end small">
+              <li><button class="dropdown-item" @click="adjOpen = true; adjErr = ''">Opening / adjust ng utang</button></li>
+              <li><button class="dropdown-item" @click="openOpeningLoan">Opening na hawak na cylinder</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-12 col-md-4">
+          <div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+            <small class="text-muted fw-semibold">Utang</small>
+            <div class="fs-4 fw-bold" :class="c.balance > 0 ? 'text-danger' : 'text-success'">{{ formatPeso(c.balance) }}</div>
+            <button class="btn btn-success btn-sm fw-semibold mt-1" :disabled="!(c.balance > 0)" @click="openPay">
+              <i class="bi bi-cash-coin me-1"></i>Tanggap ng Bayad
+            </button>
+          </div></div>
+        </div>
+        <div class="col-6 col-md-4">
+          <div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+            <small class="text-muted fw-semibold">Deposit na hawak namin</small>
+            <div class="fs-5 fw-bold text-info-emphasis">{{ formatPeso(c.depositHeld) }}</div>
+            <small class="text-muted">Ire-refund pagbalik ng cylinder (sa POS → Return)</small>
+          </div></div>
+        </div>
+        <div class="col-6 col-md-4">
+          <div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+            <small class="text-muted fw-semibold">Hawak na cylinders</small>
+            <div v-if="!heldGroups.length" class="small text-muted">Wala</div>
+            <div v-for="h in heldGroups" :key="String(h.product)" class="small"><strong>{{ h.qty }}×</strong> {{ h.brand }} {{ h.size }}</div>
+          </div></div>
+        </div>
+      </div>
+
+      <ul class="nav nav-tabs small mb-0">
+        <li v-for="t in [['ledger', 'Ledger'], ['sales', 'Mga Benta'], ['payments', 'Mga Bayad'], ['loans', 'Hiniram']]" :key="t[0]" class="nav-item">
+          <button class="nav-link" :class="{ active: tab === t[0] }" @click="tab = t[0]">{{ t[1] }}</button>
+        </li>
+      </ul>
+      <div class="card border-0 shadow-sm border-top-0 rounded-top-0">
+        <div class="card-body p-0">
+          <!-- Ledger -->
+          <template v-if="tab === 'ledger'">
+            <div class="p-2 border-bottom">
+              <select v-model="ledgerAcct" class="form-select form-select-sm" style="width: auto;" @change="loadLedger()">
+                <option value="">Utang at deposit</option>
+                <option value="BALANCE">Utang lang</option>
+                <option value="DEPOSIT">Deposit lang</option>
+              </select>
+            </div>
+            <div v-if="!ledger.length" class="text-center text-muted small py-4">Wala pang galaw.</div>
+            <div v-else class="table-responsive">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Kailan</th><th>Uri</th><th></th><th class="text-end">Halaga</th><th class="text-end">Balanse</th><th>Note</th></tr></thead>
+                <tbody>
+                  <tr v-for="e in ledger" :key="e._id">
+                    <td class="text-nowrap">{{ fmt(e.date) }}</td>
+                    <td>{{ KIND[e.kind] || e.kind }}</td>
+                    <td><span class="badge" :class="e.account === 'BALANCE' ? 'text-bg-danger-subtle text-danger-emphasis' : 'text-bg-info-subtle text-info-emphasis'">{{ e.account === "BALANCE" ? "Utang" : "Deposit" }}</span></td>
+                    <td class="text-end text-nowrap" :class="e.amount > 0 ? 'text-danger' : 'text-success'">{{ e.amount > 0 ? "+" : "−" }}{{ formatPeso(Math.abs(e.amount)) }}</td>
+                    <td class="text-end text-nowrap fw-semibold">{{ formatPeso(e.balanceAfter) }}</td>
+                    <td class="text-muted">{{ e.note }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="ledgerMore" class="text-center p-2"><button class="btn btn-link btn-sm" @click="loadLedger(true)">Mas marami pa…</button></div>
+          </template>
+
+          <!-- Sales -->
+          <template v-if="tab === 'sales'">
+            <div v-if="!history.sales.length" class="text-center text-muted small py-4">Wala pang benta.</div>
+            <div v-else class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>#</th><th>Kailan</th><th>Uri</th><th class="text-end">Kabuuan</th><th>Bayad</th></tr></thead>
+                <tbody>
+                  <tr v-for="s in history.sales" :key="s._id" role="button" :class="{ 'opacity-50 text-decoration-line-through': s.status === 'VOIDED' }" @click="saleOpen = s">
+                    <td>{{ saleNoLabel(s.saleNo) }}</td>
+                    <td class="text-nowrap">{{ fmt(s.saleDate) }}</td>
+                    <td><span v-for="t in [...new Set(s.lines.map((l) => l.lineType))]" :key="t" class="badge text-bg-light border me-1">{{ LINE_LABEL[t] }}</span></td>
+                    <td class="text-end">{{ formatPeso(s.chargesTotal) }}</td>
+                    <td><span v-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span><span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- Payments -->
+          <template v-if="tab === 'payments'">
+            <div v-if="!history.payments.length" class="text-center text-muted small py-4">Wala pang bayad.</div>
+            <div v-else class="table-responsive">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead class="table-light"><tr><th>#</th><th>Kailan</th><th>Paraan</th><th class="text-end">Ibinawas</th><th class="text-end">Sukli</th><th>Cashier</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="p in history.payments" :key="p._id" :class="{ 'opacity-50': p.status === 'VOIDED' }">
+                    <td class="text-nowrap">{{ paymentNoLabel(p.paymentNo) }}</td>
+                    <td class="text-nowrap">{{ fmt(p.date) }}</td>
+                    <td>{{ METHOD_LABEL[p.method] }} <span class="text-muted">{{ p.refNo }}</span></td>
+                    <td class="text-end fw-semibold" :class="{ 'text-decoration-line-through': p.status === 'VOIDED' }">{{ formatPeso(p.amount) }}</td>
+                    <td class="text-end">{{ formatPeso(p.change) }}</td>
+                    <td>{{ p.createdByName }}</td>
+                    <td class="text-end text-nowrap">
+                      <span v-if="p.status === 'VOIDED'" class="badge text-bg-danger" :title="`${p.voidedByName}: ${p.voidReason}`">VOIDED</span>
+                      <button v-else class="btn btn-sm btn-outline-secondary me-1" title="Print" @click="payReceipt = p"><i class="bi bi-printer"></i></button>
+                      <button v-if="canVoidPay(p)" class="btn btn-sm btn-outline-danger" title="Void" @click="voidPay = p; voidReason = ''; voidErr = ''"><i class="bi bi-x-octagon"></i></button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- Loans -->
+          <template v-if="tab === 'loans'">
+            <div v-if="!loans.length" class="text-center text-muted small py-4">Walang hiniram na cylinder.</div>
+            <div v-else class="table-responsive">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Cylinder</th><th>Mula</th><th class="text-end">Araw</th><th class="text-end">Deposit na ibinayad</th><th>Pinagmulan</th></tr></thead>
+                <tbody>
+                  <tr v-for="l in loans" :key="l._id">
+                    <td>{{ l.brand }} {{ l.size }}</td>
+                    <td class="text-nowrap">{{ fmtDay(l.borrowedAt) }}</td>
+                    <td class="text-end">{{ daysAgo(l.borrowedAt) }}</td>
+                    <td class="text-end fw-semibold">{{ formatPeso(l.depositPaid) }}</td>
+                    <td><span class="badge text-bg-light border">{{ l.source === "OPENING" ? "Opening" : "POS" }}</span> <span class="text-muted">{{ l.note }}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+    <div v-else-if="!error" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
+
+    <!-- ===== Edit ===== -->
+    <AppModal v-if="editOpen" title="Edit Customer" icon="bi-pencil" @close="editOpen = false">
+      <div v-if="editErr" class="alert alert-danger py-2 small">{{ editErr }}</div>
+      <label class="form-label small fw-semibold">Pangalan</label>
+      <input v-model="edit.name" type="text" maxlength="100" class="form-control form-control-sm mb-2" />
+      <label class="form-label small fw-semibold">Contact number</label>
+      <input v-model="edit.contactNumber" type="tel" maxlength="30" class="form-control form-control-sm mb-2" />
+      <label class="form-label small fw-semibold">Address</label>
+      <input v-model="edit.address" type="text" maxlength="200" class="form-control form-control-sm mb-2" />
+      <label class="form-label small fw-semibold">Notes</label>
+      <input v-model="edit.notes" type="text" maxlength="300" class="form-control form-control-sm mb-2" />
+      <div class="form-check form-switch">
+        <input id="cActive" v-model="edit.active" class="form-check-input" type="checkbox" />
+        <label class="form-check-label small" for="cActive">Active</label>
+      </div>
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="editOpen = false">Cancel</button>
+        <button class="btn btn-primary btn-sm fw-semibold" @click="saveEdit">Save</button>
+      </template>
+    </AppModal>
+
+    <!-- ===== Bayad ===== -->
+    <AppModal v-if="payOpen" title="Tanggap ng Bayad" icon="bi-cash-coin" @close="payOpen = false">
+      <div v-if="payErr" class="alert alert-danger py-2 small">{{ payErr }}</div>
+      <div class="d-flex justify-content-between small mb-2"><span>Utang ngayon</span><strong class="text-danger">{{ formatPeso(c.balance) }}</strong></div>
+      <div class="btn-group btn-group-sm w-100 mb-2">
+        <button v-for="m in ['CASH', 'GCASH', 'BANK']" :key="m" class="btn" :class="pay.method === m ? 'btn-primary' : 'btn-outline-primary'" @click="pay.method = m">{{ METHOD_LABEL[m] }}</button>
+      </div>
+      <div v-if="pay.method !== 'CASH'" class="mb-2">
+        <label class="form-label small fw-semibold mb-0">Reference no.</label>
+        <input v-model="pay.refNo" type="text" maxlength="60" class="form-control form-control-sm" />
+      </div>
+      <label class="form-label small fw-semibold mb-0">Halagang inabot *</label>
+      <div class="input-group mb-2">
+        <span class="input-group-text">₱</span>
+        <input v-model="pay.tendered" type="number" min="0" step="0.01" class="form-control" autofocus />
+        <button class="btn btn-outline-secondary" type="button" @click="pay.tendered = c.balance">Buo</button>
+      </div>
+      <div v-if="Number(pay.tendered) > 0" class="small">
+        <div class="d-flex justify-content-between"><span>Ibabawas sa utang</span><strong>{{ formatPeso(payApplied) }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Sukli</span><strong :class="{ 'text-primary': paySukli > 0 }">{{ formatPeso(paySukli) }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Matitirang utang</span><strong>{{ formatPeso((cents(c.balance) - cents(payApplied)) / 100) }}</strong></div>
+      </div>
+      <input v-model="pay.notes" type="text" maxlength="200" class="form-control form-control-sm mt-2" placeholder="Note (optional)" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="payOpen = false">Cancel</button>
+        <button class="btn btn-success btn-sm fw-semibold" :disabled="payBusy || !(Number(pay.tendered) > 0)" @click="submitPay">
+          <span v-if="payBusy" class="spinner-border spinner-border-sm me-1"></span>Save
+        </button>
+      </template>
+    </AppModal>
+
+    <!-- Resibo ng bayad -->
+    <AppModal v-if="payReceipt" :title="`Bayad ${paymentNoLabel(payReceipt.paymentNo)}`" icon="bi-receipt" @close="payReceipt = null">
+      <div class="small" style="font-family: 'Courier New', monospace; max-width: 320px; margin: 0 auto;">
+        <div class="d-flex justify-content-between"><span>Utang bago</span><span>{{ formatPeso(payReceipt.balanceBefore) }}</span></div>
+        <div class="d-flex justify-content-between"><span>Inabot ({{ METHOD_LABEL[payReceipt.method] }})</span><span>{{ formatPeso(payReceipt.tendered) }}</span></div>
+        <div class="d-flex justify-content-between fw-bold"><span>Ibinawas sa utang</span><span>{{ formatPeso(payReceipt.amount) }}</span></div>
+        <div class="d-flex justify-content-between"><span>Sukli</span><span>{{ formatPeso(payReceipt.change) }}</span></div>
+        <div class="d-flex justify-content-between fw-bold border-top mt-1 pt-1"><span>Natitirang utang</span><span>{{ formatPeso(payReceipt.balanceAfter) }}</span></div>
+      </div>
+      <template #footer>
+        <button class="btn btn-outline-primary btn-sm" @click="printPaymentRawBT(payReceipt, auth.tenant, printWidth)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
+        <button class="btn btn-outline-primary btn-sm" @click="printPaymentSystem(payReceipt, auth.tenant, printWidth)"><i class="bi bi-printer me-1"></i>USB / System</button>
+        <button class="btn btn-primary btn-sm" @click="payReceipt = null">Done</button>
+      </template>
+    </AppModal>
+
+    <!-- Void ng bayad -->
+    <AppModal v-if="voidPay" :title="`Void ${paymentNoLabel(voidPay.paymentNo)}`" icon="bi-x-octagon" @close="voidPay = null">
+      <div v-if="voidErr" class="alert alert-danger py-2 small">{{ voidErr }}</div>
+      <p class="small">Ibabalik sa utang ang {{ formatPeso(voidPay.amount) }}. Mananatili sa records na VOIDED.</p>
+      <label class="form-label small fw-semibold">Dahilan *</label>
+      <input v-model="voidReason" type="text" maxlength="200" class="form-control form-control-sm" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="voidPay = null">Cancel</button>
+        <button class="btn btn-danger btn-sm" :disabled="voidReason.trim().length < 3" @click="doVoidPay">Void</button>
+      </template>
+    </AppModal>
+
+    <!-- Resibo ng benta -->
+    <ReceiptModal v-if="saleOpen" :sale="saleOpen" @close="saleOpen = null" />
+
+    <!-- ADMIN: opening / adjust utang -->
+    <AppModal v-if="adjOpen" title="Opening / Adjust ng Utang" icon="bi-journal-plus" @close="adjOpen = false">
+      <div v-if="adjErr" class="alert alert-danger py-2 small">{{ adjErr }}</div>
+      <p class="small text-muted">Para sa utang na nasa kuwaderno bago ang system, o pagtatama. <strong>+</strong> = dagdag, <strong>−</strong> = bawas.</p>
+      <label class="form-label small fw-semibold">Halaga (₱)</label>
+      <input v-model="adj.amount" type="number" step="0.01" class="form-control form-control-sm mb-2" placeholder="hal. 2500 o -150" />
+      <label class="form-label small fw-semibold">Note *</label>
+      <input v-model="adj.note" type="text" maxlength="200" class="form-control form-control-sm" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="adjOpen = false">Cancel</button>
+        <button class="btn btn-warning btn-sm fw-semibold" :disabled="!Number(adj.amount) || adj.note.trim().length < 3" @click="submitAdj">Save</button>
+      </template>
+    </AppModal>
+
+    <!-- ADMIN: opening loans -->
+    <AppModal v-if="olOpen" title="Opening: Hawak na Cylinder" icon="bi-box-arrow-in-right" @close="olOpen = false">
+      <div v-if="olErr" class="alert alert-danger py-2 small">{{ olErr }}</div>
+      <p class="small text-muted">Cylinder na nasa customer na bago pa ang system. Madadagdagan ang "Nasa Customer" sa inventory (hindi babawasan ang FULL).</p>
+      <label class="form-label small fw-semibold">Product</label>
+      <select v-model="ol.productId" class="form-select form-select-sm mb-2" @change="onOlProduct">
+        <option value="" disabled>Piliin…</option>
+        <option v-for="p in products" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+      </select>
+      <div class="row g-2 mb-2">
+        <div class="col-4"><label class="form-label small fw-semibold">Dami</label>
+          <input v-model.number="ol.qty" type="number" min="1" step="1" class="form-control form-control-sm" /></div>
+        <div class="col-8"><label class="form-label small fw-semibold">Deposit na naibayad (kada isa)</label>
+          <input v-model="ol.depositPaid" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0 kung wala" /></div>
+      </div>
+      <label class="form-label small fw-semibold">Note</label>
+      <input v-model="ol.note" type="text" maxlength="200" class="form-control form-control-sm" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="olOpen = false">Cancel</button>
+        <button class="btn btn-warning btn-sm fw-semibold" :disabled="!ol.productId || !(ol.qty >= 1)" @click="submitOpeningLoan">Save</button>
+      </template>
+    </AppModal>
+  </div>
+</template>

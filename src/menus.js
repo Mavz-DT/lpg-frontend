@@ -11,10 +11,21 @@ export const STAFF_MENUS = [
   { key: "dashboard", path: "/dashboard", icon: "bi-speedometer2", label: "Dashboard", always: true },
   { key: "pos", path: "/pos", icon: "bi-cart-plus", label: "Bagong Benta" },
   { key: "pos", path: "/sales", icon: "bi-receipt-cutoff", label: "Mga Benta" },
+  { key: "customers", path: "/customers", icon: "bi-people", label: "Customers & Utang" },
+  { key: "customers", path: "/follow-up", icon: "bi-telephone-outbound", label: "Follow-up" },
+  { key: "customers", path: "/deposits", icon: "bi-safe", label: "Deposits" },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },
 ];
 
+// Mga menu na pwedeng i-enable sa STAFF/RIDER (tugma sa MENU_KEYS ng backend)
+export const ASSIGNABLE_MENUS = [
+  { key: "pos", label: "POS (Bagong Benta + Mga Benta)" },
+  { key: "customers", label: "Customers, Utang, Follow-up, Deposits" },
+  { key: "inventory", label: "Inventory (tanggap ng stock)" },
+];
+
 export const ADMIN_MENUS = [
+  { key: "users", path: "/users", icon: "bi-person-gear", label: "Manage Users", adminOnly: true },
   { key: "pricing", path: "/pricing", icon: "bi-tags", label: "Products & Pricing", adminOnly: true },
   { key: "settings", path: "/settings", icon: "bi-gear", label: "Settings", adminOnly: true },
 ];

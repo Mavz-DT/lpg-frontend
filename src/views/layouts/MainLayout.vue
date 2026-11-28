@@ -3,7 +3,10 @@ import { ref, watch, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import SidebarNav from "../../components/SidebarNav.vue";
+import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import { formatLongDatePH } from "../../utils/phTime.js";
+
+const pwOpen = ref(false);
 
 // ISANG <router-view> lang (responsive CSS). Sa Laundry, may hiwalay na mobile at
 // desktop na router-view → dalawang beses nagla-load ang bawat page (doble ang API calls).
@@ -67,6 +70,9 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         <small class="opacity-75">Logged in as</small>
         <div class="fw-semibold small">{{ auth.fullName || auth.username }}</div>
         <span class="badge bg-light text-primary" style="font-size: 0.65rem;">{{ auth.role }}</span>
+        <button class="btn btn-link btn-sm text-white p-0 ms-2 align-baseline" style="font-size: 0.7rem; opacity: 0.85;" @click="pwOpen = true">
+          <i class="bi bi-key me-1"></i>Password
+        </button>
       </div>
       <SidebarNav />
       <div class="p-3 border-top border-primary-subtle">
@@ -89,6 +95,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         <router-view />
       </div>
     </main>
+    <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
   </div>
 </template>
 

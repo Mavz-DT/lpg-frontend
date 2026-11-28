@@ -152,6 +152,62 @@ ${sale.status === "VOIDED" ? '<div class="c void">VOIDED</div>' : ""}
 </body></html>`;
 }
 
+// ---------------------------------------------------------- Resibo ng BAYAD --
+export const METHOD_LABEL = { CASH: "Cash", GCASH: "GCash", BANK: "Bank" };
+export const paymentNoLabel = (n) => `P-${String(n).padStart(6, "0")}`;
+const paymentRows = (p) => [
+  ["Bayad", paymentNoLabel(p.paymentNo)],
+  ["Petsa", whenShort(p.date)],
+  ["Customer", p.customerName],
+  ["Cashier", p.createdByName],
+  null,
+  ["Utang bago", money(p.balanceBefore)],
+  [`Inabot (${METHOD_LABEL[p.method] || p.method}${p.refNo ? ` ${p.refNo}` : ""})`, money(p.tendered)],
+  ["Ibinawas sa utang", money(p.amount), true],
+  ["Sukli", money(p.change)],
+  ["NATITIRANG UTANG", money(p.balanceAfter), true],
+];
+
+export function buildPaymentEscPos(p, tenant, width = getPrinterWidth()) {
+  const W = width === "58" ? 32 : 48;
+  const hr = "-".repeat(W);
+  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
+  s += "RESIBO NG BAYAD\n";
+  if (p.status === "VOIDED") s += CMD.BOLD_ON + "*** VOIDED ***\n" + CMD.BOLD_OFF;
+  s += CMD.LEFT + hr + "\n";
+  for (const r of paymentRows(p)) {
+    if (!r) { s += hr + "\n"; continue; }
+    s += (r[2] ? CMD.BOLD_ON : "") + twoCol(r[0], r[1], W) + "\n" + (r[2] ? CMD.BOLD_OFF : "");
+  }
+  return s + hr + "\n" + CMD.CENTER + "Salamat po!\n\n\n" + CMD.CUT;
+}
+
+export function printPaymentRawBT(p, tenant, width) {
+  const str = buildPaymentEscPos(p, tenant, width);
+  let bin = "";
+  for (let i = 0; i < str.length; i++) bin += String.fromCharCode(str.charCodeAt(i) & 0xff);
+  window.location.href = "rawbt:base64," + btoa(bin);
+}
+
+export function printPaymentSystem(p, tenant, width = getPrinterWidth()) {
+  const mm = width === "58" ? 58 : 80;
+  const rows = paymentRows(p)
+    .map((r) => (r ? `<tr class="${r[2] ? "b" : ""}"><td>${esc(r[0])}</td><td class="r">${esc(r[1])}</td></tr>` : '<tr><td colspan="2"><hr></td></tr>'))
+    .join("");
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(paymentNoLabel(p.paymentNo))}</title>
+<style>@page{size:${mm}mm auto;margin:0}body{width:${mm - 6}mm;margin:0 auto;padding:3mm 0;font:11px/1.35 "Courier New",monospace}
+.c{text-align:center}.r{text-align:right;white-space:nowrap;padding-left:4px}table{width:100%;border-collapse:collapse}.b td{font-weight:bold}
+hr{border:0;border-top:1px dashed #000;margin:4px 0}</style></head><body>
+<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>RESIBO NG BAYAD${p.status === "VOIDED" ? "<br><b>VOIDED</b>" : ""}</div>
+<hr><table>${rows}</table><hr><div class="c">Salamat po!</div>
+<script>window.onload=function(){window.focus();window.print();}<\/script></body></html>`;
+  const w = window.open("", "_blank", "width=420,height=640");
+  if (!w) { alert("Na-block ang popup. Payagan ang popups para sa site na ito."); return; }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
 export function printViaSystem(sale, tenant, width) {
   const w = window.open("", "_blank", "width=420,height=640");
   if (!w) { alert("Na-block ang popup. Payagan ang popups para sa site na ito."); return; }

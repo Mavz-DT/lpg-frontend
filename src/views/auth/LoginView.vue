@@ -18,6 +18,7 @@ const loading = ref(false);
 // Bakit na-logout (galing sa redirect)
 const reasonMsg = computed(() => ({
   "3am": "Natapos na ang araw (3:00 AM). Mag-login ulit para sa bagong araw.",
+  password: "Napalitan ang password. Mag-login gamit ang bagong password.",
   inactivity: "Na-logout ka dahil sa inactivity. Mag-login ulit.",
 }[route.query.reason] || ""));
 
