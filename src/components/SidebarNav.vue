@@ -18,7 +18,7 @@ const isActive = (path) => route.path === path || route.path.startsWith(path + "
     <div class="px-3 py-1">
       <small class="text-white opacity-50 text-uppercase menu-heading">Menu</small>
     </div>
-    <router-link v-for="menu in staffMenus" :key="menu.key" :to="menu.path"
+    <router-link v-for="menu in staffMenus" :key="menu.path" :to="menu.path"
       class="d-flex align-items-center gap-2 px-3 py-2 mx-2 text-white text-decoration-none sidebar-link"
       :class="{ 'active-link': isActive(menu.path) }">
       <i :class="['bi', menu.icon]"></i>
@@ -29,7 +29,7 @@ const isActive = (path) => route.path === path || route.path.startsWith(path + "
       <div class="px-3 py-1 mt-2">
         <small class="text-white opacity-50 text-uppercase menu-heading">Admin Menu</small>
       </div>
-      <router-link v-for="menu in adminMenus" :key="menu.key" :to="menu.path"
+      <router-link v-for="menu in adminMenus" :key="menu.path" :to="menu.path"
         class="d-flex align-items-center gap-2 px-3 py-2 mx-2 text-white text-decoration-none sidebar-link"
         :class="{ 'active-link': isActive(menu.path) }">
         <i :class="['bi', menu.icon]"></i>

@@ -18,6 +18,9 @@ const MOVE_LABEL = {
   RECEIVE_REFILLER_EXCHANGE: { label: "Refiller exchange", cls: "text-bg-primary" },
   RECEIVE_NEW_CYLINDERS: { label: "Bagong tangke", cls: "text-bg-success" },
   ADJUST: { label: "Adjustment", cls: "text-bg-warning" },
+  SALE: { label: "Benta", cls: "text-bg-secondary" },
+  SALE_VOID: { label: "Void ng benta", cls: "text-bg-danger" },
+  SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "text-bg-info" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 

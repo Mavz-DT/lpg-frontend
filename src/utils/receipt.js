@@ -1,0 +1,161 @@
+// ============================================================================
+// Resibo — dalawang paraan (gaya ng Laundry):
+//   1) RawBT (Android): ESC/POS via Bluetooth thermal printer (RawBT app)
+//   2) USB / System: HTML + window.print() (naka-install na printer driver)
+// Ang lapad (58mm / 80mm) ay naka-save kada device (localStorage).
+// ============================================================================
+
+export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return" };
+export const PAY_LABEL = { PAID: "Bayad", CREDIT: "Utang", PARTIAL: "Partial" };
+
+const PREF_KEY = "printerWidth";
+export const getPrinterWidth = () => {
+  try { return localStorage.getItem(PREF_KEY) === "58" ? "58" : "80"; } catch { return "80"; }
+};
+export const setPrinterWidth = (w) => {
+  try { localStorage.setItem(PREF_KEY, w === "58" ? "58" : "80"); } catch { /* ok */ }
+};
+
+export const isAndroid = () => /Android/i.test(navigator.userAgent || "");
+
+const money = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const when = (d) =>
+  new Date(d).toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+export const saleNoLabel = (n) => `#${String(n).padStart(6, "0")}`;
+
+// Mga row ng resibo (iisang pinagkukunan para sa ESC/POS at HTML)
+export function receiptRows(sale) {
+  const rows = [];
+  for (const l of sale.lines) {
+    const name = `${LINE_LABEL[l.lineType]} ${l.brand} ${l.size}`;
+    if (l.lineType === "RETURN") {
+      rows.push({ left: `${name} x${l.qty}`, right: "" });
+      rows.push({ left: `  Refund deposit (${l.returnCondition === "FULL" ? "full" : "empty"})`, right: `-${money(l.refundTotal)}`, sub: true });
+      continue;
+    }
+    rows.push({ left: `${name} x${l.qty}`, right: money(l.lineTotal) });
+    if (l.qty > 1) rows.push({ left: `  @ ${money(l.unitPrice)}`, right: "", sub: true });
+    if (l.lineType === "SWAP" && l.emptyBrand && l.emptyBrand !== l.brand) {
+      rows.push({ left: `  Empty: ${l.emptyBrand} ${l.size}`, right: "", sub: true });
+      if (l.swapFeeTotal) rows.push({ left: "  Swap fee", right: money(l.swapFeeTotal), sub: true });
+    }
+    if (l.lineType === "BORROW") rows.push({ left: "  Deposit (refundable)", right: money(l.depositTotal), sub: true });
+  }
+  return rows;
+}
+
+export function totalRows(sale) {
+  const r = [];
+  if (sale.deliveryFee) r.push(["Delivery fee", money(sale.deliveryFee)]);
+  if (sale.discount) r.push([`Discount${sale.discountReason ? ` (${sale.discountReason})` : ""}`, `-${money(sale.discount)}`]);
+  r.push(["KABUUAN", money(sale.chargesTotal), true]);
+  if (sale.refundToCharges) r.push(["Refund na ibinawas", `-${money(sale.refundToCharges)}`]);
+  if (sale.refundToDebt) r.push(["Refund ibinawas sa utang", money(sale.refundToDebt)]);
+  r.push(["BABAYARAN", money(sale.amountDue), true]);
+  r.push(["Ibinayad", money(sale.amountPaid)]);
+  if (sale.balanceDue) r.push(["Utang", money(sale.balanceDue), true]);
+  if (sale.cashTendered !== null && sale.cashTendered !== undefined) {
+    r.push(["Cash", money(sale.cashTendered)]);
+    r.push(["Sukli", money(sale.change)]);
+  }
+  if (sale.cashRefund) r.push(["Ibinalik na cash (refund)", money(sale.cashRefund), true]);
+  return r;
+}
+
+// ---------------------------------------------------------------- ESC/POS ---
+const ESC = "\x1B";
+const GS = "\x1D";
+const CMD = {
+  INIT: ESC + "@", LEFT: ESC + "a\x00", CENTER: ESC + "a\x01",
+  BOLD_ON: ESC + "E\x01", BOLD_OFF: ESC + "E\x00",
+  DOUBLE_ON: GS + "!\x11", DOUBLE_OFF: GS + "!\x00", CUT: GS + "V\x42\x00",
+};
+// ASCII lang ang ligtas sa karamihan ng thermal printer (walang ₱, ñ → n)
+const ascii = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/₱/g, "P").replace(/[^\x20-\x7E]/g, "");
+const wrap = (text, W) => {
+  const out = [];
+  let cur = "";
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    if (!cur) cur = w;
+    else if ((cur + " " + w).length <= W) cur += " " + w;
+    else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [""];
+};
+// Kaliwa + kanan. Kapag hindi kasya, HINDI pinuputol (hal. ang "x2"): ang kaliwa ay
+// sariling linya (wrapped) at ang halaga ay naka-align sa kanan sa susunod na linya.
+const twoCol = (l, r, W) => {
+  l = ascii(l); r = ascii(r);
+  if (l.length + r.length < W) return l + " ".repeat(W - l.length - r.length) + r;
+  const lines = wrap(l, W);
+  if (r) lines.push(" ".repeat(Math.max(0, W - r.length)) + r);
+  return lines.join("\n");
+};
+const whenShort = (d) =>
+  new Date(d).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).replace(",", "");
+
+export function buildEscPos(sale, tenant, width = getPrinterWidth()) {
+  const W = width === "58" ? 32 : 48;
+  const hr = "-".repeat(W);
+  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
+  if (tenant?.address) s += ascii(tenant.address) + "\n";
+  if (tenant?.contactNumber) s += ascii(tenant.contactNumber) + "\n";
+  if (sale.status === "VOIDED") s += CMD.BOLD_ON + "*** VOIDED ***\n" + CMD.BOLD_OFF;
+  s += CMD.LEFT + hr + "\n";
+  s += twoCol("Sale", saleNoLabel(sale.saleNo), W) + "\n";
+  s += twoCol("Petsa", whenShort(sale.saleDate), W) + "\n";
+  s += twoCol("Customer", sale.customerName, W) + "\n";
+  s += twoCol("Cashier", sale.createdByName, W) + "\n" + hr + "\n";
+  for (const row of receiptRows(sale)) s += twoCol(row.left, row.right, W) + "\n";
+  s += hr + "\n";
+  for (const [l, r, bold] of totalRows(sale)) s += (bold ? CMD.BOLD_ON : "") + twoCol(l, r, W) + "\n" + (bold ? CMD.BOLD_OFF : "");
+  s += hr + "\n" + CMD.CENTER + "Salamat po!\n\n\n" + CMD.CUT;
+  return s;
+}
+
+export function printViaRawBT(sale, tenant, width) {
+  const str = buildEscPos(sale, tenant, width);
+  let bin = "";
+  for (let i = 0; i < str.length; i++) bin += String.fromCharCode(str.charCodeAt(i) & 0xff);
+  window.location.href = "rawbt:base64," + btoa(bin);
+}
+
+// ---------------------------------------------------------------- HTML/USB --
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+export function buildReceiptHtml(sale, tenant, width = getPrinterWidth()) {
+  const mm = width === "58" ? 58 : 80;
+  const rows = receiptRows(sale)
+    .map((r) => `<tr class="${r.sub ? "sub" : ""}"><td>${esc(r.left)}</td><td class="r">${esc(r.right)}</td></tr>`).join("");
+  const tots = totalRows(sale)
+    .map(([l, r, b]) => `<tr class="${b ? "b" : ""}"><td>${esc(l)}</td><td class="r">${esc(r)}</td></tr>`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(saleNoLabel(sale.saleNo))}</title>
+<style>
+  @page { size: ${mm}mm auto; margin: 0; }
+  body { width: ${mm - 6}mm; margin: 0 auto; padding: 3mm 0; font: 11px/1.35 "Courier New", monospace; color: #000; }
+  .c { text-align: center; } .r { text-align: right; white-space: nowrap; padding-left: 4px; }
+  table { width: 100%; border-collapse: collapse; } td { vertical-align: top; }
+  .sub td { font-size: 10px; } .b td { font-weight: bold; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
+  .void { font-weight: bold; font-size: 14px; border: 2px solid #000; padding: 2px; margin: 4px 0; }
+</style></head><body>
+<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>${esc(tenant?.address || "")}${tenant?.address ? "<br>" : ""}${esc(tenant?.contactNumber || "")}</div>
+${sale.status === "VOIDED" ? '<div class="c void">VOIDED</div>' : ""}
+<hr><table>
+<tr><td>Sale ${esc(saleNoLabel(sale.saleNo))}</td><td class="r">${esc(when(sale.saleDate))}</td></tr>
+<tr><td>Customer</td><td class="r">${esc(sale.customerName)}</td></tr>
+<tr><td>Cashier</td><td class="r">${esc(sale.createdByName)}</td></tr>
+</table><hr><table>${rows}</table><hr><table>${tots}</table><hr>
+<div class="c">Salamat po!</div>
+<script>window.onload=function(){window.focus();window.print();}<\/script>
+</body></html>`;
+}
+
+export function printViaSystem(sale, tenant, width) {
+  const w = window.open("", "_blank", "width=420,height=640");
+  if (!w) { alert("Na-block ang popup. Payagan ang popups para sa site na ito."); return; }
+  w.document.open();
+  w.document.write(buildReceiptHtml(sale, tenant, width));
+  w.document.close();
+}

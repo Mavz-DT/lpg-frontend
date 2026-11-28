@@ -15,7 +15,7 @@ const form = reactive({
   enabledSizes: [],
   defaultDeposits: {},
   enableCredit: true,
-  enableDelivery: true,
+  enableDelivery: false,
   allowCrossBrandSwap: false,
   crossBrandSwapFee: 0,
 });
@@ -132,7 +132,7 @@ onMounted(load);
             </div>
             <div class="form-check form-switch mb-2">
               <input id="tgDelivery" v-model="form.enableDelivery" class="form-check-input" type="checkbox" />
-              <label class="form-check-label small" for="tgDelivery">Delivery</label>
+              <label class="form-check-label small" for="tgDelivery">Delivery fee sa POS <span class="text-muted">(rider module — susunod)</span></label>
             </div>
 
             <hr class="my-3">

@@ -1,0 +1,422 @@
+<script setup>
+import { ref, reactive, computed, watch, onMounted } from "vue";
+import api, { errMsg } from "../../services/api.js";
+import { useAuthStore } from "../../stores/auth.js";
+import CustomerPicker from "../../components/CustomerPicker.vue";
+import ReceiptModal from "../../components/ReceiptModal.vue";
+import AppModal from "../../components/AppModal.vue";
+import { formatPeso } from "../../composables/useMoney.js";
+import { LINE_LABEL } from "../../utils/receipt.js";
+
+// ============================================================================
+// POS — Bagong Benta. Ang LAHAT ng halaga ay galing sa backend (/sales/quote
+// para sa preview, /sales para sa pag-save). Walang money math dito maliban sa
+// sukli/utang display na galing sa amountDue ng backend.
+// ============================================================================
+
+const auth = useAuthStore();
+const settings = computed(() => auth.settings || {});
+const products = ref([]);
+const loadErr = ref("");
+
+const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+let uid = 0;
+const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", prefilled: false });
+
+const form = reactive({
+  clientId: newClientId(),
+  customer: null,
+  lines: [blankLine()],
+  discount: "",
+  discountReason: "",
+  deliveryFee: "",
+  paymentMode: "PAID",
+  amountPaid: "",
+  cashTendered: "",
+  notes: "",
+});
+const prefillInfo = ref(null);
+
+const productById = (id) => products.value.find((p) => p._id === id);
+const heldOf = (productId) => (form.customer?.cylindersHeld || []).find((h) => String(h.product) === String(productId))?.qty || 0;
+const listPriceOf = (l) => {
+  const p = productById(l.productId);
+  if (!p) return 0;
+  return l.lineType === "NEW_SET" ? p.newSetPrice : l.lineType === "RETURN" ? 0 : p.refillPrice;
+};
+
+// Mga uri na pwede sa product + customer na ito
+function typesFor(l) {
+  const p = productById(l.productId);
+  const t = ["REFILL", "SWAP"];
+  if (!p || p.newSetPrice > 0) t.push("NEW_SET");
+  if (form.customer && (!p || p.depositAmount > 0)) t.push("BORROW");
+  if (form.customer && (!p || heldOf(p._id) > 0)) t.push("RETURN");
+  return t;
+}
+// Para sa SWAP: ang mga pwedeng empty (parehong product, o ibang brand na parehong size kung naka-on)
+function emptyOptions(l) {
+  const p = productById(l.productId);
+  if (!p || !settings.value.allowCrossBrandSwap) return [];
+  return products.value.filter((x) => x._id !== p._id && x.size.toLowerCase() === p.size.toLowerCase());
+}
+const isCross = (l) => l.lineType === "SWAP" && l.emptyProductId && l.emptyProductId !== l.productId;
+
+function onProductOrType(l) {
+  l.unitPrice = "";
+  l.prefilled = false;
+  if (!typesFor(l).includes(l.lineType)) l.lineType = typesFor(l)[1] || "REFILL";
+  if (l.lineType !== "SWAP") { l.emptyProductId = ""; l.swapFee = ""; }
+}
+const addLine = () => form.lines.push(blankLine());
+const removeLine = (i) => { form.lines.splice(i, 1); if (!form.lines.length) addLine(); };
+
+// ===== Last-order prefill =====
+const pristine = () => form.lines.every((l) => !l.productId);
+watch(() => form.customer?._id, async (id) => {
+  prefillInfo.value = null;
+  if (!id || !pristine()) return;
+  try {
+    const { data } = await api.get(`/customers/${id}/last-order`);
+    if (!data || form.customer?._id !== id || !pristine()) return;
+    const lines = data.lines
+      .filter((l) => productById(String(l.productId)))
+      .map((l) => ({
+        ...blankLine(),
+        lineType: l.lineType, productId: String(l.productId), qty: l.qty,
+        unitPrice: l.unitPrice, emptyProductId: l.emptyProductId ? String(l.emptyProductId) : "",
+        swapFee: l.swapFee || "", prefilled: true,
+      }));
+    if (!lines.length) return;
+    form.lines = lines;
+    if (data.deliveryFee && settings.value.enableDelivery) form.deliveryFee = data.deliveryFee;
+    prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate };
+  } catch { /* hayaan — manual na lang */ }
+});
+// Babala: mas mababa ang presyo ng huling order kaysa sa kasalukuyang list price
+const belowList = (l) => l.unitPrice !== "" && l.lineType !== "RETURN" && Number(l.unitPrice) < listPriceOf(l);
+const useListPrice = (l) => { l.unitPrice = ""; };
+
+// ===== Quote (backend preview) =====
+const quote = ref(null);
+const quoteErr = ref("");
+const quoting = ref(false);
+let qTimer = null;
+let qSeq = 0;
+
+const payloadLines = () =>
+  form.lines.map((l) => ({
+    lineType: l.lineType,
+    productId: l.productId,
+    qty: Number(l.qty),
+    ...(l.lineType !== "RETURN" && l.unitPrice !== "" ? { unitPrice: Number(l.unitPrice) } : {}),
+    ...(l.lineType === "SWAP" && l.emptyProductId ? { emptyProductId: l.emptyProductId } : {}),
+    ...(isCross(l) && l.swapFee !== "" ? { swapFee: Number(l.swapFee) } : {}),
+    ...(l.lineType === "RETURN" ? { returnCondition: l.returnCondition } : {}),
+  }));
+const baseBody = () => ({
+  customerId: form.customer?._id || null,
+  lines: payloadLines(),
+  discount: form.discount === "" ? 0 : Number(form.discount),
+  discountReason: form.discountReason,
+  deliveryFee: settings.value.enableDelivery && form.deliveryFee !== "" ? Number(form.deliveryFee) : 0,
+});
+const ready = computed(() => form.lines.length && form.lines.every((l) => l.productId && Number(l.qty) >= 1));
+
+watch(
+  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee],
+  () => {
+    clearTimeout(qTimer);
+    if (!ready.value) { quote.value = null; quoteErr.value = ""; return; }
+    qTimer = setTimeout(async () => {
+      const my = ++qSeq;
+      quoting.value = true;
+      try {
+        const { data } = await api.post("/sales/quote", { ...baseBody(), paymentMode: "PAID" });
+        if (my === qSeq) { quote.value = data; quoteErr.value = ""; }
+      } catch (e) {
+        if (my === qSeq) { quote.value = null; quoteErr.value = errMsg(e); }
+      } finally {
+        if (my === qSeq) quoting.value = false;
+      }
+    }, 350);
+  },
+  { deep: true }
+);
+
+// Display lang: utang at sukli mula sa amountDue ng backend (centavos)
+const cents = (v) => Math.round(Number(v || 0) * 100);
+const paidNow = computed(() => {
+  if (!quote.value) return 0;
+  const due = cents(quote.value.amountDue);
+  if (form.paymentMode === "CREDIT") return 0;
+  if (form.paymentMode === "PARTIAL") return Math.min(cents(form.amountPaid), due);
+  return due;
+});
+const utangNow = computed(() => (quote.value ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
+const sukli = computed(() => (form.cashTendered === "" ? null : (cents(form.cashTendered) - paidNow.value) / 100));
+const canCredit = computed(() => settings.value.enableCredit && !!form.customer);
+watch(canCredit, (ok) => { if (!ok) form.paymentMode = "PAID"; });
+
+// ===== Save =====
+const saving = ref(false);
+const saveErr = ref("");
+const shortage = ref(null);
+const receipt = ref(null);
+
+async function save(confirmStockCorrection = false) {
+  saveErr.value = "";
+  saving.value = true;
+  try {
+    const body = {
+      ...baseBody(),
+      clientId: form.clientId,
+      paymentMode: quote.value && quote.value.amountDue === 0 ? "PAID" : form.paymentMode,
+      ...(form.paymentMode === "PARTIAL" ? { amountPaid: Number(form.amountPaid) } : {}),
+      ...(form.cashTendered !== "" && form.paymentMode !== "CREDIT" ? { cashTendered: Number(form.cashTendered) } : {}),
+      notes: form.notes,
+      confirmStockCorrection,
+    };
+    const { data } = await api.post("/sales", body);
+    shortage.value = null;
+    receipt.value = data;
+  } catch (e) {
+    if (e.response?.data?.code === "STOCK_SHORT") shortage.value = e.response.data;
+    else saveErr.value = errMsg(e, "Hindi ma-save ang benta.");
+  } finally {
+    saving.value = false;
+  }
+}
+
+function reset() {
+  receipt.value = null;
+  Object.assign(form, {
+    clientId: newClientId(), customer: null, lines: [blankLine()], discount: "", discountReason: "",
+    deliveryFee: "", paymentMode: "PAID", amountPaid: "", cashTendered: "", notes: "",
+  });
+  prefillInfo.value = null;
+  quote.value = null;
+  saveErr.value = "";
+  loadProducts();
+}
+
+async function loadProducts() {
+  try {
+    products.value = (await api.get("/products")).data;
+  } catch (e) {
+    loadErr.value = errMsg(e);
+  }
+}
+onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
+</script>
+
+<template>
+  <div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-cart-plus me-2 text-primary"></i>Bagong Benta</h5>
+        <small class="text-muted">Refill · Swap · New Set · Borrow · Return</small>
+      </div>
+      <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1"></i>Benta Ngayon</router-link>
+    </div>
+
+    <div v-if="loadErr" class="alert alert-danger py-2 small">{{ loadErr }}</div>
+    <div v-else-if="!products.length" class="alert alert-info py-2 small">Wala pang active na product. Kailangan munang mag-setup ang admin sa Products &amp; Pricing.</div>
+
+    <div class="row g-3">
+      <!-- ================= Kaliwa: customer + lines ================= -->
+      <div class="col-12 col-lg-7">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <label class="form-label small fw-semibold mb-1">Customer</label>
+            <CustomerPicker v-model="form.customer" />
+            <div v-if="prefillInfo" class="small text-primary mt-2">
+              <i class="bi bi-arrow-repeat me-1"></i>Na-auto-fill mula sa huling order #{{ prefillInfo.saleNo }}
+              ({{ new Date(prefillInfo.saleDate).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" }) }}). I-edit kung may pagbabago.
+            </div>
+          </div>
+        </div>
+
+        <div v-for="(l, i) in form.lines" :key="l.uid" class="card border-0 shadow-sm mb-2">
+          <div class="card-body py-2">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div class="btn-group btn-group-sm flex-wrap" role="group" :aria-label="`Uri ng line ${i + 1}`">
+                <template v-for="t in ['REFILL', 'SWAP', 'NEW_SET', 'BORROW', 'RETURN']" :key="t">
+                  <button type="button" class="btn" :disabled="!typesFor(l).includes(t)"
+                    :class="l.lineType === t ? 'btn-primary' : 'btn-outline-primary'"
+                    @click="l.lineType = t; onProductOrType(l)">{{ LINE_LABEL[t] }}</button>
+                </template>
+              </div>
+              <button class="btn btn-sm btn-link text-danger" :aria-label="`Tanggalin ang line ${i + 1}`" @click="removeLine(i)">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-sm-6">
+                <label class="form-label small mb-0 text-muted">Product</label>
+                <select v-model="l.productId" class="form-select form-select-sm" @change="onProductOrType(l)">
+                  <option value="" disabled>Piliin…</option>
+                  <option v-for="p in products" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+                </select>
+              </div>
+              <div class="col-4 col-sm-2">
+                <label class="form-label small mb-0 text-muted">Dami</label>
+                <input v-model.number="l.qty" type="number" min="1" step="1" class="form-control form-control-sm" />
+              </div>
+              <div v-if="l.lineType !== 'RETURN'" class="col-8 col-sm-4">
+                <label class="form-label small mb-0 text-muted">
+                  Presyo <span v-if="l.productId">(list {{ formatPeso(listPriceOf(l)) }})</span>
+                </label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">₱</span>
+                  <input v-model="l.unitPrice" type="number" min="0" step="0.01" class="form-control"
+                    :class="{ 'bg-warning-subtle': belowList(l) }" :placeholder="l.productId ? String(listPriceOf(l)) : ''" />
+                </div>
+              </div>
+              <div v-else class="col-8 col-sm-4">
+                <label class="form-label small mb-0 text-muted">Kondisyon</label>
+                <select v-model="l.returnCondition" class="form-select form-select-sm">
+                  <option value="EMPTY">Empty</option>
+                  <option value="FULL">Full (may laman)</option>
+                </select>
+              </div>
+            </div>
+
+            <div v-if="belowList(l)" class="small text-warning-emphasis mt-1">
+              <i class="bi bi-exclamation-triangle me-1"></i>Mas mababa sa kasalukuyang presyo ({{ formatPeso(listPriceOf(l)) }}).
+              <button class="btn btn-link btn-sm p-0 align-baseline" @click="useListPrice(l)">Gamitin ang bagong presyo</button>
+            </div>
+
+            <!-- SWAP: empty na dala -->
+            <div v-if="l.lineType === 'SWAP' && emptyOptions(l).length" class="row g-2 mt-1">
+              <div class="col-12 col-sm-6">
+                <label class="form-label small mb-0 text-muted">Empty na dala ng customer</label>
+                <select v-model="l.emptyProductId" class="form-select form-select-sm">
+                  <option value="">Parehong brand</option>
+                  <option v-for="p in emptyOptions(l)" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }} (cross-brand)</option>
+                </select>
+              </div>
+              <div v-if="isCross(l)" class="col-6 col-sm-3">
+                <label class="form-label small mb-0 text-muted">Swap fee / pc</label>
+                <input v-model="l.swapFee" type="number" min="0" step="0.01" class="form-control form-control-sm"
+                  :placeholder="String(settings.crossBrandSwapFee || 0)" />
+              </div>
+            </div>
+            <div v-if="l.lineType === 'BORROW' && productById(l.productId)" class="small text-info-emphasis mt-1">
+              <i class="bi bi-safe me-1"></i>+ Deposit {{ formatPeso(productById(l.productId).depositAmount) }} / pc (refundable)
+            </div>
+            <div v-if="l.lineType === 'RETURN' && l.productId" class="small text-muted mt-1">
+              Hawak ng customer: {{ heldOf(l.productId) }} — ire-refund ang aktwal na deposit na ibinayad nila.
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @click="addLine"><i class="bi bi-plus-lg me-1"></i>Isa pang item</button>
+      </div>
+
+      <!-- ================= Kanan: totals + bayad ================= -->
+      <div class="col-12 col-lg-5">
+        <div class="card border-0 shadow-sm sticky-lg-top" style="top: 1rem;">
+          <div class="card-body">
+            <h6 class="fw-bold mb-2">Buod <span v-if="quoting" class="spinner-border spinner-border-sm text-secondary ms-1"></span></h6>
+            <div v-if="quoteErr" class="alert alert-warning py-1 px-2 small">{{ quoteErr }}</div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-5">
+                <label class="form-label small mb-0 text-muted">Discount</label>
+                <input v-model="form.discount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" />
+              </div>
+              <div class="col-7">
+                <label class="form-label small mb-0 text-muted">Dahilan ng discount</label>
+                <input v-model="form.discountReason" type="text" maxlength="120" class="form-control form-control-sm" :disabled="!Number(form.discount)" />
+              </div>
+              <div v-if="settings.enableDelivery" class="col-5">
+                <label class="form-label small mb-0 text-muted">Delivery fee</label>
+                <input v-model="form.deliveryFee" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" />
+              </div>
+            </div>
+
+            <template v-if="quote">
+              <div v-if="quote.shortages.length" class="alert alert-warning py-1 px-2 small">
+                <i class="bi bi-exclamation-triangle me-1"></i>Kulang ang FULL sa system:
+                <span v-for="s in quote.shortages" :key="s.product" class="d-block">{{ s.label }}: {{ s.available }} lang, {{ s.needed }} ang kailangan</span>
+              </div>
+              <div class="small">
+                <div class="d-flex justify-content-between"><span>Gas / set</span><span>{{ formatPeso(quote.gasTotal) }}</span></div>
+                <div v-if="quote.swapFeeTotal" class="d-flex justify-content-between"><span>Swap fee</span><span>{{ formatPeso(quote.swapFeeTotal) }}</span></div>
+                <div v-if="quote.depositTotal" class="d-flex justify-content-between"><span>Deposit</span><span>{{ formatPeso(quote.depositTotal) }}</span></div>
+                <div v-if="quote.deliveryFee" class="d-flex justify-content-between"><span>Delivery fee</span><span>{{ formatPeso(quote.deliveryFee) }}</span></div>
+                <div v-if="quote.discount" class="d-flex justify-content-between text-success"><span>Discount</span><span>−{{ formatPeso(quote.discount) }}</span></div>
+                <div class="d-flex justify-content-between fw-semibold border-top pt-1 mt-1"><span>Kabuuan</span><span>{{ formatPeso(quote.chargesTotal) }}</span></div>
+                <template v-if="quote.refundTotal">
+                  <div class="d-flex justify-content-between text-info-emphasis"><span>Deposit refund</span><span>{{ formatPeso(quote.refundTotal) }}</span></div>
+                  <div v-if="quote.refundToDebt" class="d-flex justify-content-between text-muted ps-2"><span>→ ibinawas sa utang</span><span>{{ formatPeso(quote.refundToDebt) }}</span></div>
+                  <div v-if="quote.refundToCharges" class="d-flex justify-content-between text-muted ps-2"><span>→ pambayad sa benta</span><span>{{ formatPeso(quote.refundToCharges) }}</span></div>
+                  <div v-if="quote.cashRefund" class="d-flex justify-content-between fw-semibold text-danger ps-2"><span>→ IBALIK NA CASH</span><span>{{ formatPeso(quote.cashRefund) }}</span></div>
+                </template>
+              </div>
+              <div class="d-flex justify-content-between align-items-center bg-primary-subtle rounded-3 px-3 py-2 my-2">
+                <span class="fw-bold">Babayaran</span><span class="fs-4 fw-bold text-primary">{{ formatPeso(quote.amountDue) }}</span>
+              </div>
+
+              <template v-if="quote.amountDue > 0">
+                <div class="btn-group btn-group-sm w-100 mb-2">
+                  <button class="btn" :class="form.paymentMode === 'PAID' ? 'btn-success' : 'btn-outline-success'" @click="form.paymentMode = 'PAID'">Bayad</button>
+                  <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'CREDIT' ? 'btn-danger' : 'btn-outline-danger'" @click="form.paymentMode = 'CREDIT'">Utang</button>
+                  <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'PARTIAL' ? 'btn-warning' : 'btn-outline-warning'" @click="form.paymentMode = 'PARTIAL'">Partial</button>
+                </div>
+                <div v-if="!canCredit && settings.enableCredit" class="form-text mt-0 mb-2">Pumili ng customer para sa utang/partial.</div>
+                <div class="row g-2">
+                  <div v-if="form.paymentMode === 'PARTIAL'" class="col-6">
+                    <label class="form-label small mb-0 text-muted">Ibinayad</label>
+                    <input v-model="form.amountPaid" type="number" min="0" step="0.01" class="form-control form-control-sm" />
+                  </div>
+                  <div v-if="form.paymentMode !== 'CREDIT'" class="col-6">
+                    <label class="form-label small mb-0 text-muted">Cash na inabot</label>
+                    <input v-model="form.cashTendered" type="number" min="0" step="0.01" class="form-control form-control-sm" />
+                  </div>
+                </div>
+                <div class="small mt-2">
+                  <div v-if="utangNow > 0" class="d-flex justify-content-between text-danger fw-semibold"><span>Magiging utang</span><span>{{ formatPeso(utangNow) }}</span></div>
+                  <div v-if="sukli !== null" class="d-flex justify-content-between fw-semibold" :class="sukli < 0 ? 'text-danger' : ''">
+                    <span>{{ sukli < 0 ? "Kulang" : "Sukli" }}</span><span>{{ formatPeso(Math.abs(sukli)) }}</span>
+                  </div>
+                </div>
+              </template>
+            </template>
+            <div v-else-if="!quoteErr" class="text-muted small py-3 text-center">Pumili ng product para makita ang total.</div>
+
+            <input v-model="form.notes" type="text" maxlength="300" class="form-control form-control-sm mt-2" placeholder="Note (optional)" />
+            <div v-if="saveErr" class="alert alert-danger py-1 px-2 small mt-2 mb-0">{{ saveErr }}</div>
+            <button class="btn btn-primary w-100 fw-bold py-2 mt-2" :disabled="saving || !quote || (sukli !== null && sukli < 0)" @click="save(false)">
+              <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
+              <i v-else class="bi bi-check2-circle me-1"></i>I-save ang Benta
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kulang na stock: i-verify -->
+    <AppModal v-if="shortage" title="I-verify ang Stock" icon="bi-exclamation-triangle" @close="shortage = null">
+      <p class="small mb-2">{{ shortage.message }}</p>
+      <ul class="small">
+        <li v-for="s in shortage.details" :key="s.product">
+          <strong>{{ s.label }}</strong>: {{ s.available }} sa system, {{ s.needed }} ang ibebenta (kulang {{ s.shortfall }})
+        </li>
+      </ul>
+      <p class="small text-muted mb-0">
+        Kung <strong>may stock pa sa aktwal</strong>, ituloy — itatama ng system ang inventory (+{{ shortage.details.reduce((n, s) => n + s.shortfall, 0) }})
+        at makikita ito ng admin sa audit.
+      </p>
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="shortage = null">Huwag muna</button>
+        <button class="btn btn-warning btn-sm fw-semibold" :disabled="saving" @click="save(true)">
+          <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>May stock — ituloy ang benta
+        </button>
+      </template>
+    </AppModal>
+
+    <ReceiptModal v-if="receipt" :sale="receipt" primary-label="Bagong Benta" @primary="reset" @close="reset" />
+  </div>
+</template>

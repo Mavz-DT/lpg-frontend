@@ -1,0 +1,83 @@
+<script setup>
+import { ref, computed } from "vue";
+import AppModal from "./AppModal.vue";
+import { useAuthStore } from "../stores/auth.js";
+import {
+  receiptRows, totalRows, saleNoLabel, PAY_LABEL, isAndroid,
+  getPrinterWidth, setPrinterWidth, printViaRawBT, printViaSystem,
+} from "../utils/receipt.js";
+
+const props = defineProps({
+  sale: { type: Object, required: true },
+  canVoid: { type: Boolean, default: false },
+  primaryLabel: { type: String, default: "" }, // hal. "Bagong Benta"
+});
+const emit = defineEmits(["close", "void", "primary"]);
+
+const auth = useAuthStore();
+const width = ref(getPrinterWidth());
+const android = isAndroid();
+const rows = computed(() => receiptRows(props.sale));
+const totals = computed(() => totalRows(props.sale));
+const when = computed(() =>
+  new Date(props.sale.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })
+);
+
+function setWidth(w) { width.value = w; setPrinterWidth(w); }
+const printRawBT = () => printViaRawBT(props.sale, auth.tenant, width.value);
+const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
+</script>
+
+<template>
+  <AppModal :title="`Benta ${saleNoLabel(sale.saleNo)}`" icon="bi-receipt" @close="emit('close')">
+    <div class="receipt mx-auto">
+      <div class="text-center">
+        <div class="fw-bold">{{ auth.businessName }}</div>
+        <div v-if="sale.status === 'VOIDED'" class="badge text-bg-danger my-1">VOIDED</div>
+      </div>
+      <div class="d-flex justify-content-between small text-muted mt-1">
+        <span>{{ when }}</span><span>{{ sale.createdByName }}</span>
+      </div>
+      <div class="small mb-1"><i class="bi bi-person me-1"></i>{{ sale.customerName }}</div>
+      <hr class="my-1">
+      <div v-for="(r, i) in rows" :key="i" class="d-flex justify-content-between" :class="r.sub ? 'small text-muted' : 'small'">
+        <span>{{ r.left }}</span><span class="text-nowrap ms-2">{{ r.right }}</span>
+      </div>
+      <hr class="my-1">
+      <div v-for="([l, r, b], i) in totals" :key="'t' + i" class="d-flex justify-content-between small" :class="{ 'fw-bold': b }">
+        <span>{{ l }}</span><span class="text-nowrap ms-2">{{ r }}</span>
+      </div>
+      <div class="mt-2 small">
+        <span class="badge" :class="sale.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[sale.paymentStatus] }}</span>
+        <span v-if="sale.stockCorrected" class="badge text-bg-info ms-1">May stock correction</span>
+        <span v-if="sale.lines.some((l) => l.priceOverridden)" class="badge text-bg-light border ms-1">May binagong presyo</span>
+      </div>
+      <div v-if="sale.status === 'VOIDED'" class="alert alert-danger py-1 px-2 small mt-2 mb-0">
+        Na-void ni <strong>{{ sale.voidedByName }}</strong>: {{ sale.voidReason }}
+      </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 mt-3 small">
+      <span class="text-muted">Lapad ng papel:</span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn" :class="width === '58' ? 'btn-secondary' : 'btn-outline-secondary'" @click="setWidth('58')">58mm</button>
+        <button class="btn" :class="width === '80' ? 'btn-secondary' : 'btn-outline-secondary'" @click="setWidth('80')">80mm</button>
+      </div>
+    </div>
+
+    <template #footer>
+      <button v-if="canVoid && sale.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm me-auto" @click="emit('void', sale)">
+        <i class="bi bi-x-octagon me-1"></i>Void
+      </button>
+      <button class="btn btn-outline-primary btn-sm" :class="{ 'order-first': android }" @click="printRawBT">
+        <i class="bi bi-bluetooth me-1"></i>RawBT
+      </button>
+      <button class="btn btn-outline-primary btn-sm" @click="printUsb"><i class="bi bi-printer me-1"></i>USB / System</button>
+      <button v-if="primaryLabel" class="btn btn-primary btn-sm fw-semibold" @click="emit('primary')">{{ primaryLabel }}</button>
+    </template>
+  </AppModal>
+</template>
+
+<style scoped>
+.receipt { max-width: 340px; font-family: "Courier New", monospace; }
+</style>

@@ -9,6 +9,8 @@
 
 export const STAFF_MENUS = [
   { key: "dashboard", path: "/dashboard", icon: "bi-speedometer2", label: "Dashboard", always: true },
+  { key: "pos", path: "/pos", icon: "bi-cart-plus", label: "Bagong Benta" },
+  { key: "pos", path: "/sales", icon: "bi-receipt-cutoff", label: "Mga Benta" },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },
 ];
 
