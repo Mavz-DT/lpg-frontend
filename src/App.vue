@@ -4,6 +4,7 @@ import api from "./services/api.js";
 import { useAuthStore } from "./stores/auth.js";
 import { sessionState } from "./utils/sessionState.js";
 import { startSessionScheduler, stopSessionScheduler } from "./utils/sessionScheduler.js";
+import { needRefresh, updateApp, dismissUpdate, clearAppCaches } from "./pwa.js";
 
 const auth = useAuthStore();
 
@@ -18,6 +19,7 @@ watch(
         return;
       }
       await auth.logout("AUTO_LOGOUT");
+      await clearAppCaches(); // sariwang code sa bagong araw (gaya ng Laundry)
       window.location.href = "/login?reason=3am";
     });
   },
@@ -33,6 +35,7 @@ async function relogin() {
     return;
   }
   await auth.logout("LOGOUT");
+  await clearAppCaches();
   window.location.href = "/login";
 }
 
@@ -95,6 +98,16 @@ onUnmounted(() => clearInterval(noticeTimer));
 
   <router-view />
 
+  <!-- PWA update prompt (bagong deploy) -->
+  <div v-if="needRefresh" class="pwa-update-toast shadow-lg">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-arrow-repeat fs-5 text-primary"></i>
+      <div class="flex-grow-1 small">May bagong bersyon ng app.</div>
+      <button class="btn btn-sm btn-primary" @click="updateApp">Update</button>
+      <button class="btn btn-sm btn-link text-muted p-0 ms-1" @click="dismissUpdate">Mamaya</button>
+    </div>
+  </div>
+
   <!-- Forced notice (full-screen; mala-logout kapag isinara) -->
   <div v-if="forced" class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
     style="background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 10002;">
@@ -145,5 +158,6 @@ onUnmounted(() => clearInterval(noticeTimer));
 </template>
 
 <style scoped>
+.pwa-update-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1085; background: #fff; border: 1px solid #dee2e6; border-radius: 12px; padding: 10px 14px; width: 420px; max-width: 92%; }
 .announce-wrap { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1090; width: min(560px, calc(100% - 16px)); }
 </style>

@@ -5,6 +5,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { LINE_LABEL, saleNoLabel } from "../../utils/receipt.js";
+import { getPushStatus, enablePush, disablePush, sendTestPush, isIos, isStandalone } from "../../services/push.js";
 
 // ============================================================================
 // Mga Delivery — iisang screen para sa STAFF/ADMIN (board + assign) at sa RIDER
@@ -99,7 +100,26 @@ async function submitFail() {
   } catch (e) { failErr.value = errMsg(e); }
 }
 
+// ===== Notifications para sa rider (✅ Phase 6b) =====
+const pushStatus = ref("");
+const pushBusy = ref(false);
+const pushMsg = ref("");
+const iosNeedsInstall = isIos() && !isStandalone();
+async function refreshPush() { pushStatus.value = await getPushStatus(); }
+async function turnOnPush() {
+  pushBusy.value = true; pushMsg.value = "";
+  try { pushStatus.value = await enablePush(); pushMsg.value = "Naka-on na ang notifications."; }
+  catch (e) { pushMsg.value = e.message; await refreshPush(); }
+  finally { pushBusy.value = false; }
+}
+async function turnOffPush() { pushStatus.value = await disablePush(); pushMsg.value = "Naka-off ang notifications sa device na ito."; }
+async function testPush() {
+  try { const r = await sendTestPush(); pushMsg.value = r.sent ? "Naipadala ang test — tingnan ang notification." : "Walang device na naka-subscribe."; }
+  catch (e) { pushMsg.value = errMsg(e); }
+}
+
 onMounted(() => {
+  if (auth.isRider) refreshPush();
   load();
   timer = setInterval(() => { if (document.visibilityState === "visible") load(true); }, 30000);
 });
@@ -123,6 +143,26 @@ onUnmounted(() => clearInterval(timer));
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="flash" class="alert alert-success py-2 small">{{ flash }}</div>
+
+    <!-- Rider: notifications -->
+    <div v-if="isRider && pushStatus && pushStatus !== 'disabled'" class="card border-0 shadow-sm mb-3"><div class="card-body py-2 small">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <i class="bi bi-bell fs-5" :class="pushStatus === 'subscribed' ? 'text-success' : 'text-muted'"></i>
+        <div class="flex-grow-1">
+          <template v-if="pushStatus === 'subscribed'">Naka-on ang notifications sa device na ito.</template>
+          <template v-else-if="pushStatus === 'denied'">Naka-block ang notifications. Buksan ito sa settings ng browser.</template>
+          <template v-else-if="pushStatus === 'unsupported' && iosNeedsInstall">Sa iPhone: i-tap ang <i class="bi bi-box-arrow-up"></i> Share → <strong>Add to Home Screen</strong>, tapos buksan ang app mula roon para sa notifications (iOS 16.4+).</template>
+          <template v-else-if="pushStatus === 'unsupported'">Hindi suportado ng browser na ito ang notifications.</template>
+          <template v-else>I-on ang notifications para malaman agad kapag may bagong delivery.</template>
+        </div>
+        <button v-if="pushStatus === 'default'" class="btn btn-sm btn-primary" :disabled="pushBusy" @click="turnOnPush">I-on</button>
+        <template v-if="pushStatus === 'subscribed'">
+          <button class="btn btn-sm btn-outline-secondary" @click="testPush">Test</button>
+          <button class="btn btn-sm btn-link text-muted" @click="turnOffPush">I-off</button>
+        </template>
+      </div>
+      <div v-if="pushMsg" class="text-muted mt-1">{{ pushMsg }}</div>
+    </div></div>
 
     <!-- Riders summary (staff/admin) -->
     <div v-if="!isRider && riders.length" class="d-flex flex-wrap gap-2 mb-3">
