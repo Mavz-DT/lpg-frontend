@@ -1,0 +1,60 @@
+import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "../stores/auth.js";
+import { menuByKey } from "../menus.js";
+
+import LoginView from "../views/auth/LoginView.vue";
+import MainLayout from "../views/layouts/MainLayout.vue";
+import DashboardView from "../views/admin/DashboardView.vue";
+
+const routes = [
+  { path: "/login", name: "login", component: LoginView, meta: { guest: true } },
+
+  // Tenant pages — nasa loob ng MainLayout (sidebar)
+  {
+    path: "/",
+    component: MainLayout,
+    meta: { requiresAuth: true, tenantOnly: true },
+    children: [
+      { path: "", redirect: { name: "dashboard" } },
+      { path: "dashboard", name: "dashboard", component: DashboardView, meta: { menu: "dashboard" } },
+    ],
+  },
+
+  // SuperAdmin — sariling full-page layout (lazy, hindi kailangan ng tenants)
+  {
+    path: "/superadmin",
+    name: "superadmin",
+    component: () => import("../views/superadmin/SuperAdminView.vue"),
+    meta: { requiresAuth: true, superAdminOnly: true },
+  },
+
+  { path: "/:pathMatch(.*)*", redirect: "/" },
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+});
+
+const homeFor = (auth) => (auth.isSuperAdmin ? "/superadmin" : "/dashboard");
+
+router.beforeEach((to) => {
+  const auth = useAuthStore();
+  if (auth.token && auth.isExpired) auth.clearSession();
+
+  if (to.meta.guest) {
+    return auth.isAuthenticated ? homeFor(auth) : true;
+  }
+  if (to.matched.some((r) => r.meta.requiresAuth) && !auth.isAuthenticated) {
+    return { name: "login", query: to.fullPath !== "/" ? { redirect: to.fullPath } : {} };
+  }
+  if (to.matched.some((r) => r.meta.superAdminOnly) && !auth.isSuperAdmin) return homeFor(auth);
+  if (to.matched.some((r) => r.meta.tenantOnly) && auth.isSuperAdmin) return "/superadmin";
+
+  // Per-menu access (frontend-hide; may sariling role guard ang backend)
+  const menuKey = to.meta.menu;
+  if (menuKey && !auth.canSeeMenu(menuByKey(menuKey))) return "/dashboard";
+  return true;
+});
+
+export default router;

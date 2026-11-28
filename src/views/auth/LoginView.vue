@@ -1,0 +1,203 @@
+<script setup>
+import { ref, computed, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useAuthStore } from "../../stores/auth.js";
+import api, { errMsg } from "../../services/api.js";
+
+const router = useRouter();
+const route = useRoute();
+const auth = useAuthStore();
+
+const slug = ref(localStorage.getItem("lastBusinessId") || "");
+const username = ref("");
+const password = ref("");
+const showPassword = ref(false);
+const error = ref("");
+const loading = ref(false);
+
+// Bakit na-logout (galing sa redirect)
+const reasonMsg = computed(() => ({
+  "3am": "Natapos na ang araw (3:00 AM). Mag-login ulit para sa bagong araw.",
+  inactivity: "Na-logout ka dahil sa inactivity. Mag-login ulit.",
+}[route.query.reason] || ""));
+
+// ===== Server connection gate (Render free tier cold start) =====
+const connected = ref(false);
+const waking = ref(false);
+
+async function pingServer() {
+  try {
+    await api.get("/health", { timeout: 8000 });
+    return true;
+  } catch (e) {
+    return !!e.response; // may sagot (kahit error status) = gising na
+  }
+}
+
+async function connect() {
+  let attempts = 0;
+  while (!connected.value) {
+    if (await pingServer()) { connected.value = true; break; }
+    attempts++;
+    if (attempts >= 2) waking.value = true;
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+}
+
+async function handleLogin() {
+  error.value = "";
+  if (!username.value || !password.value) {
+    error.value = "Punan ang username at password.";
+    return;
+  }
+  loading.value = true;
+  try {
+    await auth.login({ slug: slug.value, username: username.value, password: password.value });
+    localStorage.setItem("lastBusinessId", slug.value.toLowerCase().trim());
+    const target = typeof route.query.redirect === "string" ? route.query.redirect : null;
+    router.replace(auth.isSuperAdmin ? "/superadmin" : target || "/dashboard");
+  } catch (e) {
+    error.value = errMsg(e, "Hindi maka-login.");
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(connect);
+</script>
+
+<template>
+  <div class="login-bg">
+    <!-- Connecting gate -->
+    <div v-if="!connected" class="connect-box">
+      <div class="spinner-border text-light mb-3" style="width: 2.5rem; height: 2.5rem;"></div>
+      <div class="fw-semibold">Connecting to server…</div>
+      <div v-if="waking" class="small opacity-75 mt-2" style="max-width: 260px;">
+        Ginigising pa ang server. Maaaring umabot ng 30–60 segundo sa unang bukas.
+      </div>
+    </div>
+
+    <div v-else class="w-100 login-wrap" style="max-width: 420px;">
+      <div v-if="reasonMsg"
+        class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3 shadow-sm mb-3">
+        <i class="bi bi-clock-history fs-5"></i>
+        <div class="small">{{ reasonMsg }}</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="glass-head text-center py-4">
+          <i class="bi bi-fire fs-2"></i>
+          <h5 class="fw-bold mb-0 mt-2">LPG Management System</h5>
+          <small class="opacity-75">Sign in to your account</small>
+        </div>
+
+        <form class="card-body p-4" @submit.prevent="handleLogin">
+          <div v-if="error" class="alert alert-danger py-2 text-center small">
+            <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="bizid">
+              Business ID
+              <span class="text-muted fw-normal small">(iwanang blangko kung Super Admin)</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-building"></i></span>
+              <input id="bizid" v-model="slug" type="text" class="form-control"
+                placeholder="hal. juan-lpg" autocapitalize="none" autocomplete="organization" />
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="uname">
+              Username <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input id="uname" v-model="username" type="text" class="form-control"
+                placeholder="Username" autocapitalize="none" autocomplete="username" />
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label small fw-semibold" for="pword">
+              Password <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-lock"></i></span>
+              <input id="pword" v-model="password" :type="showPassword ? 'text' : 'password'"
+                class="form-control" placeholder="Password" autocomplete="current-password" />
+              <button class="btn btn-outline-secondary" type="button"
+                :aria-label="showPassword ? 'Itago ang password' : 'Ipakita ang password'"
+                @click="showPassword = !showPassword">
+                <i :class="showPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 fw-semibold" :disabled="loading">
+            <template v-if="loading">
+              <span class="spinner-border spinner-border-sm me-2"></span>Logging in…
+            </template>
+            <template v-else>
+              <i class="bi bi-box-arrow-in-right me-2"></i>Login
+            </template>
+          </button>
+
+          <hr class="my-3 opacity-25">
+          <div class="text-center">
+            <small class="text-muted">© 2026 Designed by: RDT Systems</small>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.login-bg {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(13, 110, 253, 0.55), transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(253, 126, 20, 0.45), transparent 50%),
+    #0b1f2a;
+}
+.connect-box {
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 1rem;
+  color: #fff;
+  padding: 1.75rem 2rem;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+.glass-card {
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+.glass-head {
+  background: rgba(13, 110, 253, 0.85);
+  color: #fff;
+}
+.glass-card :deep(.form-control),
+.glass-card :deep(.input-group-text) {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+.login-wrap { animation: cardIn 0.35s ease; }
+@keyframes cardIn {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+</style>
