@@ -11,7 +11,7 @@ self.addEventListener("push", (event) => {
   const title = data.title || "LPG Management System";
   const options = {
     body: data.body || "",
-    icon: "/pwa-192x192.png",
+    icon: "/images/web-app-manifest-192x192.png",
     badge: "/pwa-192x192.png",
     tag: data.tag || "lpg",
     renotify: true,

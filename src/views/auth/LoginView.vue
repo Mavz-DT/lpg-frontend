@@ -94,7 +94,7 @@ onMounted(connect);
 
       <div class="glass-card">
         <div class="glass-head text-center py-4">
-          <i class="bi bi-fire fs-2"></i>
+          <img src="/images/logo-256.webp" alt="" class="login-logo" width="64" height="64" />
           <h5 class="fw-bold mb-0 mt-2">LPG Management System</h5>
           <small class="opacity-75">Sign in to your account</small>
         </div>
@@ -166,18 +166,34 @@ onMounted(connect);
 </template>
 
 <style scoped>
+/* Background: landscape (16:9) at portrait (9:16) — optimized WebP sa /public/images
+   (mga orihinal na .jpg ay ~4MB; hindi ginagamit dito para mabilis sa mobile data) */
 .login-bg {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background:
-    radial-gradient(circle at 20% 15%, rgba(13, 110, 253, 0.55), transparent 55%),
-    radial-gradient(circle at 85% 90%, rgba(253, 126, 20, 0.45), transparent 50%),
-    #0b1f2a;
+  background: #0b1f2a url("/images/bg-landscape-1280.webp") center / cover no-repeat;
 }
+@media (min-width: 1400px) { .login-bg { background-image: url("/images/bg-landscape-1920.webp"); } }
+@media (orientation: portrait) { .login-bg { background-image: url("/images/bg-portrait-720.webp"); } }
+@media (orientation: portrait) and (min-width: 600px) { .login-bg { background-image: url("/images/bg-portrait-1080.webp"); } }
+/* Bahagyang dilim para mabasa ang card sa makulay na larawan */
+.login-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(5, 15, 25, 0.15), rgba(5, 15, 25, 0.35)); pointer-events: none; }
+.login-bg > * { position: relative; }
+/* Malapad na screen: ilagay ang card sa kaliwa para kita ang tindahan sa larawan */
+@media (orientation: landscape) and (min-width: 992px) {
+  .login-bg { justify-content: flex-start; padding-left: 6vw; }
+}
+/* Portrait: ilapit ang card sa ibaba para kita ang karatula sa itaas */
+@media (orientation: portrait) and (max-width: 599px) {
+  .login-bg { align-items: flex-end; padding-bottom: 1.25rem; }
+  .glass-head { padding-top: 0.9rem !important; padding-bottom: 0.9rem !important; }
+}
+.login-logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
 .connect-box {
   background: rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(10px);

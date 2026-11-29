@@ -46,7 +46,7 @@ async function submit() {
     <div class="w-100" style="max-width: 520px;">
       <div class="glass-card">
         <div class="glass-head text-center py-3">
-          <i class="bi bi-shop fs-3"></i>
+          <img src="/images/logo-256.webp" alt="" width="48" height="48" style="border-radius: 12px;" />
           <h5 class="fw-bold mb-0 mt-1">Mag-register ng Negosyo</h5>
           <small class="opacity-75">LPG Management System</small>
         </div>
@@ -120,9 +120,15 @@ async function submit() {
 <style scoped>
 .login-bg {
   min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1rem;
-  background: radial-gradient(circle at 20% 15%, rgba(13, 110, 253, 0.55), transparent 55%),
-    radial-gradient(circle at 85% 90%, rgba(253, 126, 20, 0.45), transparent 50%), #0b1f2a;
+  position: relative;
+  background: #0b1f2a url("/images/bg-landscape-1280.webp") center / cover no-repeat fixed;
 }
+/* Parehong background ng Login (optimized WebP) */
+@media (min-width: 1400px) { .login-bg { background-image: url("/images/bg-landscape-1920.webp"); } }
+@media (orientation: portrait) { .login-bg { background-image: url("/images/bg-portrait-720.webp"); background-attachment: scroll; } }
+@media (orientation: portrait) and (min-width: 600px) { .login-bg { background-image: url("/images/bg-portrait-1080.webp"); } }
+.login-bg::before { content: ""; position: fixed; inset: 0; background: rgba(5, 15, 25, 0.3); pointer-events: none; }
+.login-bg > * { position: relative; }
 .glass-card {
   background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 1.25rem; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28); overflow: hidden;

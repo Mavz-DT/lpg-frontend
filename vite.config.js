@@ -8,7 +8,7 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: "prompt",
-      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      includeAssets: ["images/favicon.ico", "images/favicon-96x96.png", "images/apple-touch-icon.png", "images/logo-256.webp"],
       workbox: {
         globPatterns: ["**/*.{js,css,html}", "**/*.{svg,png,woff2}"],
         navigateFallback: "/index.html",
@@ -16,6 +16,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         importScripts: ["push-sw.js"],
+        // Huwag i-precache ang malalaking orihinal (favicon.svg 2.5MB, mga .jpg ~4MB) — sayang sa data
+        globIgnores: ["images/favicon.svg", "images/*.jpg"],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       manifest: {
@@ -28,9 +30,10 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         icons: [
-          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
-          { src: "/maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          // Buong-kulay ang background ng icon kaya pwede sa "any" at "maskable"
+          { src: "/images/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/images/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/images/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
     }),

@@ -45,7 +45,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         </button>
         <div class="min-w-0">
           <div class="text-white fw-bold lh-1 small text-truncate">
-            <i class="bi bi-fire me-1"></i>{{ auth.businessName || "LPG Store" }}
+            <img src="/images/logo-256.webp" alt="" width="18" height="18" class="app-logo me-1" />{{ auth.businessName || "LPG Store" }}
           </div>
           <div class="text-white lh-1" style="font-size: 0.65rem; opacity: 0.8;">{{ APP_TAGLINE }}</div>
         </div>
@@ -67,7 +67,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
       <div class="p-3 border-bottom border-primary-subtle">
         <div class="d-flex align-items-start justify-content-between">
           <div>
-            <div class="fw-bold"><i class="bi bi-fire me-1"></i>{{ auth.businessName || "LPG Store" }}</div>
+            <div class="fw-bold d-flex align-items-center"><img src="/images/logo-256.webp" alt="" width="24" height="24" class="app-logo me-2" />{{ auth.businessName || "LPG Store" }}</div>
             <div style="font-size: 0.7rem; opacity: 0.8;">{{ APP_TAGLINE }}</div>
           </div>
           <button class="btn btn-sm btn-outline-light d-lg-none" aria-label="Isara" @click="sidebarOpen = false">
@@ -95,7 +95,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
     <main class="flex-grow-1 min-w-0">
       <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
         <h6 class="mb-0 fw-bold text-primary">
-          <i class="bi bi-fire me-2"></i>{{ auth.businessName || "LPG Management System" }}
+          <img src="/images/logo-256.webp" alt="" width="22" height="22" class="app-logo me-2" />{{ auth.businessName || "LPG Management System" }}
         </h6>
         <div class="d-flex align-items-center gap-3">
           <button v-if="canInstall || manualInstall" class="btn btn-sm btn-outline-primary" @click="onInstallClick"><i class="bi bi-download me-1"></i>Install App</button>
@@ -122,6 +122,7 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
 
 <style scoped>
 .min-w-0 { min-width: 0; }
+.app-logo { border-radius: 5px; vertical-align: -4px; flex-shrink: 0; }
 .imp-banner {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080;
   background: #ffc107; color: #212529; font-size: 0.8rem; text-align: center; padding: 6px 12px;
