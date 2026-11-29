@@ -26,7 +26,8 @@ export const HELP = {
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
       { h: "Mga tip", items: [
-        "Piliin ang customer para awtomatikong lumabas ang huling order niya — i-edit na lang kung may pagbabago.",
+        "Piliin ang customer para awtomatikong lumabas ang huling order niya: items, presyo, bayad (Cash/GCash, Utang), discount, note, at delivery (address, rider, fee). I-edit na lang kung may pagbabago.",
+        "Hindi kinokopya ang halagang inabot, ref no., at schedule — ilagay ito kada benta.",
         "Dilaw ang presyo kapag mas mababa sa kasalukuyang presyo — pindutin ang \"Gamitin ang bagong presyo\" kung kailangan.",
         "Kapag 0 ang FULL sa system pero may stock pa sa aktwal: ituloy lang — itatama ng system at makikita ito ng admin.",
         "Delivery: i-on ang Delivery, piliin ang rider (o mamaya na), at COD kung babayaran sa rider.",

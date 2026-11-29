@@ -50,7 +50,7 @@ function toggleDelivery() {
     const fee = prefillInfo.value?.deliveryFee || settings.value.defaultDeliveryFee;
     if (form.deliveryFee === "" && fee) { form.deliveryFee = fee; autoFee = fee; }
     form.paymentMode = "COD";
-    if (!riders.value.length) api.get("/deliveries/riders").then((r) => { riders.value = r.data; }).catch(() => {});
+    if (!riders.value.length) api.get("/deliveries/riders").then((r) => { riders.value = r.data; pickPendingRider(); }).catch(() => {});
   } else {
     if (form.paymentMode === "COD") form.paymentMode = "PAID";
     // In-off ang delivery: alisin ang fee na awtomatikong nilagay (hindi ang manu-manong tinype)
@@ -59,6 +59,13 @@ function toggleDelivery() {
   }
 }
 let autoFee = null;
+// Rider ng huling delivery (auto-fill): ilalagay lang kapag active pa siyang rider (nasa listahan)
+let pendingRiderId = null;
+function pickPendingRider() {
+  if (!pendingRiderId || !riders.value.length) return;
+  if (riders.value.some((r) => String(r._id) === pendingRiderId)) form.delivery.riderId = pendingRiderId;
+  pendingRiderId = null;
+}
 watch(() => form.customer?._id, () => {
   if (!form.delivery.enabled) return;
   form.delivery.address = form.customer?.address || "";
@@ -118,14 +125,37 @@ watch(() => form.customer?._id, async (id) => {
       .map((l) => ({
         ...blankLine(),
         lineType: l.lineType, productId: String(l.productId), qty: l.qty,
-        unitPrice: l.unitPrice, emptyProductId: l.emptyProductId ? String(l.emptyProductId) : "",
+        // Parehong product ang empty = hindi cross-brand → "" ("Parehong brand" sa select)
+        unitPrice: l.unitPrice,
+        emptyProductId: l.emptyProductId && String(l.emptyProductId) !== String(l.productId) ? String(l.emptyProductId) : "",
         swapFee: l.swapFee || "", prefilled: true,
       }));
     if (!lines.length) return;
     form.lines = lines;
-    // HINDI kinokopya ang delivery fee dito — naisisingil ito sa benta sa counter nang hindi napapansin.
-    // Ilalagay lang ito kapag in-on ang Delivery (toggleDelivery).
     prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate, deliveryFee: data.deliveryFee || 0 };
+
+    // Ang iba pang field ng huling benta — ie-edit na lang ng cashier kung may pagbabago.
+    // Hindi kinokopya: halagang inabot, ref no., at schedule (iba-iba kada transaksyon).
+    if (Number(data.discount) > 0) { form.discount = data.discount; form.discountReason = data.discountReason || ""; }
+    if (data.notes) form.notes = data.notes;
+    if (["CASH", "GCASH", "BANK"].includes(data.paymentMethod)) form.paymentMethod = data.paymentMethod;
+    // Delivery: kapag delivery ang huling order (at naka-on pa ang Delivery sa Settings).
+    // Ang delivery fee ay kasama LANG kapag delivery — hindi naisisingil sa benta sa counter.
+    if (data.delivery && settings.value.enableDelivery && !form.delivery.enabled) {
+      toggleDelivery(); // address/contact ng customer + fee ng huling delivery + COD
+      Object.assign(form.delivery, {
+        address: data.delivery.address || form.delivery.address,
+        contact: data.delivery.contact || form.delivery.contact,
+        notes: data.delivery.notes || "",
+      });
+      if (data.delivery.riderId) pendingRiderId = String(data.delivery.riderId);
+      pickPendingRider();
+    }
+    // Mode ng bayad: COD lang kapag delivery; Utang/Partial lang kapag naka-on ang utang
+    const mode = data.paymentMode;
+    if (mode === "COD") form.paymentMode = form.delivery.enabled ? "COD" : "PAID";
+    else if (["CREDIT", "PARTIAL"].includes(mode)) form.paymentMode = settings.value.enableCredit ? mode : "PAID";
+    else if (mode === "PAID") form.paymentMode = "PAID";
   } catch { /* hayaan — manual na lang */ }
 });
 // Babala: mas mababa ang presyo ng huling order kaysa sa kasalukuyang list price
@@ -240,6 +270,7 @@ function reset() {
   });
   prefillInfo.value = null;
   autoFee = null;
+  pendingRiderId = null;
   quote.value = null;
   saveErr.value = "";
   loadProducts();
@@ -277,7 +308,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
             <CustomerPicker v-model="form.customer" />
             <div v-if="prefillInfo" class="small text-primary mt-2">
               <i class="bi bi-arrow-repeat me-1"></i>Na-auto-fill mula sa huling order #{{ prefillInfo.saleNo }}
-              ({{ new Date(prefillInfo.saleDate).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" }) }}). I-edit kung may pagbabago.
+              ({{ new Date(prefillInfo.saleDate).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" }) }}): items, bayad, discount, note at delivery. I-edit kung may pagbabago.
             </div>
           </div>
         </div>
