@@ -25,6 +25,24 @@ const reasonMsg = computed(() => ({
 // ===== Server connection gate (Render free tier cold start) =====
 const connected = ref(false);
 const waking = ref(false);
+// Ipakita muna ang buong background bago ang login card: hindi bababa sa 4 segundo
+// (bilang mula nang ma-load ang larawan), AT hanggang hindi pa naka-connect sa server.
+const MIN_SHOW_MS = 4000;
+const introDone = ref(false);
+const ready = computed(() => connected.value && introDone.value);
+function startIntro() {
+  let started = false;
+  const go = () => { if (started) return; started = true; setTimeout(() => { introDone.value = true; }, MIN_SHOW_MS); };
+  // Ang larawang ginagamit ng .login-bg sa screen na ito (landscape/portrait)
+  const el = document.querySelector(".login-bg");
+  const m = el && getComputedStyle(el).backgroundImage.match(/url\("?(.*?)"?\)/);
+  if (!m) return go();
+  const img = new Image();
+  img.onload = go;
+  img.onerror = go;
+  img.src = m[1];
+  setTimeout(go, 3000); // mabagal ang net: huwag nang hintayin nang matagal ang larawan
+}
 
 async function pingServer() {
   try {
@@ -68,16 +86,16 @@ async function handleLogin() {
   }
 }
 
-onMounted(connect);
+onMounted(() => { startIntro(); connect(); });
 </script>
 
 <template>
   <div class="login-bg">
     <!-- Connecting gate -->
-    <div v-if="!connected" class="connect-box">
-      <div class="spinner-border text-light mb-3" style="width: 2.5rem; height: 2.5rem;"></div>
-      <div class="fw-semibold">Connecting to server…</div>
-      <div v-if="waking" class="small opacity-75 mt-2" style="max-width: 260px;">
+    <div v-if="!ready" class="connect-box" role="status" aria-live="polite">
+      <div class="spinner-border spinner-border-sm text-light me-2"></div>
+      <span class="fw-semibold">{{ connected ? "Handa na…" : "Connecting to server…" }}</span>
+      <div v-if="waking && !connected" class="small opacity-75 mt-1 w-100">
         Ginigising pa ang server. Maaaring umabot ng 30–60 segundo sa unang bukas.
       </div>
     </div>
@@ -194,14 +212,25 @@ onMounted(connect);
   .glass-head { padding-top: 0.9rem !important; padding-bottom: 0.9rem !important; }
 }
 .login-logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+/* Maliit na spinner sa ibaba — para kita ang buong larawan habang naghihintay */
 .connect-box {
+  position: absolute !important;
+  left: 50%;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  max-width: min(340px, calc(100vw - 2rem));
   background: rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 1rem;
   color: #fff;
-  padding: 1.75rem 2rem;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.9rem;
   text-align: center;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
