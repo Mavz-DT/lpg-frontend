@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import api, { errMsg } from "../../services/api.js";
@@ -9,6 +9,65 @@ const route = useRoute();
 const auth = useAuthStore();
 
 const slug = ref(localStorage.getItem("lastBusinessId") || "");
+
+// ===== Business ID: autofill mula sa mga approved na negosyo =====
+// Lalabas lang ang suggestions pagkatapos ng 3 letra; ang Business ID na wala sa choices ay hindi tatanggapin.
+// Blangko = Super Admin.
+const MIN_BIZ = 3;
+const bizSuggestions = ref([]);
+const bizValid = ref("");      // ang Business ID na kumpirmadong approved
+const bizChecking = ref(false);
+const bizOpen = ref(false);
+const bizActive = ref(-1);
+const bizCheckErr = ref(false);
+const normSlug = (v) => String(v || "").toLowerCase().trim();
+const bizState = computed(() => {
+  const s = normSlug(slug.value);
+  if (!s) return "blank";
+  if (bizChecking.value) return "checking";
+  if (s.length < MIN_BIZ) return "short";
+  return bizValid.value === s ? "ok" : "unknown";
+});
+let bizTimer = null;
+let bizSeq = 0;
+watch(slug, (v) => {
+  const s = normSlug(v);
+  clearTimeout(bizTimer);
+  bizActive.value = -1;
+  bizCheckErr.value = false;
+  if (s.length < MIN_BIZ) { bizSuggestions.value = []; bizChecking.value = false; return; }
+  bizChecking.value = true;
+  bizTimer = setTimeout(async () => {
+    const my = ++bizSeq;
+    try {
+      const { data } = await api.get("/auth/business-ids", { params: { q: s } });
+      if (my !== bizSeq) return;
+      bizSuggestions.value = data.rows;
+      if (data.rows.some((r) => r.slug === s)) bizValid.value = s;
+    } catch {
+      if (my === bizSeq) { bizSuggestions.value = []; bizCheckErr.value = true; }
+    } finally {
+      if (my === bizSeq) bizChecking.value = false;
+    }
+  }, 250);
+}, { immediate: true });
+function pickBiz(r) {
+  slug.value = r.slug;
+  bizValid.value = r.slug;
+  bizOpen.value = false;
+  document.getElementById("uname")?.focus();
+}
+function onBizKey(e) {
+  const list = bizSuggestions.value;
+  if (!bizOpen.value || !list.length) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); bizActive.value = (bizActive.value + 1) % list.length; }
+  else if (e.key === "ArrowUp") { e.preventDefault(); bizActive.value = (bizActive.value - 1 + list.length) % list.length; }
+  else if (e.key === "Enter" && bizActive.value >= 0) { e.preventDefault(); pickBiz(list[bizActive.value]); }
+  else if (e.key === "Escape") bizOpen.value = false;
+}
+const onBizBlur = () => setTimeout(() => { bizOpen.value = false; }, 150);
+// Pula lang kapag sarado na ang listahan (o walang tugma) — hindi habang pumipili pa
+const bizShowInvalid = computed(() => bizState.value === "unknown" && !(bizOpen.value && bizSuggestions.value.length));
 const username = ref("");
 const password = ref("");
 const showPassword = ref(false);
@@ -69,6 +128,10 @@ const ANN_CLS = { INFO: "alert-info", WARNING: "alert-warning", MAINTENANCE: "al
 
 async function handleLogin() {
   error.value = "";
+  if (bizState.value !== "blank" && bizState.value !== "ok") {
+    error.value = bizState.value === "checking" ? "Sandali, chine-check pa ang Business ID." : "Piliin ang Business ID mula sa listahan (approved na negosyo lang).";
+    return;
+  }
   if (!username.value || !password.value) {
     error.value = "Punan ang username at password.";
     return;
@@ -127,10 +190,27 @@ onMounted(() => { startIntro(); connect(); });
               Business ID
               <span class="text-muted fw-normal small">(iwanang blangko kung Super Admin)</span>
             </label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-building"></i></span>
-              <input id="bizid" v-model="slug" type="text" class="form-control"
-                placeholder="hal. juan-lpg" autocapitalize="none" autocomplete="organization" />
+            <div class="position-relative">
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-building"></i></span>
+                <input id="bizid" v-model="slug" type="text" class="form-control"
+                  :class="{ 'is-valid': bizState === 'ok', 'is-invalid': bizShowInvalid }"
+                  placeholder="hal. juan-lpg" autocapitalize="none" autocomplete="off" spellcheck="false"
+                  role="combobox" aria-autocomplete="list" aria-controls="bizList" :aria-expanded="bizOpen && bizSuggestions.length > 0"
+                  @focus="bizOpen = true" @input="bizOpen = true" @blur="onBizBlur" @keydown="onBizKey" />
+                <span v-if="bizState === 'checking'" class="input-group-text"><span class="spinner-border spinner-border-sm"></span></span>
+              </div>
+              <ul v-if="bizOpen && bizSuggestions.length && bizState !== 'ok'" id="bizList" class="list-group biz-list shadow" role="listbox">
+                <li v-for="(r, i) in bizSuggestions" :key="r.slug" class="list-group-item list-group-item-action py-2"
+                  :class="{ active: i === bizActive }" role="option" :aria-selected="i === bizActive" @mousedown.prevent="pickBiz(r)">
+                  <div class="fw-semibold small">{{ r.slug }}</div>
+                  <div class="small opacity-75">{{ r.name }}</div>
+                </li>
+              </ul>
+            </div>
+            <div v-if="bizState === 'short'" class="form-text">Mag-type ng kahit 3 letra para lumabas ang mga Business ID.</div>
+            <div v-else-if="bizShowInvalid" class="small text-danger mt-1">
+              {{ bizCheckErr ? "Hindi ma-check ang Business ID. Subukan ulit." : "Wala sa listahan ang Business ID na ito (o hindi pa approved). Piliin mula sa suggestions." }}
             </div>
           </div>
 
@@ -161,7 +241,7 @@ onMounted(() => { startIntro(); connect(); });
             </div>
           </div>
 
-          <button type="submit" class="btn btn-primary w-100 fw-semibold" :disabled="loading">
+          <button type="submit" class="btn btn-primary w-100 fw-semibold" :disabled="loading || !['blank', 'ok'].includes(bizState)">
             <template v-if="loading">
               <span class="spinner-border spinner-border-sm me-2"></span>Logging in…
             </template>
@@ -241,9 +321,22 @@ onMounted(() => { startIntro(); connect(); });
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 1.25rem;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
-  overflow: hidden;
+  /* visible: para hindi maputol ang dropdown ng Business ID; ang header ang may sariling rounded na sulok */
+  overflow: visible;
+}
+.biz-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  cursor: pointer;
 }
 .glass-head {
+  border-radius: 1.25rem 1.25rem 0 0;
   background: rgba(13, 110, 253, 0.85);
   color: #fff;
 }
