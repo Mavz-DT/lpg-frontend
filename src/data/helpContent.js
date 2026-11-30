@@ -8,8 +8,9 @@ export const HELP = {
     title: "Dashboard",
     sections: [
       { h: "Ano ang makikita dito", items: [
-        "Benta ngayon at ngayong buwan — gas/set + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
-        "Cash sa kaha = cash na benta + cash na bayad sa utang + naiabot ng rider − refund na cash.",
+        "Benta ngayon at ngayong buwan — gas/set + accessories + hulugan (downpayment at hulog) + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
+        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog + naiabot ng rider − refund na cash − bayad sa supplier na galing sa kaha.",
+        "Kita kada tangke: hindi kasama ang accessories (iba ang presyo kada piraso).",
         "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
         "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
       ] },
@@ -66,6 +67,8 @@ export const HELP = {
         "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
         "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad.",
         "ADMIN: Opening na utang / hawak na tangke — para sa mga galing pa sa kuwaderno.",
+        "Uri ng customer (Residential, Restaurant, Bakery…): ilagay sa Edit. Ang listahan ng uri ay nasa Settings.",
+        "Konsumo: gaano kadalas umorder, ilang tangke, at kailan ang susunod (huling 3 order). May card din ng hulugang tangke kung mayroon.",
       ] },
     ],
   },
@@ -73,7 +76,8 @@ export const HELP = {
     title: "Follow-up",
     sections: [{ h: "Paano", items: [
       "May utang — pinakamalaki muna. I-tap ang tawag para tawagan.",
-      "Malapit nang umorder — base sa karaniwang pagitan ng order nila (kailangan ng ≥3 araw na may benta).",
+      "Malapit nang umorder — base sa huling 3 order nila (pareho sa Customer Tracking).",
+      "Hulugan — mga hulugang tangke na overdue o malapit na ang due (kapag naka-on ang hulugan).",
     ] }],
   },
   "/deposits": {
@@ -145,7 +149,8 @@ export const HELP = {
     title: "Settings",
     sections: [{ h: "Paano", items: [
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
-      "Mga feature: utang, delivery (default fee, scheduled), cross-brand swap. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Mga feature: utang, hulugang tangke (default na buwan), delivery (default fee, scheduled), cross-brand swap. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
     ] }],
   },
   "/users": {
@@ -162,6 +167,7 @@ export const HELP = {
       "Piliin ang range (Ngayon, Ngayong buwan, …) at i-export bilang CSV (Excel) o PDF.",
       "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang.",
       "Audit: voided, discount, binagong presyo, at stock correction — para sa pag-review.",
+      "Benta: may hiwalay na column ang accessories at hulugan. Cash: kasama ang hulog at ang bayad sa supplier na galing sa kaha.",
     ] }],
   },
   "/remittances": {
@@ -182,11 +188,13 @@ export const helpFor = (path) => {
 export const TOUR = {
   ADMIN: [
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button anumang oras." },
-    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, delivery).", to: "/settings" },
-    { icon: "bi-tags", title: "2. Products at Presyo", text: "Gumawa ng product kada brand × size at ilagay ang presyo (at puhunan kung gusto mong makita ang tubo).", to: "/pricing" },
-    { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty.", to: "/inventory" },
-    { icon: "bi-cart-plus", title: "4. Magbenta", text: "Sa Bagong Benta: Refill, Swap, New Set, Borrow, Return — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
-    { icon: "bi-person-gear", title: "5. Staff", text: "Gumawa ng account para sa cashier at rider sa Manage Users.", to: "/users" },
+    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan, delivery).", to: "/settings" },
+    { icon: "bi-tags", title: "2. Products at Presyo", text: "May mga default na produkto at accessories na ₱0 at naka-off: lagyan ng presyo sa Price Update, i-activate, at burahin ang hindi binebenta.", to: "/pricing" },
+    { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty (at stock ng accessories).", to: "/inventory" },
+    { icon: "bi-bag-check", title: "4. Pagbili sa supplier", text: "Itala ang invoice sa Pagbili (PO): dagdag sa stock, auto average cost, at bayad sa supplier (Owner o Kaha).", to: "/purchases" },
+    { icon: "bi-cart-plus", title: "5. Magbenta", text: "Sa Bagong Benta: Refill, Swap, New Set, Borrow, Return, Accessories, at Hulugan — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
+    { icon: "bi-graph-up-arrow", title: "6. Customer Tracking", text: "Tingnan kung sino ang overdue sa pag-order at kailan ang susunod, base sa huling 3 order.", to: "/tracking" },
+    { icon: "bi-person-gear", title: "7. Staff", text: "Gumawa ng account para sa cashier at rider sa Manage Users.", to: "/users" },
   ],
   STAFF: [
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nandito lagi ang Help (?) button kung may tanong." },
