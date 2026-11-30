@@ -31,6 +31,8 @@ onMounted(async () => {
         May utang <span v-if="data" class="badge text-bg-light">{{ data.debt.length }}</span></button></li>
       <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'due' }" @click="tab = 'due'">
         Malapit nang umorder <span v-if="data" class="badge text-bg-light">{{ data.dueSoon.length }}</span></button></li>
+      <li v-if="data?.installments?.length" class="nav-item"><button class="nav-link" :class="{ active: tab === 'inst' }" @click="tab = 'inst'">
+        Hulugan <span class="badge text-bg-light">{{ data.installments.length }}</span></button></li>
     </ul>
 
     <div class="card border-0 shadow-sm">
@@ -49,6 +51,23 @@ onMounted(async () => {
                   <td class="text-nowrap">{{ fmtDay(c.lastSaleAt) }} <span v-if="c.daysSinceSale !== null" class="text-muted">({{ c.daysSinceSale }}d)</span></td>
                   <td class="text-nowrap">{{ fmtDay(c.lastPaymentAt) }}</td>
                   <td class="text-end"><a v-if="tel(c.contactNumber)" :href="tel(c.contactNumber)" class="btn btn-sm btn-outline-success" @click.stop><i class="bi bi-telephone"></i></a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <template v-else-if="data && tab === 'inst'">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light"><tr><th>Customer</th><th>Tangke</th><th>Susunod na hulog</th><th class="text-end">Overdue</th><th class="text-end">Balanse</th></tr></thead>
+              <tbody>
+                <tr v-for="h in data.installments" :key="h._id" role="button" @click="router.push(`/customers/${h.customer}`)">
+                  <td class="fw-semibold">{{ h.customerName }} <span class="text-muted fw-normal">#{{ h.planNo }}</span></td>
+                  <td>{{ h.brand }} {{ h.size }}</td>
+                  <td class="text-nowrap"><span v-if="h.next">{{ formatPeso(h.next.left) }} · <span class="badge" :class="h.flag === 'OVERDUE' ? 'text-bg-danger' : 'text-bg-warning'">{{ dueText(h.next.daysLeft) }}</span></span></td>
+                  <td class="text-end" :class="h.overdue ? 'text-danger fw-semibold' : 'text-muted'">{{ h.overdue ? formatPeso(h.overdue) : "—" }}</td>
+                  <td class="text-end">{{ formatPeso(h.balance) }}</td>
                 </tr>
               </tbody>
             </table>

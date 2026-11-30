@@ -22,6 +22,9 @@ const MOVE_LABEL = {
   SALE_VOID: { label: "Void ng benta", cls: "text-bg-danger" },
   SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "text-bg-info" },
   PURCHASE_VOID: { label: "Void ng pagbili", cls: "text-bg-danger" },
+  INSTALLMENT_COMPLETE: { label: "Hulugan: bayad na", cls: "text-bg-primary" },
+  INSTALLMENT_REOPEN: { label: "Hulugan: binuksan ulit", cls: "text-bg-warning" },
+  INSTALLMENT_REPOSSESS: { label: "Hulugan: binawi", cls: "text-bg-dark" },
   OPENING_LOAN: { label: "Opening (hiniram)", cls: "text-bg-light" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));

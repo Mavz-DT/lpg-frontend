@@ -21,7 +21,7 @@ const loadErr = ref("");
 
 const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 let uid = 0;
-const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", prefilled: false });
+const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false });
 
 const form = reactive({
   clientId: newClientId(),
@@ -77,7 +77,17 @@ const productById = (id) => products.value.find((p) => p._id === id);
 const isAcc = (p) => p?.kind === "ACCESSORY";
 const tanks = computed(() => products.value.filter((p) => !isAcc(p)));
 const accessories = computed(() => products.value.filter(isAcc));
-const TANK_TYPES = ["REFILL", "SWAP", "NEW_SET", "BORROW", "RETURN"];
+const TANK_TYPES = computed(() => ["REFILL", "SWAP", "NEW_SET", "BORROW", "RETURN", ...(settings.value.enableInstallment ? ["INSTALLMENT"] : [])]);
+// Hulugan: cash na presyo ng tangke = New Set − Refill (default; pwedeng taasan)
+const tankCashPrice = (p) => (p ? Math.max(0, Math.round((p.newSetPrice - p.refillPrice) * 100)) / 100 : 0);
+const instMonths = (l) => Number(l.inst.months || settings.value.installmentMonths || 6);
+const instTotal = (l) => (l.inst.totalPrice === "" ? tankCashPrice(productById(l.productId)) : Number(l.inst.totalPrice));
+// Preview lang (ang backend ang may huling compute ng schedule)
+const instMonthly = (l) => {
+  const rest = Math.round(instTotal(l) * 100) - Math.round(Number(l.inst.downpayment || 0) * 100);
+  return rest > 0 ? Math.floor(rest / instMonths(l)) / 100 : 0;
+};
+const hasInstallment = computed(() => form.lines.some((l) => l.lineType === "INSTALLMENT"));
 const heldOf = (productId) => (form.customer?.cylindersHeld || []).find((h) => String(h.product) === String(productId))?.qty || 0;
 const listPriceOf = (l) => {
   const p = productById(l.productId);
@@ -93,6 +103,7 @@ function typesFor(l) {
   if (!p || p.newSetPrice > 0) t.push("NEW_SET");
   // Pahiram: kahit ₱0 ang deposit (pahiram na walang deposit)
   if (form.customer) t.push("BORROW");
+  if (settings.value.enableInstallment && form.customer && (!p || p.newSetPrice > 0)) t.push("INSTALLMENT");
   if (form.customer && (!p || heldOf(p._id) > 0)) t.push("RETURN");
   return t;
 }
@@ -110,6 +121,7 @@ function onProductOrType(l) {
   const ts = typesFor(l);
   if (!ts.includes(l.lineType)) l.lineType = ts.includes("SWAP") ? "SWAP" : ts[0];
   if (l.lineType !== "BORROW") l.depositAmount = "";
+  if (l.lineType === "INSTALLMENT") l.qty = 1;
   if (l.lineType !== "SWAP") { l.emptyProductId = ""; l.swapFee = ""; }
   // Kapag napalitan ang product (hal. galing sa auto-fill), huwag iwan ang empty na hindi na pwede —
   // nakatago na ang select nito kaya hindi na maitatama ng cashier
@@ -187,6 +199,11 @@ const payloadLines = () =>
     ...(isCross(l) && l.swapFee !== "" ? { swapFee: Number(l.swapFee) } : {}),
     ...(l.lineType === "RETURN" ? { returnCondition: l.returnCondition } : {}),
     ...(l.lineType === "BORROW" && l.depositAmount !== "" ? { depositAmount: Number(l.depositAmount) } : {}),
+    ...(l.lineType === "INSTALLMENT" ? { installment: {
+      ...(l.inst.totalPrice !== "" ? { totalPrice: Number(l.inst.totalPrice) } : {}),
+      ...(l.inst.downpayment !== "" ? { downpayment: Number(l.inst.downpayment) } : {}),
+      months: instMonths(l),
+    } } : {}),
   }));
 const baseBody = () => ({
   customerId: form.customer?._id || null,
@@ -230,7 +247,9 @@ const paidNow = computed(() => {
 });
 const utangNow = computed(() => (quote.value && form.paymentMode !== "COD" ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
 const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || ["CREDIT", "COD"].includes(form.paymentMode) ? null : (cents(form.cashTendered) - paidNow.value) / 100));
-const canCredit = computed(() => settings.value.enableCredit && !!form.customer);
+// Hulugan: ang gas at downpayment ay bayad nang buo ngayon (walang utang/COD)
+const canCredit = computed(() => settings.value.enableCredit && !!form.customer && !hasInstallment.value);
+watch(hasInstallment, (on) => { if (on) form.paymentMode = "PAID"; });
 watch(canCredit, (ok) => { if (!ok && form.paymentMode !== "COD") form.paymentMode = "PAID"; });
 
 // ===== Save =====
@@ -300,7 +319,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-cart-plus me-2 text-primary"></i>Bagong Benta</h5>
-        <small class="text-muted">Refill · Swap · New Set · Borrow · Return · Accessories</small>
+        <small class="text-muted">Refill · Swap · New Set · Borrow · Return · Accessories<template v-if="settings.enableInstallment"> · Hulugan</template></small>
       </div>
       <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1"></i>Benta Ngayon</router-link>
     </div>
@@ -389,7 +408,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
               </div>
               <div class="col-4 col-sm-2">
                 <label class="form-label small mb-0 text-muted">Dami</label>
-                <input v-model.number="l.qty" type="number" min="1" step="1" class="form-control form-control-sm" />
+                <input v-model.number="l.qty" type="number" min="1" step="1" class="form-control form-control-sm" :disabled="l.lineType === 'INSTALLMENT'" />
               </div>
               <div v-if="l.lineType !== 'RETURN'" class="col-8 col-sm-4">
                 <label class="form-label small mb-0 text-muted">
@@ -445,6 +464,31 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                 <template v-else>Pahiram na <strong>walang deposit</strong> — nakatala pa rin na hawak ng customer.</template>
               </div>
             </div>
+            <!-- Hulugan: tangke lang ang hinuhulugan; ang gas ay bayad ngayon -->
+            <div v-if="l.lineType === 'INSTALLMENT' && productById(l.productId)" class="border rounded-3 p-2 mt-2 bg-light">
+              <div class="small fw-semibold mb-1"><i class="bi bi-calendar2-check me-1 text-primary"></i>Hulugang tangke</div>
+              <div class="row g-2">
+                <div class="col-12 col-sm-4">
+                  <label class="form-label small mb-0 text-muted" :for="`ip${l.uid}`">Presyo ng tangke</label>
+                  <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+                    <input :id="`ip${l.uid}`" v-model="l.inst.totalPrice" type="number" min="0" step="0.01" class="form-control" :placeholder="String(tankCashPrice(productById(l.productId)))" /></div>
+                  <div class="form-text mt-0">Cash: {{ formatPeso(tankCashPrice(productById(l.productId))) }}<span v-if="instTotal(l) > tankCashPrice(productById(l.productId))"> · patong {{ formatPeso(instTotal(l) - tankCashPrice(productById(l.productId))) }}</span></div>
+                </div>
+                <div class="col-6 col-sm-4">
+                  <label class="form-label small mb-0 text-muted" :for="`id${l.uid}`">Downpayment (ngayon)</label>
+                  <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+                    <input :id="`id${l.uid}`" v-model="l.inst.downpayment" type="number" min="0" step="0.01" class="form-control" placeholder="0" /></div>
+                </div>
+                <div class="col-6 col-sm-4">
+                  <label class="form-label small mb-0 text-muted" :for="`im${l.uid}`">Ilang buwan</label>
+                  <input :id="`im${l.uid}`" v-model="l.inst.months" type="number" min="1" max="24" step="1" class="form-control form-control-sm" :placeholder="String(settings.installmentMonths || 6)" />
+                </div>
+              </div>
+              <div class="small mt-1">
+                Hulog: <strong>≈ {{ formatPeso(instMonthly(l)) }}</strong> × {{ instMonths(l) }} buwan.
+                <span class="text-muted">Ang gas ({{ formatPeso(listPriceOf(l)) }}) at downpayment ay babayaran ngayon. Sa dealer pa ang tangke hangga't hindi bayad nang buo.</span>
+              </div>
+            </div>
             <div v-if="l.lineType === 'RETURN' && l.productId" class="small text-muted mt-1">
               Hawak ng customer: {{ heldOf(l.productId) }} — ire-refund ang aktwal na deposit na ibinayad nila.
             </div>
@@ -483,6 +527,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
               <div class="small">
                 <div v-if="quote.gasTotal || !quote.accessoryTotal" class="d-flex justify-content-between"><span>Gas / set</span><span>{{ formatPeso(quote.gasTotal) }}</span></div>
                 <div v-if="quote.accessoryTotal" class="d-flex justify-content-between"><span>Accessories</span><span>{{ formatPeso(quote.accessoryTotal) }}</span></div>
+                <div v-if="quote.installmentDownTotal" class="d-flex justify-content-between"><span>Downpayment ng tangke</span><span>{{ formatPeso(quote.installmentDownTotal) }}</span></div>
                 <div v-if="quote.swapFeeTotal" class="d-flex justify-content-between"><span>Swap fee</span><span>{{ formatPeso(quote.swapFeeTotal) }}</span></div>
                 <div v-if="quote.depositTotal" class="d-flex justify-content-between"><span>Deposit</span><span>{{ formatPeso(quote.depositTotal) }}</span></div>
                 <div v-if="quote.deliveryFee" class="d-flex justify-content-between"><span>Delivery fee</span><span>{{ formatPeso(quote.deliveryFee) }}</span></div>
@@ -501,12 +546,13 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
 
               <template v-if="quote.amountDue > 0">
                 <div class="btn-group btn-group-sm w-100 mb-2">
-                  <button v-if="form.delivery.enabled" class="btn" :class="form.paymentMode === 'COD' ? 'btn-primary' : 'btn-outline-primary'" @click="form.paymentMode = 'COD'">COD</button>
+                  <button v-if="form.delivery.enabled && !hasInstallment" class="btn" :class="form.paymentMode === 'COD' ? 'btn-primary' : 'btn-outline-primary'" @click="form.paymentMode = 'COD'">COD</button>
                   <button class="btn" :class="form.paymentMode === 'PAID' ? 'btn-success' : 'btn-outline-success'" @click="form.paymentMode = 'PAID'">Bayad</button>
                   <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'CREDIT' ? 'btn-danger' : 'btn-outline-danger'" @click="form.paymentMode = 'CREDIT'">Utang</button>
                   <button class="btn" :disabled="!canCredit" :class="form.paymentMode === 'PARTIAL' ? 'btn-warning' : 'btn-outline-warning'" @click="form.paymentMode = 'PARTIAL'">Partial</button>
                 </div>
-                <div v-if="!canCredit && settings.enableCredit" class="form-text mt-0 mb-2">Pumili ng customer para sa utang/partial.</div>
+                <div v-if="hasInstallment" class="form-text mt-0 mb-2">Sa hulugan, bayad nang buo ngayon ang gas at downpayment.</div>
+                <div v-else-if="!canCredit && settings.enableCredit" class="form-text mt-0 mb-2">Pumili ng customer para sa utang/partial.</div>
                 <div v-if="form.paymentMode === 'COD'" class="small text-primary mb-2"><i class="bi bi-truck me-1"></i>Kokolektahin ng rider pag-deliver: <strong>{{ formatPeso(quote.amountDue) }}</strong></div>
                 <div v-if="!['CREDIT', 'COD'].includes(form.paymentMode)" class="d-flex gap-2 align-items-center mb-2">
                   <div class="btn-group btn-group-sm" role="group" aria-label="Paraan ng bayad">

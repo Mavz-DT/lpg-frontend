@@ -23,6 +23,7 @@ export const HELP = {
         "SWAP — empty ng customer, kapalit ang full namin. FULL −1, EMPTY +1. Pwedeng ibang brand kung naka-on sa Settings (parehong size lang).",
         "NEW SET — bibili ng buong tangke + gas. FULL −1; sa customer na ang tangke (walang deposit).",
         "BORROW — hihiramin ang tangke: gas + refundable na deposit (default ng product; pwedeng palitan, ₱0 = pahiram na walang deposit). Itatala sa \"Nasa Customer\".",
+        "HULUGAN — tangkeng hinuhulugan (kung naka-on sa Settings): gas + downpayment ngayon; ang natitira ay buwanang hulog sa menu na Hulugan.",
         "ACCESSORIES — hose, regulator, burner, atbp.: piliin sa ilalim ng \"Accessories\" sa Product. Bawas sa stock; hiwalay sa gas sa buod.",
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
@@ -90,6 +91,17 @@ export const HELP = {
       "Ang \"order\" ay isang araw na may binili na gas (Refill, Swap, New Set, Borrow). Hindi kasama ang Return o accessories lang.",
       "Ilagay ang uri ng customer (Residential, Restaurant, Bakery…) sa Edit ng customer; ang listahan ng uri ay nasa Settings.",
       "I-click ang customer para makita ang buong history; may Tawag na button kung may numero.",
+    ] }],
+  },
+  "/installments": {
+    title: "Hulugang Tangke",
+    sections: [{ h: "Paano", items: [
+      "Magsimula sa Bagong Benta: piliin ang customer, ang tangke, at ang uri na \"Hulugan\". Ilagay ang presyo ng tangke (default = New Set − Refill; pwedeng may patong), downpayment, at ilang buwan.",
+      "Ang gas at downpayment ay babayaran nang buo ngayon (walang utang/COD). Ang tangke lang ang hinuhulugan.",
+      "Sa dealer pa ang tangke (Inventory → Nasa Customer) hanggang bayad nang buo; pagkabayad, sa customer na.",
+      "Bawat hulog ay Benta at pasok sa kaha sa araw ng bayad. Ang maling hulog ay i-void (hindi nabubura).",
+      "Overdue = may hulog na lampas na sa due date. Makikita rin sa Follow-up → Hulugan. Walang awtomatikong multa.",
+      "Bawiin ang tangke (ADMIN): kapag hindi na itutuloy — babalik sa inventory; ang naibayad ay mananatiling benta.",
     ] }],
   },
   "/inventory": {

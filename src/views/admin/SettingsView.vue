@@ -21,6 +21,8 @@ const form = reactive({
   enableScheduledDelivery: false,
   allowCrossBrandSwap: false,
   crossBrandSwapFee: 0,
+  enableInstallment: false,
+  installmentMonths: 6,
 });
 
 function fill(s) {
@@ -34,6 +36,8 @@ function fill(s) {
   form.enableScheduledDelivery = !!s.enableScheduledDelivery;
   form.allowCrossBrandSwap = s.allowCrossBrandSwap;
   form.crossBrandSwapFee = s.crossBrandSwapFee ?? 0;
+  form.enableInstallment = !!s.enableInstallment;
+  form.installmentMonths = s.installmentMonths ?? 6;
 }
 
 async function load() {
@@ -145,6 +149,14 @@ onMounted(load);
             <div class="form-check form-switch mb-2">
               <input id="tgCredit" v-model="form.enableCredit" class="form-check-input" type="checkbox" />
               <label class="form-check-label small" for="tgCredit">Utang / Credit ng suki</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+              <input id="tgInstallment" v-model="form.enableInstallment" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgInstallment">Hulugang tangke <span class="text-muted">(downpayment + buwanang hulog)</span></label>
+            </div>
+            <div v-if="form.enableInstallment" class="ms-4 mb-2">
+              <label class="form-label small fw-semibold mb-1" for="instMonths">Default na bilang ng buwan</label>
+              <input id="instMonths" v-model.number="form.installmentMonths" type="number" min="1" max="24" class="form-control form-control-sm" style="max-width: 120px;" />
             </div>
             <div class="form-check form-switch mb-2">
               <input id="tgDelivery" v-model="form.enableDelivery" class="form-check-input" type="checkbox" />

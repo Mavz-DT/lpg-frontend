@@ -49,11 +49,17 @@ async function loadHistory() { history.value = (await api.get(`/customers/${id}/
 async function loadLoans() { loans.value = (await api.get(`/customers/${id}/loans`)).data; }
 // Konsumo (huling 3 order) — hindi kritikal: kapag pumalya, itago lang ang card
 const cons = ref(null);
+// Hulugan ng customer (active + tapos)
+const plans = ref([]);
+async function loadPlans() {
+  if (!auth.settings.enableInstallment) { plans.value = []; return; }
+  try { plans.value = (await api.get("/installments", { params: { customer: id } })).data.rows.filter((p) => p.status !== "VOIDED"); } catch { plans.value = []; }
+}
 async function loadConsumption() { try { cons.value = (await api.get(`/customers/${id}/consumption`)).data; } catch { cons.value = null; } }
 async function reloadAll() {
   error.value = "";
   try {
-    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption()]);
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans()]);
   } catch (e) {
     error.value = errMsg(e);
   }
@@ -213,6 +219,22 @@ onMounted(reloadAll);
             <div v-if="!heldGroups.length" class="small text-muted">Wala</div>
             <div v-for="h in heldGroups" :key="String(h.product)" class="small"><strong>{{ h.qty }}×</strong> {{ h.brand }} {{ h.size }}</div>
           </div></div>
+        </div>
+      </div>
+
+      <div v-if="plans.length" class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <h6 class="fw-bold mb-1 small"><i class="bi bi-calendar2-check me-1 text-primary"></i>Hulugang tangke</h6>
+          <div v-for="p in plans" :key="p._id" class="d-flex flex-wrap justify-content-between align-items-center gap-2 small border-top py-1">
+            <span><strong>#{{ p.planNo }}</strong> {{ p.brand }} {{ p.size }} · {{ formatPeso(p.amountPaid) }} / {{ formatPeso(p.totalPrice) }} ({{ p.state.paidCount }}/{{ p.months }} hulog)</span>
+            <span>
+              <span v-if="p.state.next" class="me-2">Susunod: {{ formatPeso(p.state.next.left) }} · {{ fmtBizDay(p.state.next.dueDay, true) }} ({{ dueText(p.state.next.daysLeft) }})</span>
+              <span class="badge" :class="{ OVERDUE: 'text-bg-danger', DUE: 'text-bg-warning', ON_TRACK: 'text-bg-success', COMPLETED: 'text-bg-primary', CANCELLED: 'text-bg-dark' }[p.state.flag]">
+                {{ { OVERDUE: `Overdue ${formatPeso(p.state.overdue)}`, DUE: "Malapit na", ON_TRACK: "On track", COMPLETED: "Bayad na", CANCELLED: "Binawi" }[p.state.flag] }}
+              </span>
+              <router-link :to="{ path: '/installments', query: { flag: p.status === 'ACTIVE' ? 'ACTIVE' : '' } }" class="ms-2">Buksan</router-link>
+            </span>
+          </div>
         </div>
       </div>
 

@@ -33,6 +33,7 @@ export const useAuthStore = defineStore("auth", () => {
   const canSeeMenu = (menu) => {
     if (!menu) return false;
     if (menu.needsDelivery && !user.value?.settings?.enableDelivery) return false;
+    if (menu.needsInstallment && !user.value?.settings?.enableInstallment) return false;
     // RIDER: ang mga menu na para sa rider lang
     if (isRider.value) return !!menu.rider;
     if (menu.adminOnly) return isAdmin.value;

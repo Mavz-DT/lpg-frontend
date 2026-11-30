@@ -5,7 +5,7 @@
 // Ang lapad (58mm / 80mm) ay naka-save kada device (localStorage).
 // ============================================================================
 
-export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return", ACCESSORY: "Accessory" };
+export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return", ACCESSORY: "Accessory", INSTALLMENT: "Hulugan" };
 export const PAY_LABEL = { PAID: "Bayad", CREDIT: "Utang", PARTIAL: "Partial", COD: "COD" };
 
 const PREF_KEY = "printerWidth";
@@ -39,6 +39,12 @@ export function receiptRows(sale) {
     if (l.lineType === "SWAP" && l.emptyBrand && l.emptyBrand !== l.brand) {
       rows.push({ left: `  Empty: ${l.emptyBrand} ${l.size}`, right: "", sub: true });
       if (l.swapFeeTotal) rows.push({ left: "  Swap fee", right: money(l.swapFeeTotal), sub: true });
+    }
+    if (l.lineType === "INSTALLMENT" && l.installment) {
+      const i = l.installment;
+      if (i.downpayment) rows.push({ left: "  Downpayment ng tangke", right: money(i.downpayment), sub: true });
+      rows.push({ left: `  Hulugan #${i.planNo}: tangke ${money(i.totalPrice)}`, right: "", sub: true });
+      rows.push({ left: `  Hulog: ${money(i.monthly)} x ${i.months} buwan`, right: "", sub: true });
     }
     if (l.lineType === "BORROW") rows.push({ left: l.depositTotal ? "  Deposit (refundable)" : "  Pahiram (walang deposit)", right: l.depositTotal ? money(l.depositTotal) : "", sub: true });
   }

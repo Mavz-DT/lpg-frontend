@@ -77,6 +77,7 @@ const COLUMNS = {
     { key: "revenue", label: "Benta (₱)", type: "money" },
     { key: "gas", label: "Gas/Set", type: "money" },
     { key: "accessories", label: "Accessories", type: "money" },
+    { key: "installment", label: "Hulugan (tangke)", type: "money" },
     { key: "swapFee", label: "Swap fee", type: "money" },
     { key: "delivery", label: "Delivery", type: "money" },
     { key: "discount", label: "Discount", type: "money" },
@@ -93,6 +94,7 @@ const COLUMNS = {
     { key: "borrow", label: "Borrow", type: "int", get: (r) => r.byType?.BORROW },
     { key: "return", label: "Return", type: "int", get: (r) => r.byType?.RETURN },
     { key: "accessory", label: "Accessory (pcs)", type: "int", get: (r) => r.byType?.ACCESSORY },
+    { key: "installmentQty", label: "Hulugan", type: "int", get: (r) => r.byType?.INSTALLMENT },
     { key: "kg", label: "Kg", type: "kg" },
     { key: "revenue", label: "Benta (₱)", type: "money" },
     { key: "cost", label: "Puhunan*", type: "money" },
@@ -106,6 +108,8 @@ const COLUMNS = {
     { key: "pc", label: "Bayad: Cash", type: "money", get: (r) => r.payments?.CASH },
     { key: "pg", label: "Bayad: GCash", type: "money", get: (r) => r.payments?.GCASH },
     { key: "pb", label: "Bayad: Bank", type: "money", get: (r) => r.payments?.BANK },
+    { key: "hc", label: "Hulog: Cash", type: "money", get: (r) => r.installmentPaid?.CASH },
+    { key: "hn", label: "Hulog: GCash/Bank", type: "money", get: (r) => (r.installmentPaid ? Math.round(((r.installmentPaid.GCASH || 0) + (r.installmentPaid.BANK || 0)) * 100) / 100 : 0) },
     // Kasama sa "Cash sa kaha" ang naiabot ng rider — dapat makita para sumakto ang row
     { key: "remitted", label: "Remit ng rider", type: "money" },
     { key: "cashRefund", label: "Refund (cash)", type: "money" },
@@ -162,7 +166,7 @@ const totalRow = computed(() => {
   if (tab.value === "aging") return { name: "KABUUAN", balance: data.value.total, buckets: data.value.totals };
   if (tab.value === "products") {
     const sum = (f) => Math.round(rows.value.reduce((s, r) => s + (Number(cellValue(COLUMNS.products.find((c) => c.key === f), r)) || 0), 0) * 100) / 100;
-    return { brand: "KABUUAN", size: "", byType: { REFILL: sum("refill"), SWAP: sum("swap"), NEW_SET: sum("newset"), BORROW: sum("borrow"), RETURN: sum("return"), ACCESSORY: sum("accessory") }, kg: sum("kg"), revenue: sum("revenue"), cost: sum("cost"), profit: sum("profit") };
+    return { brand: "KABUUAN", size: "", byType: { REFILL: sum("refill"), SWAP: sum("swap"), NEW_SET: sum("newset"), BORROW: sum("borrow"), RETURN: sum("return"), ACCESSORY: sum("accessory"), INSTALLMENT: sum("installmentQty") }, kg: sum("kg"), revenue: sum("revenue"), cost: sum("cost"), profit: sum("profit") };
   }
   return null;
 });
@@ -205,7 +209,7 @@ onMounted(async () => {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>Reports</h5>
-        <small class="text-muted">Ang "Benta" ay gas/set + accessories + swap fee + delivery − discount (hindi kasama ang deposit)</small>
+        <small class="text-muted">Ang "Benta" ay gas/set + accessories + hulugan (downpayment at hulog) + swap fee + delivery − discount (hindi kasama ang deposit)</small>
       </div>
     </div>
 
