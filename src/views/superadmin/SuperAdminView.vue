@@ -138,7 +138,29 @@ const mon = ref(null);
 async function loadMon() { try { mon.value = (await api.get("/superadmin/monitor")).data; } catch (e) { error.value = errMsg(e); } }
 const EVT_CLS = { LOGIN: "text-bg-success", LOGOUT: "text-bg-secondary", AUTO_LOGOUT: "text-bg-light border", FAILED_LOGIN: "text-bg-danger", IMPERSONATE: "text-bg-warning", REGISTER: "text-bg-info" };
 
-watch(tab, (t) => { if (t === "announcements") loadAnns(); if (t === "monitor") loadMon(); });
+// ===== Usage (free tier limits) — kinukuha lang kapag binuksan/pinindot ang Refresh (walang polling)
+const usage = ref(null);
+const usageLoading = ref(false);
+async function loadUsage() {
+  usageLoading.value = true;
+  try { usage.value = (await api.get("/superadmin/usage")).data; } catch (e) { error.value = errMsg(e); } finally { usageLoading.value = false; }
+}
+const pct = (used, limit) => (limit ? Math.min(100, Math.round((used / limit) * 1000) / 10) : null);
+const barCls = (p) => (p === null ? "bg-secondary" : p >= 90 ? "bg-danger" : p >= 70 ? "bg-warning" : "bg-success");
+const meters = computed(() => {
+  const u = usage.value;
+  if (!u) return [];
+  const L = u.limits;
+  return [
+    { group: "MongoDB Atlas", label: "Storage (data + index)", used: u.mongo.usedMb, limit: L.dbMb, unit: "MB", note: `${u.mongo.objects.toLocaleString()} documents · ${u.mongo.storageMb} MB sa disk (naka-compress)` },
+    { group: "MongoDB Atlas", label: "Connections ngayon", used: u.mongo.connections, limit: L.dbConnections, unit: "", note: u.mongo.connections === null ? "Hindi ibinibigay ng cluster — tingnan sa Atlas" : "" },
+    { group: "Render", label: "Memory ng server (RAM)", used: u.render.rssMb, limit: L.ramMb, unit: "MB", note: `Gising nang ${u.render.uptimeHours} oras mula huling start · ${u.render.node}` },
+    { group: "Render", label: "Instance hours ngayong buwan (tantiya)", used: u.render.awakeHoursMonth, limit: L.instanceHours, unit: "oras", note: "Binibilang ng app ang oras na gising ito. Ang opisyal na bilang ay nasa Render dashboard (kada workspace)." },
+    { group: "Render", label: "Bandwidth palabas ng API ngayong buwan (tantiya)", used: u.traffic.month.gbOut, limit: L.bandwidthGb, unit: "GB", note: "5 GB kada buwan para sa BUONG Render workspace. Laki ng sagot ng API lang ang nabibilang dito (walang frontend sa Vercel) — ang opisyal ay nasa Render dashboard." },
+  ].map((m) => ({ ...m, pct: m.used === null ? null : pct(m.used, m.limit) }));
+});
+
+watch(tab, (t) => { if (t === "announcements") loadAnns(); if (t === "monitor") loadMon(); if (t === "usage") loadUsage(); });
 const pendingCount = computed(() => tenants.value.counts?.PENDING || 0);
 onMounted(loadTenants);
 </script>
@@ -163,6 +185,7 @@ onMounted(loadTenants);
           <i class="bi bi-buildings me-1"></i>Tenants <span v-if="pendingCount" class="badge text-bg-warning">{{ pendingCount }} pending</span></button></li>
         <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'announcements' }" @click="tab = 'announcements'"><i class="bi bi-megaphone me-1"></i>Announcements</button></li>
         <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'monitor' }" @click="tab = 'monitor'"><i class="bi bi-activity me-1"></i>Monitor</button></li>
+        <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'usage' }" @click="tab = 'usage'"><i class="bi bi-speedometer me-1"></i>Usage</button></li>
       </ul>
 
       <!-- ===== Tenants ===== -->
@@ -256,6 +279,67 @@ onMounted(loadTenants);
                 <td>{{ r.tenant }}</td><td>{{ r.username }}</td><td class="text-muted">{{ r.ip }}</td>
               </tr></tbody>
             </table>
+          </div>
+        </template>
+      </div></div>
+      <!-- ===== Usage ===== -->
+      <div v-if="tab === 'usage'" class="card border-0 shadow-sm rounded-top-0"><div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <small class="text-muted">Gamit kumpara sa limits ng free tier. Kinukuha lang kapag binuksan o ni-refresh (hindi nagdadagdag ng load).<template v-if="usage"> Huling kuha: {{ fmt(usage.at) }}</template></small>
+          <button class="btn btn-sm btn-outline-secondary" :disabled="usageLoading" @click="loadUsage"><i class="bi bi-arrow-clockwise me-1"></i>I-refresh</button>
+        </div>
+        <div v-if="!usage" class="text-center text-muted py-4"><span class="spinner-border"></span></div>
+        <template v-else>
+          <div class="row g-3 mb-3">
+            <div v-for="m in meters" :key="m.label" class="col-12 col-lg-6">
+              <div class="border rounded-3 p-3 h-100">
+                <div class="d-flex justify-content-between align-items-baseline gap-2">
+                  <div><div class="text-muted" style="font-size: 0.7rem; letter-spacing: .05em;">{{ m.group.toUpperCase() }}</div><div class="fw-semibold small">{{ m.label }}</div></div>
+                  <div class="text-end text-nowrap">
+                    <span class="fw-bold">{{ m.used === null ? "—" : m.used.toLocaleString() }}</span>
+                    <span class="text-muted small"> / {{ m.limit ? `${m.limit.toLocaleString()} ${m.unit}` : "?" }}</span>
+                  </div>
+                </div>
+                <div class="progress mt-2" style="height: 8px;" role="progressbar" :aria-label="m.label" :aria-valuenow="m.pct ?? 0" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar" :class="barCls(m.pct)" :style="{ width: `${m.pct ?? 0}%` }"></div>
+                </div>
+                <div class="d-flex justify-content-between small mt-1">
+                  <span class="text-muted">{{ m.note }}</span>
+                  <span v-if="m.pct !== null" class="fw-semibold text-nowrap ms-2" :class="m.pct >= 90 ? 'text-danger' : m.pct >= 70 ? 'text-warning-emphasis' : 'text-success'">{{ m.pct }}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-lg-6">
+              <h6 class="fw-bold small">Trapiko ng API</h6>
+              <table class="table table-sm small mb-2">
+                <thead class="table-light"><tr><th></th><th class="text-end">Requests</th><th class="text-end">Palabas</th><th class="text-end">Error (5xx)</th></tr></thead>
+                <tbody>
+                  <tr><td>Ngayong araw</td><td class="text-end">{{ usage.traffic.today.requests.toLocaleString() }}</td><td class="text-end">{{ usage.traffic.today.mbOut }} MB</td><td class="text-end">{{ usage.traffic.today.errors5xx }}</td></tr>
+                  <tr><td>Huling 7 araw</td><td class="text-end">{{ usage.traffic.last7.requests.toLocaleString() }}</td><td class="text-end">{{ usage.traffic.last7.mbOut }} MB</td><td class="text-end">{{ usage.traffic.last7.errors5xx }}</td></tr>
+                  <tr><td>Ngayong buwan</td><td class="text-end">{{ usage.traffic.month.requests.toLocaleString() }}</td><td class="text-end">{{ usage.traffic.month.gbOut }} GB</td><td class="text-end">{{ usage.traffic.month.errors5xx }}</td></tr>
+                </tbody>
+              </table>
+              <table v-if="usage.traffic.days.length" class="table table-sm small mb-2">
+                <thead class="table-light"><tr><th>Araw</th><th class="text-end">Requests</th><th class="text-end">MB palabas</th><th class="text-end">Oras gising</th></tr></thead>
+                <tbody><tr v-for="d in usage.traffic.days" :key="d.day"><td>{{ d.day }}</td><td class="text-end">{{ d.requests.toLocaleString() }}</td><td class="text-end">{{ d.mbOut }}</td><td class="text-end">{{ d.awakeHours }}</td></tr></tbody>
+              </table>
+              <p class="small text-muted mb-0">Ang data transfer ng Atlas (10 GB in / 10 GB out kada 7 araw) ay hindi nasusukat dito — tingnan sa Atlas → Metrics. Kadalasan ay mas maliit pa ito kaysa sa trapiko ng API.</p>
+            </div>
+            <div class="col-12 col-lg-6">
+              <h6 class="fw-bold small">Pinakamalaking collections</h6>
+              <table class="table table-sm small mb-3">
+                <thead class="table-light"><tr><th>Collection</th><th class="text-end">Documents</th><th class="text-end">MB</th></tr></thead>
+                <tbody><tr v-for="c in usage.mongo.collections.slice(0, 10)" :key="c.name"><td>{{ c.name }}</td><td class="text-end">{{ c.count.toLocaleString() }}</td><td class="text-end">{{ c.mb }}</td></tr></tbody>
+              </table>
+              <h6 class="fw-bold small">Kada tenant (pinakamarami muna)</h6>
+              <table class="table table-sm small mb-0">
+                <thead class="table-light"><tr><th>Negosyo</th><th>Status</th><th class="text-end">Benta</th><th class="text-end">Customers</th></tr></thead>
+                <tbody><tr v-for="x in usage.perTenant" :key="x.slug"><td>{{ x.name }} <span class="text-muted">({{ x.slug }})</span></td><td><span class="badge" :class="STATUS_CLS[x.status]">{{ x.status }}</span></td><td class="text-end">{{ x.sales.toLocaleString() }}</td><td class="text-end">{{ x.customers.toLocaleString() }}</td></tr></tbody>
+              </table>
+            </div>
           </div>
         </template>
       </div></div>
