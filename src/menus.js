@@ -14,6 +14,7 @@ export const STAFF_MENUS = [
   // rider: nakikita ng RIDER; needsDelivery: kapag naka-on ang delivery sa Settings
   { key: "pos", path: "/deliveries", icon: "bi-truck", label: "Mga Delivery", rider: true, needsDelivery: true },
   { key: "customers", path: "/customers", icon: "bi-people", label: "Customers & Utang" },
+  { key: "customers", path: "/tracking", icon: "bi-graph-up-arrow", label: "Customer Tracking" },
   { key: "customers", path: "/follow-up", icon: "bi-telephone-outbound", label: "Follow-up" },
   { key: "customers", path: "/deposits", icon: "bi-safe", label: "Deposits" },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },

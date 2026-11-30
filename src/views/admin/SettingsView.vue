@@ -13,6 +13,7 @@ const success = ref("");
 const form = reactive({
   enabledBrands: [],
   enabledSizes: [],
+  customerTypes: [],
   defaultDeposits: {},
   enableCredit: true,
   enableDelivery: false,
@@ -25,6 +26,7 @@ const form = reactive({
 function fill(s) {
   form.enabledBrands = [...(s.enabledBrands || [])];
   form.enabledSizes = [...(s.enabledSizes || [])];
+  form.customerTypes = [...(s.customerTypes || [])];
   form.defaultDeposits = { ...(s.defaultDeposits || {}) };
   form.enableCredit = s.enableCredit;
   form.enableDelivery = s.enableDelivery;
@@ -99,6 +101,16 @@ onMounted(load);
             <h6 class="fw-bold mb-1">Mga Cylinder Size</h6>
             <p class="small text-muted mb-3">Hal. 2.7kg, 11kg, 22kg, 50kg.</p>
             <ChipListInput v-model="form.enabledSizes" placeholder="Bagong size (hal. 11kg)…" :max-length="20" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1">Mga Uri ng Customer</h6>
+            <p class="small text-muted mb-3">Para sa Customer Tracking (hal. Residential, Restaurant, Bakery, Laundry).</p>
+            <ChipListInput v-model="form.customerTypes" placeholder="Bagong uri (hal. Hotel)…" :max-length="40" />
           </div>
         </div>
       </div>

@@ -57,14 +57,15 @@ onMounted(async () => {
 
         <template v-else-if="data && tab === 'due'">
           <div v-if="!data.dueSoon.length" class="text-center text-muted py-5 small">
-            Wala pa. Lumalabas dito ang customer na may ≥3 araw na may benta (huling 180 araw).
+            Wala pa. Lumalabas dito ang customer na inaasahang oorder na (base sa huling 3 order).
+            Tingnan ang lahat sa <router-link to="/tracking">Customer Tracking</router-link>.
           </div>
           <div v-else class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
               <thead class="table-light"><tr><th>Customer</th><th>Kada</th><th>Huling order</th><th>Inaasahan</th><th class="text-end">Utang</th><th></th></tr></thead>
               <tbody>
                 <tr v-for="c in data.dueSoon" :key="c._id" role="button" @click="router.push(`/customers/${c._id}`)">
-                  <td><div class="fw-semibold">{{ c.name }}</div><div class="text-muted" style="font-size: 0.7rem;">{{ c.contactNumber }}</div></td>
+                  <td><div class="fw-semibold">{{ c.name }} <span v-if="c.customerType" class="badge text-bg-light border fw-normal">{{ c.customerType }}</span></div><div class="text-muted" style="font-size: 0.7rem;">{{ c.contactNumber }}</div></td>
                   <td class="text-nowrap">~{{ c.avgDays }} araw</td>
                   <td class="text-nowrap">{{ fmtDay(c.lastSaleAt) }}</td>
                   <td class="text-nowrap"><span class="badge" :class="c.daysLeft < 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ dueText(c.daysLeft) }}</span></td>

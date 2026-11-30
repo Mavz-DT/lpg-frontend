@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
+import { STATUS_META, fmtBizDay, dueText } from "../../utils/tracking.js";
 import { businessDay } from "../../utils/phTime.js";
 import {
   LINE_LABEL, PAY_LABEL, METHOD_LABEL, saleNoLabel, paymentNoLabel,
@@ -46,10 +47,13 @@ async function loadLedger(more = false) {
 }
 async function loadHistory() { history.value = (await api.get(`/customers/${id}/history`)).data; }
 async function loadLoans() { loans.value = (await api.get(`/customers/${id}/loans`)).data; }
+// Konsumo (huling 3 order) — hindi kritikal: kapag pumalya, itago lang ang card
+const cons = ref(null);
+async function loadConsumption() { try { cons.value = (await api.get(`/customers/${id}/consumption`)).data; } catch { cons.value = null; } }
 async function reloadAll() {
   error.value = "";
   try {
-    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans()]);
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption()]);
   } catch (e) {
     error.value = errMsg(e);
   }
@@ -58,9 +62,9 @@ async function reloadAll() {
 // ===================== Edit =====================
 const editOpen = ref(false);
 const editErr = ref("");
-const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", active: true });
+const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", customerType: "", active: true });
 function openEdit() {
-  Object.assign(edit, { name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", active: c.value.active });
+  Object.assign(edit, { name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", customerType: c.value.customerType || "", active: c.value.active });
   editErr.value = "";
   editOpen.value = true;
 }
@@ -167,7 +171,7 @@ onMounted(reloadAll);
     <template v-if="c">
       <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 my-2">
         <div>
-          <h5 class="fw-bold mb-0">{{ c.name }} <span v-if="!c.active" class="badge text-bg-secondary">Inactive</span></h5>
+          <h5 class="fw-bold mb-0">{{ c.name }} <span v-if="c.customerType" class="badge text-bg-info-subtle text-info-emphasis border border-info-subtle">{{ c.customerType }}</span> <span v-if="!c.active" class="badge text-bg-secondary">Inactive</span></h5>
           <div class="small text-muted">
             <i class="bi bi-telephone me-1"></i>{{ c.contactNumber || "—" }}
             <span class="ms-2"><i class="bi bi-geo-alt me-1"></i>{{ c.address || "—" }}</span>
@@ -209,6 +213,27 @@ onMounted(reloadAll);
             <div v-if="!heldGroups.length" class="small text-muted">Wala</div>
             <div v-for="h in heldGroups" :key="String(h.product)" class="small"><strong>{{ h.qty }}×</strong> {{ h.brand }} {{ h.size }}</div>
           </div></div>
+        </div>
+      </div>
+
+      <div v-if="cons" class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h6 class="fw-bold mb-0 small"><i class="bi bi-graph-up-arrow me-1 text-primary"></i>Konsumo <span class="text-muted fw-normal">(huling {{ cons.ordersUsed }} order)</span></h6>
+            <span class="badge" :class="STATUS_META[cons.status].cls">{{ STATUS_META[cons.status].label }}</span>
+          </div>
+          <div class="row g-2 mt-1 small">
+            <div class="col-6 col-md-3"><div class="text-muted">Umoorder kada</div><div class="fw-bold">{{ cons.avgGapDays !== null ? `~${cons.avgGapDays} araw` : "—" }}</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted">Tangke kada order</div><div class="fw-bold">{{ cons.avgTanks ?? "—" }}</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted">Konsumo</div><div class="fw-bold">{{ cons.daysPerTank !== null ? `1 tangke / ${cons.daysPerTank} araw` : "—" }}</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted">Susunod na order</div>
+              <div class="fw-bold" :class="{ 'text-danger': cons.daysLeft < 0 }">{{ cons.expectedDay ? `${fmtBizDay(cons.expectedDay, true)} (${dueText(cons.daysLeft)})` : "—" }}</div>
+            </div>
+          </div>
+          <div v-if="cons.orders.length" class="small text-muted mt-1">
+            Mga order: <span v-for="(o, i) in cons.orders" :key="o.day">{{ fmtBizDay(o.day, true) }} ({{ o.tanks }} tangke)<span v-if="i < cons.orders.length - 1"> · </span></span>
+            <span v-if="cons.estimate"> — tantiya pa lang (kailangan ng 3 order)</span>
+          </div>
         </div>
       </div>
 
@@ -325,6 +350,11 @@ onMounted(reloadAll);
       <input v-model="edit.address" type="text" maxlength="200" class="form-control form-control-sm mb-2" />
       <label class="form-label small fw-semibold">Notes</label>
       <input v-model="edit.notes" type="text" maxlength="300" class="form-control form-control-sm mb-2" />
+      <label class="form-label small fw-semibold">Uri ng customer</label>
+      <select v-model="edit.customerType" class="form-select form-select-sm mb-2">
+        <option value="">— Walang uri —</option>
+        <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
+      </select>
       <div class="form-check form-switch">
         <input id="cActive" v-model="edit.active" class="form-check-input" type="checkbox" />
         <label class="form-check-label small" for="cActive">Active</label>

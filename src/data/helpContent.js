@@ -82,6 +82,16 @@ export const HELP = {
       "Tingnan kung gaano na katagal hawak ang tangke — pula kapag higit 180 araw.",
     ] }],
   },
+  "/tracking": {
+    title: "Customer Tracking",
+    sections: [{ h: "Paano", items: [
+      "Para sa bawat customer: gaano kadalas umorder (kada ilang araw), ilang tangke kada order, at kailan ang susunod — base sa HULING 3 ORDER.",
+      "Overdue = lampas na sa inaasahang araw ng order. Malapit na = sa loob ng 2 araw. Matagal nang wala = lampas nang higit 2× ng kanyang pagitan (o 30 araw).",
+      "Ang \"order\" ay isang araw na may binili na gas (Refill, Swap, New Set, Borrow). Hindi kasama ang Return o accessories lang.",
+      "Ilagay ang uri ng customer (Residential, Restaurant, Bakery…) sa Edit ng customer; ang listahan ng uri ay nasa Settings.",
+      "I-click ang customer para makita ang buong history; may Tawag na button kung may numero.",
+    ] }],
+  },
   "/inventory": {
     title: "Inventory",
     sections: [{ h: "Paano", items: [

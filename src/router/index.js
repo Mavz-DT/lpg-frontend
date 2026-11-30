@@ -22,6 +22,7 @@ const routes = [
       { path: "sales", name: "sales", component: () => import("../views/staff/SalesView.vue"), meta: { menu: "pos" } },
       { path: "customers", name: "customers", component: () => import("../views/staff/CustomersView.vue"), meta: { menu: "customers" } },
       { path: "customers/:id", name: "customer", component: () => import("../views/staff/CustomerDetailView.vue"), meta: { menu: "customers" } },
+      { path: "tracking", name: "tracking", component: () => import("../views/staff/TrackingView.vue"), meta: { menu: "customers" } },
       { path: "follow-up", name: "follow-up", component: () => import("../views/staff/FollowUpView.vue"), meta: { menu: "customers" } },
       { path: "deposits", name: "deposits", component: () => import("../views/staff/DepositsView.vue"), meta: { menu: "customers" } },
       { path: "deliveries", name: "deliveries", component: () => import("../views/staff/DeliveriesView.vue"), meta: { menu: "pos" } },
