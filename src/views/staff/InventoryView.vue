@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -16,13 +16,16 @@ const fmtDate = (d) =>
 
 const MOVE_LABEL = {
   RECEIVE_REFILLER_EXCHANGE: { label: "Refiller exchange", cls: "text-bg-primary" },
-  RECEIVE_NEW_CYLINDERS: { label: "Bagong tangke", cls: "text-bg-success" },
+  RECEIVE_NEW_CYLINDERS: { label: "Bagong tangke / stock", cls: "text-bg-success" },
   ADJUST: { label: "Adjustment", cls: "text-bg-warning" },
   SALE: { label: "Benta", cls: "text-bg-secondary" },
   SALE_VOID: { label: "Void ng benta", cls: "text-bg-danger" },
   SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "text-bg-info" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
+const isAcc = (r) => r?.kind === "ACCESSORY";
+// Unang accessory sa listahan → may header na "Accessories"
+const firstAcc = computed(() => rows.value.find(isAcc)?.product);
 
 async function load() {
   loading.value = true;
@@ -70,12 +73,18 @@ function openReceive() {
   recvOpen.value = true;
 }
 const rowOf = (id) => rows.value.find((r) => r.product === id);
+// Refiller exchange = tangke lang; tanggalin ang napiling accessory kapag lumipat doon
+watch(() => recv.type, (t) => {
+  if (t !== "REFILLER_EXCHANGE") return;
+  for (const it of recv.items) if (isAcc(rowOf(it.productId))) it.productId = "";
+});
 const recvPreview = computed(() =>
   recv.items.filter((i) => i.productId && i.qty > 0).map((i) => {
     const r = rowOf(i.productId);
     const ex = recv.type === "REFILLER_EXCHANGE";
     return {
       label: `${r.brand} ${r.size}`,
+      acc: isAcc(r),
       full: `${r.fullQty} → ${r.fullQty + i.qty}`,
       empty: ex ? `${r.emptyQty} → ${r.emptyQty - i.qty}` : `${r.emptyQty}`,
       short: ex && r.emptyQty < i.qty,
@@ -106,6 +115,7 @@ const adjBusy = ref(false);
 const adj = reactive({ productId: "", fullDelta: 0, emptyDelta: 0, reason: "" });
 const ADJ_REASONS = ["Paunang bilang (opening stock)", "Recount / physical count", "Sira / na-condemn na cylinder", "Nawala"];
 
+watch(() => adj.productId, () => { if (isAcc(rowOf(adj.productId))) adj.emptyDelta = 0; });
 function openAdjust(r) {
   Object.assign(adj, { productId: r?.product || "", fullDelta: 0, emptyDelta: 0, reason: "" });
   adjErr.value = "";
@@ -135,7 +145,7 @@ onMounted(load);
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-box-seam me-2 text-primary"></i>Inventory</h5>
-        <small class="text-muted">Bilang ng cylinders kada brand × size</small>
+        <small class="text-muted">Bilang ng cylinders kada brand × size, at stock ng accessories</small>
       </div>
       <div class="d-flex gap-2">
         <button v-if="auth.isAdmin" class="btn btn-outline-warning btn-sm fw-semibold" :disabled="!rows.length" @click="openAdjust()">
@@ -186,19 +196,26 @@ onMounted(load);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in rows" :key="r.product">
+              <template v-for="r in rows" :key="r.product">
+              <tr v-if="r.product === firstAcc" class="table-light">
+                <td :colspan="auth.isAdmin ? 6 : 5" class="fw-semibold small text-muted">
+                  <i class="bi bi-tools me-1"></i>Accessories <span class="fw-normal">(stock kada piraso; hindi kasama sa bilang ng tangke sa itaas)</span>
+                </td>
+              </tr>
+              <tr>
                 <td>
                   <span class="fw-semibold">{{ r.brand }}</span> <span class="text-primary fw-semibold">{{ r.size }}</span>
                   <span v-if="r.lowStock" class="badge text-bg-danger ms-1">Low stock</span>
                 </td>
-                <td class="text-center fw-bold" :class="r.lowStock ? 'text-danger' : 'text-success'">{{ r.fullQty }}</td>
-                <td class="text-center">{{ r.emptyQty }}</td>
-                <td class="text-center">{{ r.customerHeldQty }}</td>
-                <td class="text-center fw-semibold">{{ r.total }}</td>
+                <td class="text-center fw-bold" :class="r.lowStock ? 'text-danger' : 'text-success'">{{ r.fullQty }}<span v-if="isAcc(r)" class="fw-normal text-muted small"> pcs</span></td>
+                <td class="text-center">{{ isAcc(r) ? "—" : r.emptyQty }}</td>
+                <td class="text-center">{{ isAcc(r) ? "—" : r.customerHeldQty }}</td>
+                <td class="text-center fw-semibold">{{ isAcc(r) ? "—" : r.total }}</td>
                 <td v-if="auth.isAdmin" class="text-end">
                   <button class="btn btn-sm btn-outline-warning" title="Adjust" @click="openAdjust(r)"><i class="bi bi-sliders"></i></button>
                 </td>
               </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -253,19 +270,19 @@ onMounted(load);
           <i class="bi bi-arrow-left-right me-1"></i>Refiller exchange <span class="d-none d-sm-inline">(empty → full)</span>
         </label>
         <input id="tNew" v-model="recv.type" type="radio" class="btn-check" value="NEW_CYLINDERS" />
-        <label class="btn btn-outline-success" for="tNew"><i class="bi bi-plus-circle me-1"></i>Bagong biling tangke</label>
+        <label class="btn btn-outline-success" for="tNew"><i class="bi bi-plus-circle me-1"></i>Bagong tangke / accessories</label>
       </div>
       <p class="small text-muted mb-2">
         <template v-if="recv.type === 'REFILLER_EXCHANGE'">Ibinigay ang empties sa refiller, tinanggap ang full: <strong>FULL +N, EMPTY −N</strong>.</template>
-        <template v-else>Bagong cylinders (hal. pamalit sa naibenta sa New Set): <strong>FULL +N</strong> lang.</template>
+        <template v-else>Bagong cylinders (hal. pamalit sa naibenta sa New Set) o bagong stock ng accessories: <strong>FULL/stock +N</strong> lang.</template>
       </p>
 
       <div v-for="(it, i) in recv.items" :key="i" class="d-flex gap-2 mb-2">
         <select v-model="it.productId" class="form-select form-select-sm">
           <option value="" disabled>Piliin ang product…</option>
           <option v-for="r in rows" :key="r.product" :value="r.product"
-            :disabled="recv.items.some((x, j) => j !== i && x.productId === r.product)">
-            {{ r.brand }} {{ r.size }} (Full {{ r.fullQty }} · Empty {{ r.emptyQty }})
+            :disabled="recv.items.some((x, j) => j !== i && x.productId === r.product) || (isAcc(r) && recv.type === 'REFILLER_EXCHANGE')">
+            {{ r.brand }} {{ r.size }} {{ isAcc(r) ? `(Stock ${r.fullQty})` : `(Full ${r.fullQty} · Empty ${r.emptyQty})` }}
           </option>
         </select>
         <input v-model.number="it.qty" type="number" min="1" step="1" class="form-control form-control-sm" style="max-width: 90px;" aria-label="Dami" />
@@ -291,7 +308,8 @@ onMounted(load);
       <div v-if="recvPreview.length" class="mt-3 small">
         <div class="fw-semibold mb-1">Preview</div>
         <div v-for="p in recvPreview" :key="p.label" :class="{ 'text-danger': p.short }">
-          {{ p.label }}: Full {{ p.full }} · Empty {{ p.empty }}
+          <template v-if="p.acc">{{ p.label }}: Stock {{ p.full }}</template>
+          <template v-else>{{ p.label }}: Full {{ p.full }} · Empty {{ p.empty }}</template>
           <span v-if="p.short"> — kulang ang empties</span>
         </div>
       </div>
@@ -313,11 +331,11 @@ onMounted(load);
       </select>
       <div class="row g-2 mb-2">
         <div class="col-6">
-          <label class="form-label small fw-semibold">FULL (+ / −)</label>
+          <label class="form-label small fw-semibold">{{ isAcc(adjRow) ? "STOCK" : "FULL" }} (+ / −)</label>
           <input v-model.number="adj.fullDelta" type="number" step="1" class="form-control form-control-sm" />
           <div v-if="adjRow" class="form-text">{{ adjRow.fullQty }} → {{ adjRow.fullQty + (Number(adj.fullDelta) || 0) }}</div>
         </div>
-        <div class="col-6">
+        <div v-if="!isAcc(adjRow)" class="col-6">
           <label class="form-label small fw-semibold">EMPTY (+ / −)</label>
           <input v-model.number="adj.emptyDelta" type="number" step="1" class="form-control form-control-sm" />
           <div v-if="adjRow" class="form-text">{{ adjRow.emptyQty }} → {{ adjRow.emptyQty + (Number(adj.emptyDelta) || 0) }}</div>

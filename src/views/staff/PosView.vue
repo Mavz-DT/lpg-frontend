@@ -21,7 +21,7 @@ const loadErr = ref("");
 
 const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 let uid = 0;
-const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", prefilled: false });
+const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", prefilled: false });
 
 const form = reactive({
   clientId: newClientId(),
@@ -74,19 +74,25 @@ watch(() => form.customer?._id, () => {
 const prefillInfo = ref(null);
 
 const productById = (id) => products.value.find((p) => p._id === id);
+const isAcc = (p) => p?.kind === "ACCESSORY";
+const tanks = computed(() => products.value.filter((p) => !isAcc(p)));
+const accessories = computed(() => products.value.filter(isAcc));
+const TANK_TYPES = ["REFILL", "SWAP", "NEW_SET", "BORROW", "RETURN"];
 const heldOf = (productId) => (form.customer?.cylindersHeld || []).find((h) => String(h.product) === String(productId))?.qty || 0;
 const listPriceOf = (l) => {
   const p = productById(l.productId);
   if (!p) return 0;
-  return l.lineType === "NEW_SET" ? p.newSetPrice : l.lineType === "RETURN" ? 0 : p.refillPrice;
+  return l.lineType === "NEW_SET" ? p.newSetPrice : l.lineType === "RETURN" ? 0 : p.refillPrice; // ACCESSORY = refillPrice
 };
 
 // Mga uri na pwede sa product + customer na ito
 function typesFor(l) {
   const p = productById(l.productId);
+  if (isAcc(p)) return ["ACCESSORY"];
   const t = ["REFILL", "SWAP"];
   if (!p || p.newSetPrice > 0) t.push("NEW_SET");
-  if (form.customer && (!p || p.depositAmount > 0)) t.push("BORROW");
+  // Pahiram: kahit ₱0 ang deposit (pahiram na walang deposit)
+  if (form.customer) t.push("BORROW");
   if (form.customer && (!p || heldOf(p._id) > 0)) t.push("RETURN");
   return t;
 }
@@ -94,14 +100,16 @@ function typesFor(l) {
 function emptyOptions(l) {
   const p = productById(l.productId);
   if (!p || !settings.value.allowCrossBrandSwap) return [];
-  return products.value.filter((x) => x._id !== p._id && x.size.toLowerCase() === p.size.toLowerCase());
+  return tanks.value.filter((x) => x._id !== p._id && x.size.toLowerCase() === p.size.toLowerCase());
 }
 const isCross = (l) => l.lineType === "SWAP" && l.emptyProductId && l.emptyProductId !== l.productId;
 
 function onProductOrType(l) {
   l.unitPrice = "";
   l.prefilled = false;
-  if (!typesFor(l).includes(l.lineType)) l.lineType = typesFor(l)[1] || "REFILL";
+  const ts = typesFor(l);
+  if (!ts.includes(l.lineType)) l.lineType = ts.includes("SWAP") ? "SWAP" : ts[0];
+  if (l.lineType !== "BORROW") l.depositAmount = "";
   if (l.lineType !== "SWAP") { l.emptyProductId = ""; l.swapFee = ""; }
   // Kapag napalitan ang product (hal. galing sa auto-fill), huwag iwan ang empty na hindi na pwede —
   // nakatago na ang select nito kaya hindi na maitatama ng cashier
@@ -178,6 +186,7 @@ const payloadLines = () =>
     ...(l.lineType === "SWAP" && l.emptyProductId ? { emptyProductId: l.emptyProductId } : {}),
     ...(isCross(l) && l.swapFee !== "" ? { swapFee: Number(l.swapFee) } : {}),
     ...(l.lineType === "RETURN" ? { returnCondition: l.returnCondition } : {}),
+    ...(l.lineType === "BORROW" && l.depositAmount !== "" ? { depositAmount: Number(l.depositAmount) } : {}),
   }));
 const baseBody = () => ({
   customerId: form.customer?._id || null,
@@ -291,7 +300,7 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-cart-plus me-2 text-primary"></i>Bagong Benta</h5>
-        <small class="text-muted">Refill · Swap · New Set · Borrow · Return</small>
+        <small class="text-muted">Refill · Swap · New Set · Borrow · Return · Accessories</small>
       </div>
       <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1"></i>Benta Ngayon</router-link>
     </div>
@@ -352,8 +361,9 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
         <div v-for="(l, i) in form.lines" :key="l.uid" class="card border-0 shadow-sm mb-2">
           <div class="card-body py-2">
             <div class="d-flex align-items-center justify-content-between mb-2">
-              <div class="btn-group btn-group-sm flex-wrap" role="group" :aria-label="`Uri ng line ${i + 1}`">
-                <template v-for="t in ['REFILL', 'SWAP', 'NEW_SET', 'BORROW', 'RETURN']" :key="t">
+              <span v-if="isAcc(productById(l.productId))" class="badge text-bg-secondary"><i class="bi bi-tools me-1"></i>Accessory</span>
+              <div v-else class="btn-group btn-group-sm flex-wrap" role="group" :aria-label="`Uri ng line ${i + 1}`">
+                <template v-for="t in TANK_TYPES" :key="t">
                   <button type="button" class="btn" :disabled="!typesFor(l).includes(t)"
                     :class="l.lineType === t ? 'btn-primary' : 'btn-outline-primary'"
                     @click="l.lineType = t; onProductOrType(l)">{{ LINE_LABEL[t] }}</button>
@@ -369,7 +379,12 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                 <label class="form-label small mb-0 text-muted">Product</label>
                 <select v-model="l.productId" class="form-select form-select-sm" @change="onProductOrType(l)">
                   <option value="" disabled>Piliin…</option>
-                  <option v-for="p in products" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+                  <optgroup v-if="tanks.length" label="LPG">
+                    <option v-for="p in tanks" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+                  </optgroup>
+                  <optgroup v-if="accessories.length" label="Accessories">
+                    <option v-for="p in accessories" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+                  </optgroup>
                 </select>
               </div>
               <div class="col-4 col-sm-2">
@@ -415,8 +430,20 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                   :placeholder="String(settings.crossBrandSwapFee || 0)" />
               </div>
             </div>
-            <div v-if="l.lineType === 'BORROW' && productById(l.productId)" class="small text-info-emphasis mt-1">
-              <i class="bi bi-safe me-1"></i>+ Deposit {{ formatPeso(productById(l.productId).depositAmount) }} / pc (refundable)
+            <div v-if="l.lineType === 'BORROW' && productById(l.productId)" class="row g-2 mt-1 align-items-end">
+              <div class="col-6 col-sm-4">
+                <label class="form-label small mb-0 text-muted" :for="`dep${l.uid}`">Deposit / pc (refundable)</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">₱</span>
+                  <input :id="`dep${l.uid}`" v-model="l.depositAmount" type="number" min="0" step="0.01" class="form-control"
+                    :placeholder="String(productById(l.productId).depositAmount || 0)" />
+                </div>
+              </div>
+              <div class="col small text-info-emphasis">
+                <i class="bi bi-safe me-1"></i>
+                <template v-if="Number(l.depositAmount === '' ? productById(l.productId).depositAmount : l.depositAmount) > 0">Ibabalik ang deposit kapag isinauli ang tangke.</template>
+                <template v-else>Pahiram na <strong>walang deposit</strong> — nakatala pa rin na hawak ng customer.</template>
+              </div>
             </div>
             <div v-if="l.lineType === 'RETURN' && l.productId" class="small text-muted mt-1">
               Hawak ng customer: {{ heldOf(l.productId) }} — ire-refund ang aktwal na deposit na ibinayad nila.
@@ -454,7 +481,8 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
                 <span v-for="s in quote.shortages" :key="s.product" class="d-block">{{ s.label }}: {{ s.available }} lang, {{ s.needed }} ang kailangan</span>
               </div>
               <div class="small">
-                <div class="d-flex justify-content-between"><span>Gas / set</span><span>{{ formatPeso(quote.gasTotal) }}</span></div>
+                <div v-if="quote.gasTotal || !quote.accessoryTotal" class="d-flex justify-content-between"><span>Gas / set</span><span>{{ formatPeso(quote.gasTotal) }}</span></div>
+                <div v-if="quote.accessoryTotal" class="d-flex justify-content-between"><span>Accessories</span><span>{{ formatPeso(quote.accessoryTotal) }}</span></div>
                 <div v-if="quote.swapFeeTotal" class="d-flex justify-content-between"><span>Swap fee</span><span>{{ formatPeso(quote.swapFeeTotal) }}</span></div>
                 <div v-if="quote.depositTotal" class="d-flex justify-content-between"><span>Deposit</span><span>{{ formatPeso(quote.depositTotal) }}</span></div>
                 <div v-if="quote.deliveryFee" class="d-flex justify-content-between"><span>Delivery fee</span><span>{{ formatPeso(quote.deliveryFee) }}</span></div>

@@ -129,7 +129,7 @@ onMounted(async () => {
       <div class="row g-3 mb-3">
         <div class="col-12 col-lg-7"><div class="card border-0 shadow-sm h-100"><div class="card-body">
           <h6 class="fw-bold mb-2">Cylinder Inventory</h6>
-          <CylinderMeter :rows="data.meter.rows" :totals="data.meter.totals" />
+          <CylinderMeter :rows="data.meter.rows.filter((r) => r.kind !== 'ACCESSORY')" :totals="data.meter.totals" />
         </div></div></div>
         <div class="col-12 col-lg-5"><div class="card border-0 shadow-sm h-100"><div class="card-body">
           <h6 class="fw-bold mb-1">Ngayong buwan, kada uri</h6>
@@ -148,7 +148,7 @@ onMounted(async () => {
               <span><span class="swatch s2"></span> Puhunan {{ formatPeso(ue.cost) }}</span>
               <span><span class="swatch s1"></span> Tubo {{ formatPeso(ue.margin) }} ({{ ue.marginPct }}%)</span>
             </div>
-            <div class="small text-muted mt-1">Kabuuang tubo: <strong class="text-body">{{ formatPeso(ue.profit) }}</strong> mula sa {{ ue.qty }} tangke na may puhunan</div>
+            <div class="small text-muted mt-1">Kabuuang tubo: <strong class="text-body">{{ formatPeso(ue.profit) }}</strong> mula sa {{ ue.qty }} tangke na may puhunan<span v-if="data.mtd.accessories"> (kasama ang tubo sa accessories)</span></div>
           </template>
         </div></div></div>
       </div>

@@ -76,6 +76,7 @@ const COLUMNS = {
     { key: "salesCount", label: "Benta (#)", type: "int" },
     { key: "revenue", label: "Benta (₱)", type: "money" },
     { key: "gas", label: "Gas/Set", type: "money" },
+    { key: "accessories", label: "Accessories", type: "money" },
     { key: "swapFee", label: "Swap fee", type: "money" },
     { key: "delivery", label: "Delivery", type: "money" },
     { key: "discount", label: "Discount", type: "money" },
@@ -91,6 +92,7 @@ const COLUMNS = {
     { key: "newset", label: "New Set", type: "int", get: (r) => r.byType?.NEW_SET },
     { key: "borrow", label: "Borrow", type: "int", get: (r) => r.byType?.BORROW },
     { key: "return", label: "Return", type: "int", get: (r) => r.byType?.RETURN },
+    { key: "accessory", label: "Accessory (pcs)", type: "int", get: (r) => r.byType?.ACCESSORY },
     { key: "kg", label: "Kg", type: "kg" },
     { key: "revenue", label: "Benta (₱)", type: "money" },
     { key: "cost", label: "Puhunan*", type: "money" },
@@ -158,7 +160,7 @@ const totalRow = computed(() => {
   if (tab.value === "aging") return { name: "KABUUAN", balance: data.value.total, buckets: data.value.totals };
   if (tab.value === "products") {
     const sum = (f) => Math.round(rows.value.reduce((s, r) => s + (Number(cellValue(COLUMNS.products.find((c) => c.key === f), r)) || 0), 0) * 100) / 100;
-    return { brand: "KABUUAN", size: "", byType: { REFILL: sum("refill"), SWAP: sum("swap"), NEW_SET: sum("newset"), BORROW: sum("borrow"), RETURN: sum("return") }, kg: sum("kg"), revenue: sum("revenue"), cost: sum("cost"), profit: sum("profit") };
+    return { brand: "KABUUAN", size: "", byType: { REFILL: sum("refill"), SWAP: sum("swap"), NEW_SET: sum("newset"), BORROW: sum("borrow"), RETURN: sum("return"), ACCESSORY: sum("accessory") }, kg: sum("kg"), revenue: sum("revenue"), cost: sum("cost"), profit: sum("profit") };
   }
   return null;
 });
@@ -201,7 +203,7 @@ onMounted(async () => {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>Reports</h5>
-        <small class="text-muted">Ang "Benta" ay gas/set + swap fee + delivery − discount (hindi kasama ang deposit)</small>
+        <small class="text-muted">Ang "Benta" ay gas/set + accessories + swap fee + delivery − discount (hindi kasama ang deposit)</small>
       </div>
     </div>
 

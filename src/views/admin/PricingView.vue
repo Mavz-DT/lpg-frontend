@@ -13,6 +13,10 @@ const flash = ref("");
 const showInactive = ref(false);
 
 const visible = computed(() => products.value.filter((p) => showInactive.value || p.active));
+const isAcc = (p) => p?.kind === "ACCESSORY";
+const firstAcc = computed(() => visible.value.find(isAcc)?._id);
+// Mga default na produkto (₱0, inactive) na hindi pa nalalagyan ng presyo
+const unpriced = computed(() => products.value.filter((p) => !p.active && !(p.refillPrice > 0)).length);
 
 const fmtDate = (d) =>
   new Date(d).toLocaleString("en-PH", {
@@ -44,10 +48,10 @@ function notify(msg) {
 const addOpen = ref(false);
 const addErr = ref("");
 const addBusy = ref(false);
-const addForm = reactive({ brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
+const addForm = reactive({ kind: "CYLINDER", brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
 
-function openAdd() {
-  Object.assign(addForm, { brand: "", size: "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
+function openAdd(kind = "CYLINDER") {
+  Object.assign(addForm, { kind, brand: "", size: kind === "ACCESSORY" ? "Standard" : "", refillPrice: null, newSetPrice: null, depositAmount: null, refillCost: "", newSetCost: "", lowStockThreshold: 0 });
   addErr.value = "";
   addOpen.value = true;
 }
@@ -59,7 +63,10 @@ async function submitAdd() {
   addErr.value = "";
   addBusy.value = true;
   try {
-    await api.post("/products", { ...addForm });
+    const body = isAcc(addForm)
+      ? { kind: "ACCESSORY", brand: addForm.brand, size: addForm.size, refillPrice: addForm.refillPrice, refillCost: addForm.refillCost, lowStockThreshold: addForm.lowStockThreshold }
+      : { ...addForm };
+    await api.post("/products", body);
     addOpen.value = false;
     notify(`Naidagdag ang ${addForm.brand} ${addForm.size}.`);
     await load();
@@ -73,9 +80,9 @@ async function submitAdd() {
 // ===================== Edit (active / threshold) =====================
 const editOpen = ref(false);
 const editErr = ref("");
-const editForm = reactive({ _id: "", label: "", active: true, lowStockThreshold: 0 });
+const editForm = reactive({ _id: "", label: "", active: true, lowStockThreshold: 0, kind: "CYLINDER", priced: true });
 function openEdit(p) {
-  Object.assign(editForm, { _id: p._id, label: `${p.brand} ${p.size}`, active: p.active, lowStockThreshold: p.lowStockThreshold });
+  Object.assign(editForm, { _id: p._id, label: `${p.brand} ${p.size}`, active: p.active, lowStockThreshold: p.lowStockThreshold, kind: p.kind, priced: p.refillPrice > 0 });
   editErr.value = "";
   editOpen.value = true;
 }
@@ -87,6 +94,23 @@ async function submitEdit() {
     await load();
   } catch (e) {
     editErr.value = errMsg(e, "Hindi ma-save.");
+  }
+}
+// Delete: para lang sa hindi pa nagamit (backend ang nagbabantay — 409 kapag may benta/galaw)
+const delBusy = ref(false);
+async function deleteProduct() {
+  if (!confirm(`Burahin ang ${editForm.label}? Hindi na ito maibabalik.`)) return;
+  editErr.value = "";
+  delBusy.value = true;
+  try {
+    await api.delete(`/products/${editForm._id}`);
+    editOpen.value = false;
+    notify(`Nabura ang ${editForm.label}.`);
+    await load();
+  } catch (e) {
+    editErr.value = errMsg(e, "Hindi mabura.");
+  } finally {
+    delBusy.value = false;
   }
 }
 
@@ -101,8 +125,9 @@ function openUpdate() {
   const monthName = new Date().toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" });
   updForm.effectiveDate = today;
   updForm.note = `${monthName} price adjustment`;
-  updForm.rows = products.value.filter((p) => p.active).map((p) => ({
-    productId: p._id, label: `${p.brand} ${p.size}`,
+  // Kasama ang inactive: para malagyan ng presyo ang mga default (₱0) bago i-activate
+  updForm.rows = products.value.map((p) => ({
+    productId: p._id, label: `${p.brand} ${p.size}`, acc: isAcc(p), active: p.active,
     cur: { refillPrice: p.refillPrice, newSetPrice: p.newSetPrice, depositAmount: p.depositAmount, refillCost: p.refillCost ?? null, newSetCost: p.newSetCost ?? null },
     refillPrice: p.refillPrice, newSetPrice: p.newSetPrice, depositAmount: p.depositAmount,
     refillCost: p.refillCost ?? "", newSetCost: p.newSetCost ?? "",
@@ -112,6 +137,7 @@ function openUpdate() {
 }
 const UPD_FIELDS = ["refillPrice", "newSetPrice", "depositAmount", "refillCost", "newSetCost"];
 const COST = ["refillCost", "newSetCost"];
+const ACC_NA = ["newSetPrice", "depositAmount", "newSetCost"]; // walang ganito ang accessories
 const norm = (f, v) => (COST.includes(f) ? (v === "" || v === null ? null : Number(v)) : Number(v));
 const isChanged = (r) => UPD_FIELDS.some((f) => norm(f, r[f]) !== norm(f, r.cur[f]));
 const changedRows = computed(() => updForm.rows.filter(isChanged));
@@ -122,6 +148,7 @@ function applyBulk() {
   const d = Number(bulkDelta.value);
   if (!Number.isFinite(d) || !d) return;
   for (const r of updForm.rows) {
+    if (r.acc || !(Number(r.refillPrice) > 0)) continue; // tangke na may presyo lang (hindi accessories o ₱0 na default)
     r.refillPrice = Math.round((Number(r.refillPrice) + d) * 100) / 100;
     if (Number(r.newSetPrice) > 0) r.newSetPrice = Math.round((Number(r.newSetPrice) + d) * 100) / 100;
   }
@@ -188,10 +215,13 @@ onMounted(load);
         <small class="text-muted">Brand × size, presyo, at buwanang price update (may history)</small>
       </div>
       <div class="d-flex gap-2">
-        <button class="btn btn-outline-primary btn-sm fw-semibold" :disabled="loading || noSetup" @click="openAdd">
+        <button class="btn btn-outline-primary btn-sm fw-semibold" :disabled="loading || noSetup" @click="openAdd('CYLINDER')">
           <i class="bi bi-plus-lg me-1"></i>Add Product
         </button>
-        <button class="btn btn-primary btn-sm fw-semibold" :disabled="loading || !products.some((p) => p.active)" @click="openUpdate">
+        <button class="btn btn-outline-secondary btn-sm fw-semibold" :disabled="loading" @click="openAdd('ACCESSORY')">
+          <i class="bi bi-tools me-1"></i>Add Accessory
+        </button>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="loading || !products.length" @click="openUpdate">
           <i class="bi bi-calendar2-week me-1"></i>Price Update
         </button>
       </div>
@@ -199,6 +229,11 @@ onMounted(load);
 
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="flash" class="alert alert-success py-2 small">{{ flash }}</div>
+    <div v-if="unpriced" class="alert alert-warning py-2 small">
+      <i class="bi bi-info-circle me-1"></i>May {{ unpriced }} default na produkto na wala pang presyo (naka-off).
+      Lagyan ng presyo sa <strong>Price Update</strong>, saka i-<strong>Edit → Active</strong>. Burahin ang hindi ninyo binebenta.
+      <button class="btn btn-link btn-sm p-0 align-baseline" @click="showInactive = true">Ipakita</button>
+    </div>
     <div v-if="noSetup" class="alert alert-info py-2 small">
       <i class="bi bi-info-circle me-1"></i>Magdagdag muna ng brands sa
       <router-link to="/settings" class="fw-semibold">Settings</router-link> bago gumawa ng product.
@@ -221,7 +256,7 @@ onMounted(load);
             <thead class="table-light">
               <tr>
                 <th>Product</th>
-                <th class="text-end">Refill / Swap</th>
+                <th class="text-end">Refill / Swap <span class="fw-normal text-muted">· Presyo</span></th>
                 <th class="text-end">New Set</th>
                 <th class="text-end">Deposit</th>
                 <th class="text-end">Puhunan</th>
@@ -231,17 +266,22 @@ onMounted(load);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in visible" :key="p._id" :class="{ 'opacity-50': !p.active }">
+              <template v-for="p in visible" :key="p._id">
+              <tr v-if="p._id === firstAcc" class="table-light">
+                <td colspan="8" class="fw-semibold small text-muted"><i class="bi bi-tools me-1"></i>Accessories <span class="fw-normal">(presyo kada piraso)</span></td>
+              </tr>
+              <tr :class="{ 'opacity-50': !p.active }">
                 <td>
                   <div class="fw-semibold">{{ p.brand }} <span class="text-primary">{{ p.size }}</span></div>
                   <div class="text-muted" style="font-size: 0.7rem;">
                     <span v-if="!p.active" class="badge text-bg-secondary me-1">Inactive</span>
+                    <span v-if="!(p.refillPrice > 0)" class="badge text-bg-warning me-1">Walang presyo</span>
                     <span v-if="p.priceSince">Mula {{ fmtDate(p.priceSince) }}</span>
                   </div>
                 </td>
                 <td class="text-end fw-semibold">{{ formatPeso(p.refillPrice) }}</td>
                 <td class="text-end">{{ p.newSetPrice > 0 ? formatPeso(p.newSetPrice) : "—" }}</td>
-                <td class="text-end">{{ p.depositAmount > 0 ? formatPeso(p.depositAmount) : "—" }}</td>
+                <td class="text-end">{{ isAcc(p) || !(p.refillPrice > 0) ? "—" : p.depositAmount > 0 ? formatPeso(p.depositAmount) : "₱0 (pahiram)" }}</td>
                 <td class="text-end text-muted">{{ p.refillCost == null ? "—" : formatPeso(p.refillCost) }}</td>
                 <td class="text-center">{{ p.lowStockThreshold > 0 ? `≤ ${p.lowStockThreshold}` : "—" }}</td>
                 <td>
@@ -264,6 +304,7 @@ onMounted(load);
                   </button>
                 </td>
               </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -271,9 +312,36 @@ onMounted(load);
     </div>
 
     <!-- ===== Add Product ===== -->
-    <AppModal v-if="addOpen" title="Bagong Product" icon="bi-plus-circle" @close="addOpen = false">
+    <AppModal v-if="addOpen" :title="isAcc(addForm) ? 'Bagong Accessory' : 'Bagong Product'" :icon="isAcc(addForm) ? 'bi-tools' : 'bi-plus-circle'" @close="addOpen = false">
       <div v-if="addErr" class="alert alert-danger py-2 small">{{ addErr }}</div>
-      <div class="row g-2">
+      <div v-if="isAcc(addForm)" class="row g-2">
+        <div class="col-7">
+          <label class="form-label small fw-semibold" for="accName">Pangalan ng item *</label>
+          <input id="accName" v-model="addForm.brand" type="text" maxlength="40" list="accNames" class="form-control form-control-sm" placeholder="hal. Hose, Regulator, Burner" />
+          <datalist id="accNames"><option v-for="n in ['Hose', 'Regulator', 'Burner', 'Hose clamp', 'Gas stove']" :key="n" :value="n" /></datalist>
+        </div>
+        <div class="col-5">
+          <label class="form-label small fw-semibold" for="accVar">Uri / variant</label>
+          <input id="accVar" v-model="addForm.size" type="text" maxlength="20" class="form-control form-control-sm" placeholder="hal. 1.5m, Single" />
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="accPrice">Presyo kada piraso *</label>
+          <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+            <input id="accPrice" v-model.number="addForm.refillPrice" type="number" min="0" step="0.01" class="form-control" /></div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="accCost">Puhunan kada piraso</label>
+          <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
+            <input id="accCost" v-model="addForm.refillCost" type="number" min="0" step="0.01" class="form-control" placeholder="blangko = hindi alam" /></div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="accLow">Low-stock alert (≤)</label>
+          <input id="accLow" v-model.number="addForm.lowStockThreshold" type="number" min="0" step="1" class="form-control form-control-sm" />
+          <div class="form-text">0 = walang alert</div>
+        </div>
+        <div class="col-12"><div class="form-text">Ang stock ay idinadagdag sa Inventory → Tanggap ng Stock → "Bagong tangke / accessories".</div></div>
+      </div>
+      <div v-else class="row g-2">
         <div class="col-7">
           <label class="form-label small fw-semibold">Brand *</label>
           <select v-model="addForm.brand" class="form-select form-select-sm">
@@ -301,7 +369,8 @@ onMounted(load);
         <div class="col-6 col-sm-4">
           <label class="form-label small fw-semibold">Deposit (Borrow)</label>
           <div class="input-group input-group-sm"><span class="input-group-text">₱</span>
-            <input v-model.number="addForm.depositAmount" type="number" min="0" step="0.01" class="form-control" placeholder="0 = wala" /></div>
+            <input v-model.number="addForm.depositAmount" type="number" min="0" step="0.01" class="form-control" placeholder="0" /></div>
+          <div class="form-text">0 = pahiram na walang deposit</div>
         </div>
         <div class="col-6">
           <label class="form-label small fw-semibold">Puhunan kada refill</label>
@@ -322,7 +391,7 @@ onMounted(load);
       </div>
       <template #footer>
         <button class="btn btn-light btn-sm" @click="addOpen = false">Cancel</button>
-        <button class="btn btn-primary btn-sm fw-semibold" :disabled="addBusy || !addForm.brand || !addForm.size || !addForm.refillPrice" @click="submitAdd">
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="addBusy || !addForm.brand || (!isAcc(addForm) && !addForm.size) || !addForm.refillPrice" @click="submitAdd">
           <span v-if="addBusy" class="spinner-border spinner-border-sm me-1"></span>Save
         </button>
       </template>
@@ -335,10 +404,14 @@ onMounted(load);
         <input id="edActive" v-model="editForm.active" class="form-check-input" type="checkbox" />
         <label class="form-check-label small" for="edActive">Active (lumalabas sa POS at Inventory)</label>
       </div>
+      <div v-if="!editForm.priced" class="alert alert-warning py-1 px-2 small">Wala pang presyo — lagyan muna sa <strong>Price Update</strong> bago i-activate.</div>
       <label class="form-label small fw-semibold">Low-stock alert (FULL ≤)</label>
       <input v-model.number="editForm.lowStockThreshold" type="number" min="0" step="1" class="form-control form-control-sm" style="max-width: 160px;" />
       <div class="form-text">Ang presyo ay binabago sa <strong>Price Update</strong> para may history.</div>
       <template #footer>
+        <button class="btn btn-outline-danger btn-sm me-auto" :disabled="delBusy" title="Para lang sa hindi pa nagamit (walang benta o galaw ng stock)" @click="deleteProduct">
+          <i class="bi bi-trash me-1"></i>Burahin
+        </button>
         <button class="btn btn-light btn-sm" @click="editOpen = false">Cancel</button>
         <button class="btn btn-primary btn-sm fw-semibold" @click="submitEdit">Save</button>
       </template>
@@ -365,7 +438,7 @@ onMounted(load);
             <input v-model.number="bulkDelta" type="number" step="0.01" class="form-control" placeholder="hal. 9.35 o -12.10" />
             <button class="btn btn-outline-secondary" type="button" @click="applyBulk">Apply</button>
           </div>
-          <div class="form-text">Sa Refill/Swap at New Set (hindi sa deposit)</div>
+          <div class="form-text">Sa Refill/Swap at New Set ng tangke (hindi sa deposit o accessories)</div>
         </div>
       </div>
 
@@ -383,10 +456,16 @@ onMounted(load);
           </thead>
           <tbody>
             <tr v-for="r in updForm.rows" :key="r.productId" :class="{ 'table-warning': isChanged(r) }">
-              <td class="fw-semibold">{{ r.label }}</td>
+              <td class="fw-semibold">
+                {{ r.label }}
+                <div><span v-if="r.acc" class="badge text-bg-light border me-1">Accessory</span><span v-if="!r.active" class="badge text-bg-secondary">Inactive</span></div>
+              </td>
               <td v-for="f in UPD_FIELDS" :key="f">
-                <input v-model="r[f]" type="number" min="0" step="0.01" class="form-control form-control-sm" :placeholder="COST.includes(f) ? 'hindi alam' : ''" />
-                <div class="text-muted" style="font-size: 0.7rem;">dati: {{ r.cur[f] === null ? '—' : formatPeso(r.cur[f]) }}</div>
+                <template v-if="r.acc && ACC_NA.includes(f)"><span class="text-muted">—</span></template>
+                <template v-else>
+                  <input v-model="r[f]" type="number" min="0" step="0.01" class="form-control form-control-sm" :placeholder="COST.includes(f) ? 'hindi alam' : ''" />
+                  <div class="text-muted" style="font-size: 0.7rem;">dati: {{ r.cur[f] === null ? '—' : formatPeso(r.cur[f]) }}</div>
+                </template>
               </td>
             </tr>
           </tbody>

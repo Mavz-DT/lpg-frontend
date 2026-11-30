@@ -10,7 +10,7 @@ export const HELP = {
       { h: "Ano ang makikita dito", items: [
         "Benta ngayon at ngayong buwan — gas/set + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
         "Cash sa kaha = cash na benta + cash na bayad sa utang + naiabot ng rider − refund na cash.",
-        "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram na may deposit).",
+        "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
         "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
       ] },
     ],
@@ -22,7 +22,8 @@ export const HELP = {
         "REFILL — sariling tangke ng customer ang pinuno. Gas lang ang bayad; walang galaw sa stock.",
         "SWAP — empty ng customer, kapalit ang full namin. FULL −1, EMPTY +1. Pwedeng ibang brand kung naka-on sa Settings (parehong size lang).",
         "NEW SET — bibili ng buong tangke + gas. FULL −1; sa customer na ang tangke (walang deposit).",
-        "BORROW — hihiramin ang tangke: gas + refundable na deposit. Itatala sa \"Nasa Customer\".",
+        "BORROW — hihiramin ang tangke: gas + refundable na deposit (default ng product; pwedeng palitan, ₱0 = pahiram na walang deposit). Itatala sa \"Nasa Customer\".",
+        "ACCESSORIES — hose, regulator, burner, atbp.: piliin sa ilalim ng \"Accessories\" sa Product. Bawas sa stock; hiwalay sa gas sa buod.",
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
       { h: "Mga tip", items: [
@@ -85,7 +86,8 @@ export const HELP = {
     title: "Inventory",
     sections: [{ h: "Paano", items: [
       "Tanggap ng Stock → Refiller exchange: ibinigay ang empties, tinanggap ang full (FULL +N, EMPTY −N).",
-      "Tanggap ng Stock → Bagong biling tangke: FULL +N lang.",
+      "Tanggap ng Stock → Bagong tangke / accessories: FULL (o stock ng accessory) +N lang.",
+      "Accessories: nasa ibaba ng listahan; stock kada piraso, hindi kasama sa bilang ng tangke.",
       "Adjust (ADMIN): para sa paunang bilang o recount — kailangan ng dahilan; nasa audit list lahat ng galaw.",
     ] }],
   },
@@ -99,7 +101,8 @@ export const HELP = {
   "/pricing": {
     title: "Products at Pricing",
     sections: [{ h: "Paano", items: [
-      "Magdagdag muna ng brands at sizes sa Settings, saka gumawa ng product (brand × size).",
+      "Magdagdag muna ng brands at sizes sa Settings, saka gumawa ng product (brand × size). Ang accessories (hose, regulator…) ay sa Add Accessory — hindi kailangan ng brand sa Settings.",
+      "Ang bagong account ay may mga default na produkto na ₱0 at naka-off: lagyan ng presyo sa Price Update, saka Edit → Active. Burahin ang hindi binebenta (pwede lang kung hindi pa nagamit).",
       "Price Update: pwedeng ngayon na, o naka-schedule (simula 3:00 AM ng araw na iyon). Hindi pwedeng mag-backdate.",
       "Ilagay ang puhunan para makita ang tubo sa Dashboard at Reports (admin lang ang nakakakita).",
     ] }],

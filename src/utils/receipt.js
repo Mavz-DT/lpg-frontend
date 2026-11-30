@@ -5,7 +5,7 @@
 // Ang lapad (58mm / 80mm) ay naka-save kada device (localStorage).
 // ============================================================================
 
-export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return" };
+export const LINE_LABEL = { REFILL: "Refill", SWAP: "Swap", NEW_SET: "New Set", BORROW: "Borrow", RETURN: "Return", ACCESSORY: "Accessory" };
 export const PAY_LABEL = { PAID: "Bayad", CREDIT: "Utang", PARTIAL: "Partial", COD: "COD" };
 
 const PREF_KEY = "printerWidth";
@@ -27,7 +27,8 @@ export const saleNoLabel = (n) => `#${String(n).padStart(6, "0")}`;
 export function receiptRows(sale) {
   const rows = [];
   for (const l of sale.lines) {
-    const name = `${LINE_LABEL[l.lineType]} ${l.brand} ${l.size}`;
+    // Accessory: pangalan lang ng item (hal. "Hose 1.5m")
+    const name = l.lineType === "ACCESSORY" ? `${l.brand} ${l.size}` : `${LINE_LABEL[l.lineType]} ${l.brand} ${l.size}`;
     if (l.lineType === "RETURN") {
       rows.push({ left: `${name} x${l.qty}`, right: "" });
       rows.push({ left: `  Refund deposit (${l.returnCondition === "FULL" ? "full" : "empty"})`, right: `-${money(l.refundTotal)}`, sub: true });
@@ -39,7 +40,7 @@ export function receiptRows(sale) {
       rows.push({ left: `  Empty: ${l.emptyBrand} ${l.size}`, right: "", sub: true });
       if (l.swapFeeTotal) rows.push({ left: "  Swap fee", right: money(l.swapFeeTotal), sub: true });
     }
-    if (l.lineType === "BORROW") rows.push({ left: "  Deposit (refundable)", right: money(l.depositTotal), sub: true });
+    if (l.lineType === "BORROW") rows.push({ left: l.depositTotal ? "  Deposit (refundable)" : "  Pahiram (walang deposit)", right: l.depositTotal ? money(l.depositTotal) : "", sub: true });
   }
   return rows;
 }
