@@ -112,7 +112,10 @@ onMounted(async () => {
         <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Cash sa kaha ngayon</small>
           <div class="fs-5 fw-bold text-success">{{ formatPeso(data.todaySummary.cashOnHand) }}</div>
-          <small class="text-muted">GCash/Bank: {{ formatPeso(data.todaySummary.salePaid.GCASH + data.todaySummary.salePaid.BANK + data.todaySummary.payments.GCASH + data.todaySummary.payments.BANK) }}</small>
+          <small class="text-muted">GCash/Bank: {{ formatPeso(data.todaySummary.nonCashOnHand ?? (data.todaySummary.salePaid.GCASH + data.todaySummary.salePaid.BANK + data.todaySummary.payments.GCASH + data.todaySummary.payments.BANK)) }}</small>
+          <div v-if="data.todaySummary.supplierPaid && (data.todaySummary.supplierPaid.CASH || data.todaySummary.supplierPaid.GCASH || data.todaySummary.supplierPaid.BANK)" class="small text-warning-emphasis">
+            <i class="bi bi-bag-check me-1"></i>Bawas: bayad sa supplier mula sa kaha {{ formatPeso(data.todaySummary.supplierPaid.CASH + data.todaySummary.supplierPaid.GCASH + data.todaySummary.supplierPaid.BANK) }}
+          </div>
         </div></div></div>
         <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Outstanding na utang</small>

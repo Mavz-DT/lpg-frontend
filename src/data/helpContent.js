@@ -98,6 +98,18 @@ export const HELP = {
       "Tala lang ito — hindi nagbabawas sa inventory. Kung inalis ang tangke sa benta, mag-Adjust ang ADMIN sa Inventory.",
     ] }],
   },
+  "/purchases": {
+    title: "Pagbili (Purchase Orders)",
+    sections: [{ h: "Paano", items: [
+      "Bagong Pagbili: piliin ang supplier, ilagay ang invoice no., at ang bawat item (Refill = exchange ng empty; Bago = bagong tangke o accessory), dami at presyo kada piraso.",
+      "Ilagay ang halaga at total na nakasulat sa invoice para ma-check kung tama ang compute ng supplier — pula kapag hindi tugma.",
+      "Pag-save: dadagdag sa stock at awtomatikong ia-update ang average cost (puhunan) — hiwalay ang gas, ang bagong tangke, at ang accessories.",
+      "Bayad: Hindi pa bayad → Partial → Bayad na. Itala ang bawat bayad (cash, GCash, bank, tseke). Ang maling bayad ay i-void (hindi nabubura).",
+      "Piliin kung saan galing ang pambayad: OWNER (sariling pera — hindi apektado ang kaha) o KAHA (galing sa benta — ibabawas sa Cash sa kaha, o sa GCash/Bank, sa araw ng bayad). Ang tseke ay laging Owner.",
+      "Utang sa Supplier: kabuuang balanse at mga lampas na sa due date. Ang due date ay galing sa terms ng supplier kung hindi inilagay.",
+      "Presyo ng Supplier: ihambing ang huling presyo ng bawat supplier kada item para malaman kung sino ang pinakamura.",
+    ] }],
+  },
   "/pricing": {
     title: "Products at Pricing",
     sections: [{ h: "Paano", items: [

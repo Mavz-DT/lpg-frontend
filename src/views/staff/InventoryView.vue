@@ -21,6 +21,8 @@ const MOVE_LABEL = {
   SALE: { label: "Benta", cls: "text-bg-secondary" },
   SALE_VOID: { label: "Void ng benta", cls: "text-bg-danger" },
   SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "text-bg-info" },
+  PURCHASE_VOID: { label: "Void ng pagbili", cls: "text-bg-danger" },
+  OPENING_LOAN: { label: "Opening (hiniram)", cls: "text-bg-light" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const isAcc = (r) => r?.kind === "ACCESSORY";

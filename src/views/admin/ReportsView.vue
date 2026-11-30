@@ -109,6 +109,8 @@ const COLUMNS = {
     // Kasama sa "Cash sa kaha" ang naiabot ng rider — dapat makita para sumakto ang row
     { key: "remitted", label: "Remit ng rider", type: "money" },
     { key: "cashRefund", label: "Refund (cash)", type: "money" },
+    { key: "spc", label: "Supplier mula kaha: Cash", type: "money", get: (r) => r.supplierPaid?.CASH },
+    { key: "spn", label: "Supplier mula kaha: GCash/Bank", type: "money", get: (r) => (r.supplierPaid ? Math.round(((r.supplierPaid.GCASH || 0) + (r.supplierPaid.BANK || 0)) * 100) / 100 : 0) },
     { key: "cashOnHand", label: "Cash sa kaha", type: "money" },
     { key: "newCredit", label: "Bagong utang", type: "money" },
   ],
