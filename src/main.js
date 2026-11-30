@@ -9,6 +9,13 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 
+// Lazy na page (hal. SuperAdmin, jsPDF) na wala na pagkatapos ng bagong deploy → i-reload nang isang beses
+window.addEventListener("vite:preloadError", (e) => {
+  try { if (sessionStorage.getItem("lpgStaleReload")) return; sessionStorage.setItem("lpgStaleReload", "1"); } catch { return; }
+  e.preventDefault();
+  window.location.reload();
+});
+
 const app = createApp(App);
 app.use(createPinia());
 app.use(router);

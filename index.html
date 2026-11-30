@@ -6,11 +6,31 @@
     <link rel="icon" type="image/png" href="/images/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" href="/images/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="LPG" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d6efd" />
     <title>LPG Management System</title>
+    <script>
+      // Pagkatapos ng bagong deploy, ang lumang index.html (naka-cache) ay maaaring tumuro sa
+      // JS file na wala na. I-reload nang ISANG beses nang walang lumang service worker/cache.
+      (function () {
+        var KEY = "lpgStaleReload";
+        window.addEventListener("error", function (e) {
+          var t = e.target;
+          if (!t || t.tagName !== "SCRIPT" || !/\/assets\//.test(t.src || "")) return;
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, "1"); } catch (x) { return; }
+          var done = function () { location.reload(); };
+          var jobs = [];
+          if ("serviceWorker" in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if ("caches" in window) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).then(done, done);
+        }, true);
+        // Naka-load nang maayos → payagan ulit ang auto-reload sa susunod na deploy
+        window.addEventListener("load", function () { setTimeout(function () { try { sessionStorage.removeItem(KEY); } catch (x) {} }, 10000); });
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>
