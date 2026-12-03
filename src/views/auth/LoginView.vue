@@ -81,6 +81,16 @@ const reasonMsg = computed(() => ({
   inactivity: "Na-logout ka dahil sa inactivity. Mag-login ulit.",
 }[route.query.reason] || ""));
 
+// ===== Christmas edition ng background: Dec 1 – Jan 6 (oras sa Pilipinas), kusang bumabalik pagkatapos.
+// Pang-preview anumang araw: /login?season=xmas (o ?season=none para sa karaniwan).
+const isChristmas = (() => {
+  const q = route.query.season;
+  if (q === "xmas") return true;
+  if (q === "none") return false;
+  const [, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()).split("-").map(Number);
+  return m === 12 || (m === 1 && d <= 6);
+})();
+
 // ===== Server connection gate (Render free tier cold start) =====
 const connected = ref(false);
 const waking = ref(false);
@@ -153,7 +163,7 @@ onMounted(() => { startIntro(); connect(); });
 </script>
 
 <template>
-  <div class="login-bg">
+  <div class="login-bg" :class="{ xmas: isChristmas }">
     <!-- Connecting gate -->
     <div v-if="!ready" class="connect-box" role="status" aria-live="polite">
       <div class="spinner-border spinner-border-sm text-light me-2"></div>
@@ -279,6 +289,11 @@ onMounted(() => { startIntro(); connect(); });
 @media (min-width: 1400px) { .login-bg { background-image: url("/images/bg-landscape-1920.webp"); } }
 @media (orientation: portrait) { .login-bg { background-image: url("/images/bg-portrait-720.webp"); } }
 @media (orientation: portrait) and (min-width: 600px) { .login-bg { background-image: url("/images/bg-portrait-1080.webp"); } }
+/* Christmas edition (Dec 1 – Jan 6) — parehong laki/orientation, ibang larawan */
+.login-bg.xmas { background-color: #0d1b3a; background-image: url("/christmas/bg-xmas-landscape-1280.webp"); }
+@media (min-width: 1400px) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-landscape-1920.webp"); } }
+@media (orientation: portrait) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-portrait-720.webp"); } }
+@media (orientation: portrait) and (min-width: 600px) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-portrait-1080.webp"); } }
 /* Bahagyang dilim para mabasa ang card sa makulay na larawan */
 .login-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(5, 15, 25, 0.15), rgba(5, 15, 25, 0.35)); pointer-events: none; }
 .login-bg > * { position: relative; }
