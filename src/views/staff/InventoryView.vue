@@ -3,10 +3,14 @@ import { ref, reactive, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import { formatPeso } from "../../composables/useMoney.js";
 
 const auth = useAuthStore();
 const rows = ref([]);
 const totals = ref({ fullQty: 0, emptyQty: 0, customerHeldQty: 0, total: 0, lowStock: 0 });
+// Halaga ng stock (ADMIN lang; null kapag hindi admin)
+const value = ref(null);
+const money = (v) => (v === null || v === undefined ? "—" : formatPeso(v));
 const loading = ref(true);
 const error = ref("");
 const flash = ref("");
@@ -39,6 +43,7 @@ async function load() {
     const { data } = await api.get("/inventory");
     rows.value = data.rows;
     totals.value = data.totals;
+    value.value = data.value || null;
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -182,6 +187,33 @@ onMounted(load);
       </div>
     </div>
 
+    <!-- Halaga ng stock (ADMIN lang) -->
+    <div v-if="value" class="row g-2 mb-3">
+      <div class="col-12 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body py-2">
+            <small class="text-muted fw-semibold"><i class="bi bi-wallet2 text-warning me-1"></i>Total Acquired Value (Puhunan)</small>
+            <div class="fs-4 fw-bold">{{ formatPeso(value.acquired) }}</div>
+            <small class="text-muted">Full qty × Acquired Cost (lahat ng items)</small>
+            <div v-if="value.noCost" class="small text-warning-emphasis mt-1">
+              <i class="bi bi-exclamation-triangle me-1"></i>{{ value.noCost }} item na may stock pero walang puhunan — hindi kasama.
+              <router-link to="/pricing">Ilagay sa Products &amp; Pricing</router-link>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body py-2">
+            <small class="text-muted fw-semibold"><i class="bi bi-cash-stack text-success me-1"></i>Total Sales Value (Potensyal)</small>
+            <div class="fs-4 fw-bold">{{ formatPeso(value.sales) }}</div>
+            <small class="text-muted">Full qty × Sales Value (lahat ng items)</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-12"><small class="text-muted">Batay sa Full lang (laman na gas, presyo ng Refill/Swap; accessories kada piraso). Hindi kasama ang empty at ang halaga ng tangke mismo.</small></div>
+    </div>
+
     <div class="card border-0 shadow-sm mb-3">
       <div class="card-body p-0">
         <div v-if="loading" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
@@ -197,13 +229,18 @@ onMounted(load);
                 <th class="text-center">Empty</th>
                 <th class="text-center">Nasa Customer</th>
                 <th class="text-center">Kabuuan</th>
+                <template v-if="value">
+                  <th class="text-end">Acq. Cost</th>
+                  <th class="text-end">Sales Val.</th>
+                  <th class="text-end">Total (Acq/Sales)</th>
+                </template>
                 <th v-if="auth.isAdmin"></th>
               </tr>
             </thead>
             <tbody>
               <template v-for="r in rows" :key="r.product">
               <tr v-if="r.product === firstAcc" class="table-light">
-                <td :colspan="auth.isAdmin ? 6 : 5" class="fw-semibold small text-muted">
+                <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 3 : 0)" class="fw-semibold small text-muted">
                   <i class="bi bi-tools me-1"></i>Accessories <span class="fw-normal">(stock kada piraso; hindi kasama sa bilang ng tangke sa itaas)</span>
                 </td>
               </tr>
@@ -216,6 +253,14 @@ onMounted(load);
                 <td class="text-center">{{ isAcc(r) ? "—" : r.emptyQty }}</td>
                 <td class="text-center">{{ isAcc(r) ? "—" : r.customerHeldQty }}</td>
                 <td class="text-center fw-semibold">{{ isAcc(r) ? "—" : r.total }}</td>
+                <template v-if="value">
+                  <td class="text-end">{{ money(r.acqCost) }}</td>
+                  <td class="text-end">{{ money(r.salesValue) }}</td>
+                  <td class="text-end text-nowrap">
+                    <div class="fw-semibold">{{ money(r.acqTotal) }}</div>
+                    <div class="text-success" style="font-size: 0.75rem;">{{ money(r.salesTotal) }}</div>
+                  </td>
+                </template>
                 <td v-if="auth.isAdmin" class="text-end">
                   <button class="btn btn-sm btn-outline-warning" title="Adjust" @click="openAdjust(r)"><i class="bi bi-sliders"></i></button>
                 </td>

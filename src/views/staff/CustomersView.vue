@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 
 const router = useRouter();
@@ -43,9 +44,11 @@ const addOpen = ref(false);
 const addErr = ref("");
 const dup = ref(null);
 const auth = useAuthStore();
-const form = reactive({ name: "", contactNumber: "", address: "", customerType: "" });
+// Kapareho ng Edit Customer form (maliban sa Active — laging active ang bago)
+const blankForm = () => ({ name: "", contactNumber: "", address: "", notes: "", customerType: "", latitude: null, longitude: null });
+const form = reactive(blankForm());
 function openAdd() {
-  Object.assign(form, { name: "", contactNumber: "", address: "", customerType: "" });
+  Object.assign(form, blankForm());
   addErr.value = "";
   dup.value = null;
   addOpen.value = true;
@@ -172,11 +175,14 @@ onMounted(load);
       <input v-model="form.contactNumber" type="tel" maxlength="30" class="form-control form-control-sm mb-2" />
       <label class="form-label small fw-semibold">Address</label>
       <input v-model="form.address" type="text" maxlength="200" class="form-control form-control-sm mb-2" />
+      <label class="form-label small fw-semibold">Notes</label>
+      <input v-model="form.notes" type="text" maxlength="300" class="form-control form-control-sm mb-2" />
       <label class="form-label small fw-semibold">Uri ng customer</label>
       <select v-model="form.customerType" class="form-select form-select-sm mb-2">
         <option value="">— Walang uri —</option>
         <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
       </select>
+      <CustomerPinMap v-model:latitude="form.latitude" v-model:longitude="form.longitude" class="mb-2" />
       <template #footer>
         <button class="btn btn-light btn-sm" @click="addOpen = false">Cancel</button>
         <button class="btn btn-primary btn-sm fw-semibold" :disabled="form.name.trim().length < 2" @click="submitAdd(false)">Save</button>
