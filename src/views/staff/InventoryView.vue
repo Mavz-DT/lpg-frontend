@@ -10,6 +10,8 @@ const rows = ref([]);
 const totals = ref({ fullQty: 0, emptyQty: 0, customerHeldQty: 0, total: 0, lowStock: 0 });
 // Halaga ng stock (ADMIN lang; null kapag hindi admin)
 const value = ref(null);
+// Kulay ng margin: lugi = pula, manipis (<10%) = dilaw, ayos = berde
+const marginCls = (m) => (m < 0 ? "bg-danger-subtle text-danger" : m < 10 ? "bg-warning-subtle text-warning-emphasis" : "bg-success-subtle text-success");
 const money = (v) => (v === null || v === undefined ? "—" : formatPeso(v));
 const loading = ref(true);
 const error = ref("");
@@ -301,6 +303,7 @@ onMounted(load);
                   <th class="text-end py-2">Acq. Cost</th>
                   <th class="text-end py-2">Sales Val.</th>
                   <th class="text-end py-2">Total (Acq/Sales)</th>
+                  <th class="text-end py-2" title="(Sales Value − Acq. Cost) ÷ Sales Value">Margin</th>
                 </template>
                 <th v-if="auth.isAdmin" class="pe-3 py-2 text-end">Aksyon</th>
               </tr>
@@ -308,7 +311,7 @@ onMounted(load);
             <tbody>
               <template v-for="r in rows" :key="r.product">
                 <tr v-if="r.product === firstAcc" class="section-divider">
-                  <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 3 : 0)" class="ps-3 py-2 fw-semibold small text-secondary bg-light">
+                  <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 4 : 0)" class="ps-3 py-2 fw-semibold small text-secondary bg-light">
                     <i class="bi bi-tools me-1 text-primary"></i>Accessories
                     <span class="fw-normal text-muted ms-1">(stock kada piraso; hindi kasama sa bilang ng tangke sa itaas)</span>
                   </td>
@@ -340,6 +343,13 @@ onMounted(load);
                     <td class="text-end py-2 text-nowrap">
                       <div class="fw-semibold text-dark">{{ money(r.acqTotal) }}</div>
                       <div class="text-success fw-medium" style="font-size: 0.72rem;">{{ money(r.salesTotal) }}</div>
+                    </td>
+                    <td class="text-end py-2 text-nowrap">
+                      <template v-if="r.marginPct !== null">
+                        <span class="badge fw-semibold" :class="marginCls(r.marginPct)">{{ r.marginPct.toFixed(1) }}%</span>
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ money(r.unitProfit) }} / {{ isAcc(r) ? "pc" : "tangke" }}</div>
+                      </template>
+                      <span v-else class="text-muted" title="Walang puhunan o presyo">—</span>
                     </td>
                   </template>
                   <td v-if="auth.isAdmin" class="pe-3 py-2 text-end">
