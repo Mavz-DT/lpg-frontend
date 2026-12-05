@@ -9,7 +9,7 @@ import { formatPeso } from "../../composables/useMoney.js";
 import { LINE_LABEL } from "../../utils/receipt.js";
 
 // ============================================================================
-// POS — Bagong Benta. Ang LAHAT ng halaga ay galing sa backend (/sales/quote
+// POS — Daily Sales (Bagong Benta). Ang LAHAT ng halaga ay galing sa backend (/sales/quote
 // para sa preview, /sales para sa pag-save). Walang money math dito maliban sa
 // sukli/utang display na galing sa amountDue ng backend.
 // ============================================================================
@@ -318,10 +318,10 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
   <div>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-cart-plus me-2 text-primary"></i>Bagong Benta</h5>
+        <h5 class="fw-bold mb-0"><i class="bi bi-cart-check me-2 text-primary"></i>Daily Sales</h5>
         <small class="text-muted">Refill · Swap · New Set · Borrow · Return · Accessories<template v-if="settings.enableInstallment"> · Hulugan</template></small>
       </div>
-      <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1"></i>Benta Ngayon</router-link>
+      <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1"></i>Sales Record</router-link>
     </div>
 
     <div v-if="loadErr" class="alert alert-danger py-2 small">{{ loadErr }}</div>

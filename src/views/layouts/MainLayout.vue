@@ -8,6 +8,7 @@ import HelpCenter from "../../components/HelpCenter.vue";
 import InstallGuide from "../../components/InstallGuide.vue";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
+import { useRiderTracking } from "../../composables/useRiderTracking.js";
 
 const pwOpen = ref(false);
 
@@ -33,6 +34,9 @@ async function logout() {
 
 // I-refresh ang user/tenant/settings (hal. binago ng admin ang enabledMenus)
 onMounted(() => { auth.refreshMe().catch(() => {}); });
+
+// Driver Locator: ang rider ay nagbabahagi ng lokasyon habang may delivery na naka-OUT lang
+const tracking = useRiderTracking();
 </script>
 
 <template>
@@ -93,6 +97,10 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
 
     <!-- Content -->
     <main class="flex-grow-1 min-w-0">
+      <div v-if="tracking.active.value || tracking.denied.value" class="px-3 py-1 small text-center" :class="tracking.active.value ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'">
+        <template v-if="tracking.active.value"><i class="bi bi-geo-alt-fill me-1"></i>Ibinabahagi ang lokasyon mo sa admin habang may delivery na naka-OUT.</template>
+        <template v-else><i class="bi bi-geo-alt me-1"></i>Naka-block ang location — hindi makikita ng admin kung nasaan ka habang nagde-deliver.</template>
+      </div>
       <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
         <h6 class="mb-0 fw-bold text-primary">
           <img src="/images/logo-256.webp" alt="" width="22" height="22" class="app-logo me-2" />{{ auth.businessName || "LPG Management System" }}

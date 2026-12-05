@@ -85,6 +85,11 @@ const COLUMNS = {
     { key: "depositIn", label: "Deposit in", type: "money" },
     { key: "depositRefund", label: "Deposit refund", type: "money" },
     { key: "profit", label: "Tubo*", type: "money" },
+    { key: "expenses", label: "Expenses", type: "money" },
+    { key: "maintenance", label: "Maintenance", type: "money" },
+    { key: "labor", label: "Sahod", type: "money" },
+    { key: "bills", label: "Bills (daily)", type: "money" },
+    { key: "netProfit", label: "Net kita*", type: "money" },
   ],
   products: [
     { key: "label", label: "Product", type: "text", get: (r) => `${r.brand} ${r.size}` },
@@ -115,6 +120,9 @@ const COLUMNS = {
     { key: "cashRefund", label: "Refund (cash)", type: "money" },
     { key: "spc", label: "Supplier mula kaha: Cash", type: "money", get: (r) => r.supplierPaid?.CASH },
     { key: "spn", label: "Supplier mula kaha: GCash/Bank", type: "money", get: (r) => (r.supplierPaid ? Math.round(((r.supplierPaid.GCASH || 0) + (r.supplierPaid.BANK || 0)) * 100) / 100 : 0) },
+    { key: "epc", label: "Expenses mula kaha: Cash", type: "money", get: (r) => r.expensePaid?.CASH },
+    { key: "bpc", label: "Bills mula kaha: Cash", type: "money", get: (r) => r.billPaid?.CASH },
+    { key: "ppc", label: "Sahod/bale mula kaha: Cash", type: "money", get: (r) => r.payrollPaid?.CASH },
     { key: "cashOnHand", label: "Cash sa kaha", type: "money" },
     { key: "newCredit", label: "Bagong utang", type: "money" },
   ],
@@ -219,7 +227,7 @@ onMounted(async () => {
         <div v-if="p" class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <div class="small"><span class="fw-semibold">{{ p.period }}</span> <span class="text-muted">· {{ shortRange(p.current.from, p.current.to) }} vs {{ shortRange(p.previous.from, p.previous.to) }}</span></div>
           <div class="d-flex flex-wrap gap-4 mt-1">
-            <div v-for="m in [['revenue', 'Benta', formatPeso], ['kg', 'Kg', (v) => `${v.toLocaleString('en-PH', { maximumFractionDigits: 1 })}`], ['profit', 'Tubo*', formatPeso]]" :key="m[0]">
+            <div v-for="m in [['revenue', 'Benta', formatPeso], ['kg', 'Kg', (v) => `${v.toLocaleString('en-PH', { maximumFractionDigits: 1 })}`], ['profit', 'Tubo*', formatPeso], ['netProfit', 'Net kita*', formatPeso]]" :key="m[0]">
               <div class="fw-bold">{{ m[2](p.current[m[0]]) }}</div>
               <small class="text-muted">{{ m[1] }}
                 <template v-if="change(p.current[m[0]], p.previous[m[0]]) !== null">
@@ -288,6 +296,7 @@ onMounted(async () => {
         </div>
         <div v-if="['sales', 'products'].includes(tab)" class="small text-muted px-3 py-2 border-top">
           * Tubo/Puhunan: mula lang sa mga benta na may nakatalang puhunan (Price Update). Hindi pa ibinabawas ang discount at delivery sa tubo kada product.
+          Net kita = Tubo − Daily Expenses − Monthly Bills (hinati sa operating days; walang bills sa araw na sarado).
         </div>
       </div>
     </div>

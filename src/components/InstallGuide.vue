@@ -39,7 +39,7 @@ const notSafari = computed(() => manualInstall.value === "ios" && browser !== "S
       </ol>
       <div class="alert alert-info py-2 small mb-0">
         <i class="bi bi-bell me-1"></i><strong>Para sa notifications (rider):</strong> buksan ang app mula sa <strong>icon sa Home Screen</strong>,
-        hindi sa Safari, saka i-on ang notifications sa Mga Delivery. Kailangan ng iOS 16.4 o mas bago.
+        hindi sa Safari, saka i-on ang notifications sa Delivery Details. Kailangan ng iOS 16.4 o mas bago.
       </div>
     </template>
 

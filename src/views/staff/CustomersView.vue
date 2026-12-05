@@ -69,7 +69,7 @@ onMounted(load);
   <div>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>Customers &amp; Utang</h5>
+        <h5 class="fw-bold mb-0"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Customers</h5>
         <small class="text-muted">Mga suki, utang, at hawak na cylinders</small>
       </div>
       <button class="btn btn-primary btn-sm fw-semibold" @click="openAdd"><i class="bi bi-person-plus me-1"></i>Bagong Customer</button>

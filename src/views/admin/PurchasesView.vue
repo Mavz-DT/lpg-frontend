@@ -255,7 +255,7 @@ onMounted(async () => {
   <div>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-bag-check me-2 text-primary"></i>Pagbili (Purchase Orders)</h5>
+        <h5 class="fw-bold mb-0"><i class="bi bi-bag-check me-2 text-primary"></i>Purchase Orders</h5>
         <small class="text-muted">Itala ang invoice ng supplier: check ng compute, dagdag sa stock, average cost, at bayad</small>
       </div>
       <div class="d-flex gap-2">

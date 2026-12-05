@@ -116,6 +116,9 @@ onMounted(async () => {
           <div v-if="data.todaySummary.supplierPaid && (data.todaySummary.supplierPaid.CASH || data.todaySummary.supplierPaid.GCASH || data.todaySummary.supplierPaid.BANK)" class="small text-warning-emphasis">
             <i class="bi bi-bag-check me-1"></i>Bawas: bayad sa supplier mula sa kaha {{ formatPeso(data.todaySummary.supplierPaid.CASH + data.todaySummary.supplierPaid.GCASH + data.todaySummary.supplierPaid.BANK) }}
           </div>
+          <div v-if="data.todaySummary.expensePaid && (data.todaySummary.expensePaid.CASH + data.todaySummary.billPaid.CASH + (data.todaySummary.payrollPaid?.CASH || 0))" class="small text-warning-emphasis">
+            <i class="bi bi-cash-stack me-1"></i>Bawas: expenses/maintenance/bills/sahod mula sa kaha {{ formatPeso(data.todaySummary.expensePaid.CASH + data.todaySummary.billPaid.CASH + (data.todaySummary.payrollPaid?.CASH || 0)) }}
+          </div>
         </div></div></div>
         <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Outstanding na utang</small>
@@ -126,6 +129,25 @@ onMounted(async () => {
           <small class="text-muted fw-semibold">Deposit liability</small>
           <div class="fs-5 fw-bold">{{ formatPeso(data.outstanding.deposits) }}</div>
           <router-link to="/deposits" class="small">Tingnan</router-link>
+        </div></div></div>
+      </div>
+
+      <!-- Tubo − Gastos = Net kita (ngayong buwan), gaya ng WRS -->
+      <div class="row g-2 mb-3">
+        <div class="col-12 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Tubo sa benta (ngayong buwan)*</small>
+          <div class="fs-5 fw-bold text-primary">{{ formatPeso(data.mtd.profit) }}</div>
+          <small class="text-muted">Benta − puhunan</small>
+        </div></div></div>
+        <div class="col-6 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Gastos (ngayong buwan)</small>
+          <div class="fs-5 fw-bold text-danger">{{ formatPeso(data.mtd.totalExpenses) }}</div>
+          <small class="text-muted"><router-link to="/expenses">Expenses</router-link> {{ formatPeso(data.mtd.expenses) }} · <router-link to="/maintenance">Maintenance</router-link> {{ formatPeso(data.mtd.maintenance || 0) }} · <router-link to="/employees">Sahod</router-link> {{ formatPeso(data.mtd.labor || 0) }} · <router-link to="/bills">Bills</router-link> {{ formatPeso(data.mtd.bills) }}</small>
+        </div></div></div>
+        <div class="col-6 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+          <small class="text-muted fw-semibold">Net kita (ngayong buwan)*</small>
+          <div class="fs-5 fw-bold" :class="data.mtd.netProfit >= 0 ? 'text-success' : 'text-danger'">{{ formatPeso(data.mtd.netProfit) }}</div>
+          <small class="text-muted">Ngayong araw: <span :class="data.todaySummary.netProfit >= 0 ? 'text-success' : 'text-danger'">{{ formatPeso(data.todaySummary.netProfit) }}</span></small>
         </div></div></div>
       </div>
 

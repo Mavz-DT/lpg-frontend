@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -68,7 +68,37 @@ async function doReset() {
   } catch (e) { resetErr.value = errMsg(e); }
 }
 
-onMounted(load);
+// ===== Staff Reminders (gaya ng WRS) =====
+const reminders = ref([]);
+const remForm = reactive({ _id: "", message: "", type: "INFO" });
+const remErr = ref("");
+const remBusy = ref(false);
+const REM_TYPES = { INFO: ["Info", "primary"], WARNING: ["Warning", "warning"], URGENT: ["Urgent", "danger"], REMINDER: ["Reminder", "success"] };
+const activeCount = computed(() => reminders.value.filter((r) => r.active).length);
+async function loadReminders() {
+  try { reminders.value = (await api.get("/reminders")).data; } catch (e) { remErr.value = errMsg(e); }
+}
+async function saveReminder() {
+  remErr.value = "";
+  if (remForm.message.trim().length < 2) { remErr.value = "Ilagay ang reminder message."; return; }
+  remBusy.value = true;
+  try {
+    const body = { message: remForm.message, type: remForm.type };
+    if (remForm._id) await api.put(`/reminders/${remForm._id}`, body); else await api.post("/reminders", body);
+    Object.assign(remForm, { _id: "", message: "", type: "INFO" });
+    await loadReminders();
+  } catch (e) { remErr.value = errMsg(e); } finally { remBusy.value = false; }
+}
+const editReminder = (r) => Object.assign(remForm, { _id: r._id, message: r.message, type: r.type });
+async function toggleReminder(r) {
+  try { await api.patch(`/reminders/${r._id}/toggle`); await loadReminders(); } catch (e) { remErr.value = errMsg(e); }
+}
+async function deleteReminder(r) {
+  if (!confirm("I-delete ang reminder na ito?")) return;
+  try { await api.delete(`/reminders/${r._id}`); await loadReminders(); } catch (e) { remErr.value = errMsg(e); }
+}
+
+onMounted(() => { load(); loadReminders(); });
 </script>
 
 <template>
@@ -107,6 +137,42 @@ onMounted(load);
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-success text-white d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-megaphone me-2"></i>Staff Reminders</span>
+        <span class="badge bg-white text-success">{{ activeCount }} active</span>
+      </div>
+      <div class="card-body">
+        <div v-if="remErr" class="alert alert-danger py-2 small">{{ remErr }}</div>
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-12 col-md-7">
+            <label class="form-label small fw-semibold" for="remMsg">Message</label>
+            <textarea id="remMsg" v-model="remForm.message" rows="2" maxlength="500" class="form-control form-control-sm" placeholder="hal. Mag-leak test bago i-deliver ang bawat tangke."></textarea>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold" for="remType">Type</label>
+            <select id="remType" v-model="remForm.type" class="form-select form-select-sm"><option v-for="(v, k) in REM_TYPES" :key="k" :value="k">{{ v[0] }}</option></select>
+          </div>
+          <div class="col-6 col-md-3 d-flex gap-1">
+            <button class="btn btn-success btn-sm flex-grow-1" :disabled="remBusy" @click="saveReminder"><i class="bi bi-send me-1"></i>{{ remForm._id ? "Update" : "Post" }}</button>
+            <button v-if="remForm._id" class="btn btn-light btn-sm" @click="Object.assign(remForm, { _id: '', message: '', type: 'INFO' })">Cancel</button>
+          </div>
+        </div>
+        <div v-if="!reminders.length" class="text-muted small text-center py-2">Wala pang reminders.</div>
+        <ul v-else class="list-group list-group-flush small">
+          <li v-for="r in reminders" :key="r._id" class="list-group-item d-flex gap-2 align-items-start px-0" :class="{ 'opacity-50': !r.active }">
+            <span class="badge" :class="`text-bg-${REM_TYPES[r.type]?.[1] || 'primary'}`">{{ REM_TYPES[r.type]?.[0] || r.type }}</span>
+            <div class="flex-grow-1" style="white-space: pre-wrap;">{{ r.message }}<div class="text-muted" style="font-size: 0.7rem;">{{ r.createdByName }} · {{ new Date(r.createdAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) }}{{ r.active ? "" : " · nakatago" }}</div></div>
+            <div class="text-nowrap">
+              <button class="btn btn-sm btn-outline-primary me-1" title="Edit" @click="editReminder(r)"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-outline-secondary me-1" :title="r.active ? 'Itago' : 'Ipakita'" @click="toggleReminder(r)"><i :class="r.active ? 'bi bi-eye' : 'bi bi-eye-slash'"></i></button>
+              <button class="btn btn-sm btn-outline-danger" title="Delete" @click="deleteReminder(r)"><i class="bi bi-trash"></i></button>
+            </div>
+          </li>
+        </ul>
       </div>
     </div>
 

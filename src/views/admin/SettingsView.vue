@@ -23,7 +23,14 @@ const form = reactive({
   crossBrandSwapFee: 0,
   enableInstallment: false,
   installmentMonths: 6,
+  closedWeekdays: [0],
 });
+const WEEKDAYS = [[0, "Linggo"], [1, "Lunes"], [2, "Martes"], [3, "Miyerkules"], [4, "Huwebes"], [5, "Biyernes"], [6, "Sabado"]];
+function toggleClosed(d) {
+  const s = new Set(form.closedWeekdays);
+  if (s.has(d)) s.delete(d); else s.add(d);
+  form.closedWeekdays = [...s].sort();
+}
 
 function fill(s) {
   form.enabledBrands = [...(s.enabledBrands || [])];
@@ -38,6 +45,7 @@ function fill(s) {
   form.crossBrandSwapFee = s.crossBrandSwapFee ?? 0;
   form.enableInstallment = !!s.enableInstallment;
   form.installmentMonths = s.installmentMonths ?? 6;
+  form.closedWeekdays = [...(s.closedWeekdays ?? [0])];
 }
 
 async function load() {
@@ -105,6 +113,23 @@ onMounted(load);
             <h6 class="fw-bold mb-1">Mga Cylinder Size</h6>
             <p class="small text-muted mb-3">Hal. 2.7kg, 11kg, 22kg, 50kg.</p>
             <ChipListInput v-model="form.enabledSizes" placeholder="Bagong size (hal. 11kg)…" :max-length="20" />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1">Schedule — mga araw na sarado</h6>
+            <p class="small text-muted mb-2">Gaya ng WRS: ang Monthly Bills ay hinahati sa mga bukas na araw lang (hal. ÷26 kapag sarado tuwing Linggo).</p>
+            <div class="d-flex flex-wrap gap-2">
+              <button v-for="w in WEEKDAYS" :key="w[0]" type="button" class="btn btn-sm"
+                :class="form.closedWeekdays.includes(w[0]) ? 'btn-danger' : 'btn-outline-secondary'"
+                :disabled="!form.closedWeekdays.includes(w[0]) && form.closedWeekdays.length >= 6" @click="toggleClosed(w[0])">
+                {{ w[1] }}<i v-if="form.closedWeekdays.includes(w[0])" class="bi bi-x-circle ms-1"></i>
+              </button>
+            </div>
+            <div class="form-text">Pula = sarado. {{ 7 - form.closedWeekdays.length }} bukas na araw kada linggo.</div>
           </div>
         </div>
       </div>

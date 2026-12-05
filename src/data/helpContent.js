@@ -9,7 +9,8 @@ export const HELP = {
     sections: [
       { h: "Ano ang makikita dito", items: [
         "Benta ngayon at ngayong buwan — gas/set + accessories + hulugan (downpayment at hulog) + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
-        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog + naiabot ng rider − refund na cash − bayad sa supplier na galing sa kaha.",
+        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog + naiabot ng rider − refund na cash − lahat ng binayaran mula sa kaha (supplier, expenses, maintenance, bills, sahod at bale).",
+        "Gastos = Daily Expenses + Maintenance + Sahod (attendance) + Monthly Bills na hinati sa operating days. Net kita = Tubo sa benta − Gastos.",
         "Kita kada tangke: hindi kasama ang accessories (iba ang presyo kada piraso).",
         "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
         "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
@@ -17,7 +18,7 @@ export const HELP = {
     ],
   },
   "/pos": {
-    title: "Bagong Benta (POS)",
+    title: "Daily Sales (POS)",
     sections: [
       { h: "Mga uri ng benta", items: [
         "REFILL — sariling tangke ng customer ang pinuno. Gas lang ang bayad; walang galaw sa stock.",
@@ -38,7 +39,7 @@ export const HELP = {
     ],
   },
   "/sales": {
-    title: "Mga Benta",
+    title: "Sales Record",
     sections: [
       { h: "Paano", items: [
         "I-tap ang benta para makita ang resibo at mag-print ulit (RawBT o USB).",
@@ -48,7 +49,7 @@ export const HELP = {
     ],
   },
   "/deliveries": {
-    title: "Mga Delivery",
+    title: "Delivery Details",
     sections: [
       { h: "Para sa rider", items: [
         "\"Kunin\" ang delivery na wala pang rider — isa lang ang makakakuha.",
@@ -60,7 +61,7 @@ export const HELP = {
     ],
   },
   "/customers": {
-    title: "Customers at Utang",
+    title: "Customers",
     sections: [
       { h: "Paano", items: [
         "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
@@ -87,6 +88,109 @@ export const HELP = {
       "Tingnan kung gaano na katagal hawak ang tangke — pula kapag higit 180 araw.",
     ] }],
   },
+  "/expenses": {
+    title: "Daily Expenses",
+    sections: [{ h: "Paano", items: [
+      "Dito itatala ang mga gastos araw-araw (gasolina, supplies, pagkain, atbp.) — gaya ng online WRS.",
+      "Ilagay ang item, Total Price, at kung saan galing ang pambayad: OWNER (sariling pera) o KAHA (ibabawas sa Cash sa kaha).",
+      "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
+      "Ibinabawas ang lahat ng expenses sa Net kita sa Dashboard at Reports.",
+    ] }],
+  },
+  "/maintenance": {
+    title: "Maintenance",
+    sections: [{ h: "Paano", items: [
+      "Dito itatala ang pagpapagawa at serbisyo — hal. change oil ng tricycle, gulong, calibration ng timbangan, regulator ng tindahan (gaya ng online WRS).",
+      "Ang 'Last Changed' ay nagpapakita kung ilang araw na mula sa huling pagpapagawa ng parehong item — pula kapag 90 araw pataas.",
+      "Kapag may Total Price, piliin kung OWNER o KAHA (ibabawas sa Cash sa kaha). Kasama ito sa gastos at ibinabawas sa Net kita.",
+      "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
+    ] }],
+  },
+  "/driver-locator": {
+    title: "Driver Locator",
+    sections: [{ h: "Paano", items: [
+      "Makikita ang huling lokasyon ng bawat rider at ang mga delivery na dala niya (gaya ng online WRS). Nagre-refresh kada 15 segundo.",
+      "Nagbabahagi lang ng lokasyon ang rider HABANG may delivery na naka-OUT (Paalis). Pagka-deliver, kusang humihinto at nabubura ang lokasyon.",
+      "Online = may lokasyon sa huling 5 minuto. Kailangang naka-allow ang Location sa phone ng rider.",
+      "ADMIN: pindutin ang 'Set Store Location' at i-click ang mapa para i-pin ang tindahan.",
+    ] }],
+  },
+  "/attendance": {
+    title: "Attendance",
+    sections: [{ h: "Paano", items: [
+      "I-mark araw-araw ang bawat empleyado: Present, Late (ilagay ang oras), Half day, OT (ilagay ang oras ng OT), Absent o Rest day.",
+      "Sahod sa araw: Present/Late = daily rate · Half day = kalahati · OT = daily + (daily ÷ 8 × OT rate × oras) · Absent/Rest day = wala.",
+      "Ang sahod ay ibinabawas sa Net kita sa araw ng attendance (gaya ng WRS).",
+      "STAFF: ngayong araw lang. ADMIN: kahit anong petsa. Naka-lock ang araw na kasama na sa payslip.",
+    ] }],
+  },
+  "/employees": {
+    title: "Employees",
+    sections: [{ h: "Paano", items: [
+      "Idagdag ang empleyado at ang daily rate niya. Pwedeng i-link sa STAFF o RIDER account para makita niya ang sariling attendance, payslip at bale.",
+      "Pindutin ang pangalan para sa Attendance, Payslips at Bale ng empleyado.",
+      "Payslip: Generate mula sa attendance (From–To) → i-Edit ang adjustments, allowances, SSS/PhilHealth/Pag-IBIG at kaltas sa bale → Publish (para makita ng empleyado) → Mark as paid (Owner o Kaha).",
+      "Bale: pautang sa empleyado (hindi gastos). Kapag galing sa Kaha, bawas sa Cash sa kaha; ang bayad ay pwedeng ikaltas sa payslip o ibalik sa kaha.",
+    ] }],
+  },
+  "/my-payslips": {
+    title: "My Payslips",
+    sections: [{ h: "Ano ito", items: [
+      "Ang mga payslip mo na ipinadala ng admin. Pindutin ang printer para makita ang buong detalye o i-print.",
+      "Nasa My Attendance ang mga araw mo, at nasa My Loans ang bale mo at mga bayad.",
+    ] }],
+  },
+  "/my-attendance": {
+    title: "My Attendance",
+    sections: [{ h: "Ano ito", items: ["Ang mga araw mo ngayong buwan (Present, Late, Half day, OT, Absent) at ang sahod kada araw. Pumili ng buwan sa itaas."] }],
+  },
+  "/my-loans": {
+    title: "My Loans",
+    sections: [{ h: "Ano ito", items: ["Ang mga bale mo, ang mga bayad (kinaltas sa payslip o cash), at ang natitirang balanse."] }],
+  },
+  "/reminders": {
+    title: "Admin Reminders",
+    sections: [{ h: "Ano ito", items: [
+      "Mga paalala mula sa admin para sa lahat ng staff at rider. Nauuna ang URGENT (pula).",
+      "Kapag may active na reminder, dito ka unang dadalhin pagka-login.",
+      "Ang admin ang nagpo-post, nag-e-edit at nagtatago ng reminders sa Manage Users → Staff Reminders.",
+    ] }],
+  },
+  "/backup": {
+    title: "Data Backup",
+    sections: [{ h: "Paano", items: [
+      "Piliin ang Records (Sales, Expenses, Customers, atbp.) at Reports (Daily Summary, Month to Date, Year to Date).",
+      "Piliin ang petsa: Current Day o From — To (hanggang 400 araw), tapos Download CSV (bubuksan sa Excel) o PDF.",
+      "Full Backup (JSON): lahat ng data ng negosyo para sa sariling archive. Itago nang ligtas — may personal na impormasyon ng customers.",
+    ] }],
+  },
+  "/bills": {
+    title: "Monthly Bills",
+    sections: [{ h: "Paano", items: [
+      "Mga buwanang gastusin: kuryente, tubig, upa, internet, atbp.",
+      "Piliin ang buwan na sinasaklaw ng bill. Kapag bayad na, ilagay ang Date Paid at kung Owner o Kaha.",
+      "Hinahati ang kabuuang bills sa operating days ng buwan (hal. ÷26 kapag sarado tuwing Linggo) at ibinabawas sa Net kita — gaya ng WRS. Ang mga araw na sarado ay nasa Settings → Schedule.",
+    ] }],
+  },
+  "/unsettled": {
+    title: "Unsettled Sales (Utang)",
+    sections: [{ h: "Paano", items: [
+      "Lahat ng benta na hindi pa fully bayad — ang listahan ng utang, kada benta (gaya ng online WRS).",
+      "I-sort ayon sa petsa, customer, o balance; i-filter ayon sa customer o driver (Delivered By).",
+      "Bayad: buo o partial. Ang bayad ay ibinabawas sa PINAKAMATANDANG utang muna, kaya ang luma ang unang mawawala sa listahan.",
+      "Drivers Summary: kabuuang utang ng mga delivery kada rider. Pindutin para i-filter.",
+      "Partially Paid / Settled: mga bayad sa napiling petsa — may balanse pa, o bayad na lahat.",
+    ] }],
+  },
+  "/delivery-map": {
+    title: "Delivery Map",
+    sections: [{ h: "Paano", items: [
+      "Mapa ng lokasyon ng mga customer para sa paghahatid (Normal Map o Satellite View).",
+      "Mag-type ng pangalan para idagdag sa mapa (hanggang 10), o pindutin ang \"Ipakita ang open deliveries\".",
+      "Pindutin ang pin para sa address, numero, utang, at Direksyon (Google Maps).",
+      "Paano mag-pin: Customers → buksan ang customer → Edit → Pin Location (click sa mapa o Use My Location). O sa Delivery Details, pindutin ang pin button pagdating sa bahay ng customer.",
+    ] }],
+  },
   "/tracking": {
     title: "Customer Tracking",
     sections: [{ h: "Paano", items: [
@@ -100,7 +204,7 @@ export const HELP = {
   "/installments": {
     title: "Hulugang Tangke",
     sections: [{ h: "Paano", items: [
-      "Magsimula sa Bagong Benta: piliin ang customer, ang tangke, at ang uri na \"Hulugan\". Ilagay ang presyo ng tangke (default = New Set − Refill; pwedeng may patong), downpayment, at ilang buwan.",
+      "Magsimula sa Daily Sales: piliin ang customer, ang tangke, at ang uri na \"Hulugan\". Ilagay ang presyo ng tangke (default = New Set − Refill; pwedeng may patong), downpayment, at ilang buwan.",
       "Ang gas at downpayment ay babayaran nang buo ngayon (walang utang/COD). Ang tangke lang ang hinuhulugan.",
       "Sa dealer pa ang tangke (Inventory → Nasa Customer) hanggang bayad nang buo; pagkabayad, sa customer na.",
       "Bawat hulog ay Benta at pasok sa kaha sa araw ng bayad. Ang maling hulog ay i-void (hindi nabubura).",
@@ -125,7 +229,7 @@ export const HELP = {
     ] }],
   },
   "/purchases": {
-    title: "Pagbili (Purchase Orders)",
+    title: "Purchase Orders",
     sections: [{ h: "Paano", items: [
       "Bagong Pagbili: piliin ang supplier, ilagay ang invoice no., at ang bawat item (Refill = exchange ng empty; Bago = bagong tangke o accessory), dami at presyo kada piraso.",
       "Ilagay ang halaga at total na nakasulat sa invoice para ma-check kung tama ang compute ng supplier — pula kapag hindi tugma.",
@@ -151,13 +255,16 @@ export const HELP = {
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
       "Mga feature: utang, hulugang tangke (default na buwan), delivery (default fee, scheduled), cross-brand swap. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
+      "Schedule: piliin ang mga araw na sarado ang tindahan (default Linggo) — dito nakabase ang paghati ng Monthly Bills (hal. ÷26).",
     ] }],
   },
   "/users": {
     title: "Manage Users",
     sections: [{ h: "Paano", items: [
-      "STAFF: piliin ang mga menu na makikita (POS, Customers, Inventory).",
-      "RIDER: \"Mga Delivery\" lang ang makikita.",
+      "STAFF: piliin ang mga menu na makikita (POS, Customers, Inventory, Daily Expenses, Maintenance, Attendance).",
+      "RIDER: \"Delivery Details\", \"Delivery Map\" at \"Reminders\" lang ang makikita. Habang may delivery na naka-OUT, nakikita ang lokasyon niya sa Driver Locator.",
+      "Kapag naka-link ang STAFF/RIDER sa isang empleyado (Employees), may \"My Attendance\", \"My Payslips\" at \"My Loans\" siya.",
+      "Staff Reminders (ibaba ng page): mag-post ng paalala para sa lahat ng staff at rider; URGENT ay pula at nauuna.",
       "Reset password / i-deactivate: mala-logout agad ang user sa lahat ng device.",
     ] }],
   },
@@ -167,7 +274,8 @@ export const HELP = {
       "Piliin ang range (Ngayon, Ngayong buwan, …) at i-export bilang CSV (Excel) o PDF.",
       "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang.",
       "Audit: voided, discount, binagong presyo, at stock correction — para sa pag-review.",
-      "Benta: may hiwalay na column ang accessories at hulugan. Cash: kasama ang hulog at ang bayad sa supplier na galing sa kaha.",
+      "Benta: may hiwalay na column ang accessories at hulugan, at ang Expenses, Maintenance, Sahod, Bills (daily) at Net kita.",
+      "Cash: kasama ang hulog, at ang lahat ng lumabas sa kaha (supplier, expenses, bills, sahod/bale).",
     ] }],
   },
   "/remittances": {
@@ -191,19 +299,24 @@ export const TOUR = {
     { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan, delivery).", to: "/settings" },
     { icon: "bi-tags", title: "2. Products at Presyo", text: "May mga default na produkto at accessories na ₱0 at naka-off: lagyan ng presyo sa Price Update, i-activate, at burahin ang hindi binebenta.", to: "/pricing" },
     { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty (at stock ng accessories).", to: "/inventory" },
-    { icon: "bi-bag-check", title: "4. Pagbili sa supplier", text: "Itala ang invoice sa Pagbili (PO): dagdag sa stock, auto average cost, at bayad sa supplier (Owner o Kaha).", to: "/purchases" },
-    { icon: "bi-cart-plus", title: "5. Magbenta", text: "Sa Bagong Benta: Refill, Swap, New Set, Borrow, Return, Accessories, at Hulugan — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
+    { icon: "bi-bag-check", title: "4. Pagbili sa supplier", text: "Itala ang invoice sa Purchase Orders: dagdag sa stock, auto average cost, at bayad sa supplier (Owner o Kaha).", to: "/purchases" },
+    { icon: "bi-cart-plus", title: "5. Magbenta", text: "Sa Daily Sales: Refill, Swap, New Set, Borrow, Return, Accessories, at Hulugan — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
     { icon: "bi-graph-up-arrow", title: "6. Customer Tracking", text: "Tingnan kung sino ang overdue sa pag-order at kailan ang susunod, base sa huling 3 order.", to: "/tracking" },
-    { icon: "bi-person-gear", title: "7. Staff", text: "Gumawa ng account para sa cashier at rider sa Manage Users.", to: "/users" },
+    { icon: "bi-cash-stack", title: "7. Gastos", text: "Itala ang Daily Expenses, Maintenance at Monthly Bills (Owner o Kaha) — ibinabawas sa Net kita gaya ng WRS.", to: "/expenses" },
+    { icon: "bi-person-gear", title: "8. Staff at Reminders", text: "Gumawa ng account para sa cashier at rider sa Manage Users, at mag-post ng Staff Reminders.", to: "/users" },
+    { icon: "bi-people", title: "9. Employees", text: "Ilagay ang daily rate ng bawat tao, i-mark ang Attendance araw-araw, at gumawa ng Payslip at Bale.", to: "/employees" },
+    { icon: "bi-cloud-download", title: "10. Data Backup", text: "Mag-download ng CSV/PDF ng records at reports, o Full Backup (JSON), para may sariling kopya.", to: "/backup" },
   ],
   STAFF: [
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nandito lagi ang Help (?) button kung may tanong." },
-    { icon: "bi-cart-plus", title: "Bagong Benta", text: "Piliin ang customer (o walk-in), ang uri (Refill, Swap, …), at ang product. Ang total ay galing sa system.", to: "/pos" },
-    { icon: "bi-receipt-cutoff", title: "Mga Benta", text: "Dito ang mga benta ngayong araw — pwedeng mag-print ulit o mag-void (may dahilan).", to: "/sales" },
+    { icon: "bi-cart-plus", title: "Daily Sales", text: "Piliin ang customer (o walk-in), ang uri (Refill, Swap, …), at ang product. Ang total ay galing sa system.", to: "/pos" },
+    { icon: "bi-receipt-cutoff", title: "Sales Record", text: "Dito ang mga benta ngayong araw — pwedeng mag-print ulit o mag-void (may dahilan).", to: "/sales" },
+    { icon: "bi-megaphone", title: "Reminders", text: "Basahin ang mga paalala ng admin — dito ka dadalhin pagka-login kapag may bago.", to: "/reminders" },
   ],
   RIDER: [
     { icon: "bi-truck", title: "Hello, rider!", text: "Dito mo makikita ang mga delivery mo at ang mga pwedeng kunin." },
     { icon: "bi-bell", title: "I-on ang notifications", text: "Para malaman agad kapag may bagong delivery. Sa iPhone: Add to Home Screen muna." },
     { icon: "bi-cash-coin", title: "COD", text: "Pag-deliver, ilagay ang aktwal na nakolekta. Iabot ang cash sa admin sa dulo ng araw." },
+    { icon: "bi-geo-alt", title: "Lokasyon", text: "Habang may delivery na naka-OUT (Paalis), makikita ng admin kung nasaan ka. I-allow ang Location. Humihinto ito pagka-deliver." },
   ],
 };

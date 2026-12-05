@@ -151,7 +151,12 @@ async function handleLogin() {
     await auth.login({ slug: slug.value, username: username.value, password: password.value });
     localStorage.setItem("lastBusinessId", slug.value.toLowerCase().trim());
     const target = typeof route.query.redirect === "string" ? route.query.redirect : null;
-    router.replace(auth.isSuperAdmin ? "/superadmin" : target || "/dashboard");
+    let dest = auth.isSuperAdmin ? "/superadmin" : target || (auth.isRider ? "/deliveries" : "/dashboard");
+    if (!auth.isSuperAdmin && !target) {
+      // Gaya ng WRS: kapag may active na paalala mula sa admin, doon muna
+      try { if ((await api.get("/reminders/active")).data.length) dest = "/reminders"; } catch { /* hindi kritikal */ }
+    }
+    router.replace(dest);
   } catch (e) {
     error.value = errMsg(e, "Hindi maka-login.");
   } finally {

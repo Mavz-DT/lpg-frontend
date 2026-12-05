@@ -5,6 +5,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
+import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { STATUS_META, fmtBizDay, dueText } from "../../utils/tracking.js";
 import { businessDay } from "../../utils/phTime.js";
@@ -68,16 +69,24 @@ async function reloadAll() {
 // ===================== Edit =====================
 const editOpen = ref(false);
 const editErr = ref("");
-const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", customerType: "", active: true });
+const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", customerType: "", active: true, latitude: null, longitude: null });
 function openEdit() {
-  Object.assign(edit, { name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", customerType: c.value.customerType || "", active: c.value.active });
+  Object.assign(edit, {
+    name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", customerType: c.value.customerType || "", active: c.value.active,
+    latitude: c.value.latitude ?? null, longitude: c.value.longitude ?? null,
+  });
   editErr.value = "";
   editOpen.value = true;
 }
 async function saveEdit() {
   editErr.value = "";
   try {
-    await api.patch(`/customers/${id}`, { ...edit });
+    const { latitude, longitude, ...profile } = edit;
+    await api.patch(`/customers/${id}`, profile);
+    // Pin sa mapa (Delivery Map) — hiwalay na endpoint; isinesave lang kapag nagbago
+    if (latitude !== (c.value.latitude ?? null) || longitude !== (c.value.longitude ?? null)) {
+      await api.put(`/customers/${id}/location`, { latitude, longitude });
+    }
     editOpen.value = false;
     await loadCustomer();
   } catch (e) { editErr.value = errMsg(e); }
@@ -181,6 +190,8 @@ onMounted(reloadAll);
           <div class="small text-muted">
             <i class="bi bi-telephone me-1"></i>{{ c.contactNumber || "—" }}
             <span class="ms-2"><i class="bi bi-geo-alt me-1"></i>{{ c.address || "—" }}</span>
+            <a v-if="c.latitude !== null && c.latitude !== undefined" class="ms-2 text-decoration-none" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.latitude},${c.longitude}`" target="_blank" rel="noopener"><i class="bi bi-pin-map-fill me-1 text-danger"></i>Direksyon</a>
+            <span v-else class="ms-2 text-muted"><i class="bi bi-pin-map me-1"></i>Walang pin</span>
           </div>
           <div v-if="c.notes" class="small text-muted"><i class="bi bi-sticky me-1"></i>{{ c.notes }}</div>
         </div>
@@ -377,6 +388,7 @@ onMounted(reloadAll);
         <option value="">— Walang uri —</option>
         <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
       </select>
+      <CustomerPinMap v-model:latitude="edit.latitude" v-model:longitude="edit.longitude" class="mb-3" />
       <div class="form-check form-switch">
         <input id="cActive" v-model="edit.active" class="form-check-input" type="checkbox" />
         <label class="form-check-label small" for="cActive">Active</label>

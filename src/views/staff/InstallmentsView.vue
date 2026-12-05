@@ -87,7 +87,7 @@ onMounted(load);
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-calendar2-check me-2 text-primary"></i>Hulugang Tangke</h5>
-        <small class="text-muted">Mga tangkeng hinuhulugan — schedule, balanse, at sino ang overdue. Nagsisimula sa Bagong Benta → Hulugan.</small>
+        <small class="text-muted">Mga tangkeng hinuhulugan — schedule, balanse, at sino ang overdue. Nagsisimula sa Daily Sales → Hulugan.</small>
       </div>
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>

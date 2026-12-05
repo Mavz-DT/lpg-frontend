@@ -71,7 +71,7 @@ onMounted(load);
   <div>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Mga Benta</h5>
+        <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Sales Record</h5>
         <small class="text-muted">Business day {{ data?.day || day }} (3:00 AM – 3:00 AM)</small>
       </div>
       <div class="d-flex gap-2 align-items-center">
@@ -81,7 +81,7 @@ onMounted(load);
           <option value="ACTIVE">Active</option>
           <option value="VOIDED">Voided</option>
         </select>
-        <router-link to="/pos" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-cart-plus me-1"></i>Bagong Benta</router-link>
+        <router-link to="/pos" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-cart-check me-1"></i>Daily Sales</router-link>
       </div>
     </div>
 

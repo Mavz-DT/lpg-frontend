@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
+import { currentPosition } from "../../utils/map.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
@@ -56,6 +57,7 @@ async function run(fn, okMsg) {
   try {
     await fn();
     if (okMsg) notify(okMsg);
+    window.dispatchEvent(new Event("lpg:deliveries-changed"));
     await load(true);
   } catch (e) {
     error.value = errMsg(e);
@@ -65,6 +67,18 @@ async function run(fn, okMsg) {
 const assign = (s, riderId) => run(() => api.post(`/deliveries/${s._id}/assign`, { riderId: riderId || null }), "Na-update ang rider.");
 const claim = (s) => run(() => api.post(`/deliveries/${s._id}/claim`), `Sa iyo na ang ${saleNoLabel(s.saleNo)}.`);
 const out = (s) => run(() => api.post(`/deliveries/${s._id}/out`), "Paalis na.");
+// Nasa bahay na ng customer → i-pin ang lokasyon (para sa Delivery Map sa susunod)
+const pinning = ref(null);
+async function pinHere(s) {
+  if (!s.customer) return;
+  if (!confirm(`I-pin ang kasalukuyang lokasyon mo bilang lokasyon ni ${s.customerName}?`)) return;
+  pinning.value = s._id;
+  try {
+    const p = await currentPosition();
+    await api.put(`/customers/${s.customer}/location`, { latitude: p.lat, longitude: p.lng });
+    flash.value = `Na-pin ang lokasyon ni ${s.customerName}${p.accuracy ? ` (±${Math.round(p.accuracy)} m)` : ""}.`;
+  } catch (e) { error.value = e.response ? errMsg(e) : e.message; } finally { pinning.value = null; }
+}
 
 // Na-deliver
 const doneFor = ref(null);
@@ -82,6 +96,7 @@ async function submitDone() {
     await api.post(`/deliveries/${doneFor.value._id}/delivered`, { collected: Number(done.collected || 0), method: done.method, refNo: done.refNo });
     notify(`Na-deliver ang ${saleNoLabel(doneFor.value.saleNo)}.`);
     doneFor.value = null;
+    window.dispatchEvent(new Event("lpg:deliveries-changed"));
     await load(true);
   } catch (e) { doneErr.value = errMsg(e); }
 }
@@ -130,7 +145,7 @@ onUnmounted(() => clearInterval(timer));
   <div>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-truck me-2 text-primary"></i>Mga Delivery</h5>
+        <h5 class="fw-bold mb-0"><i class="bi bi-truck-flatbed me-2 text-primary"></i>Delivery Details</h5>
         <small class="text-muted">{{ isRider ? "Ang mga delivery mo, at ang mga wala pang rider" : "Assign ng rider at status ng bawat delivery" }} · nagre-refresh kada 30s</small>
       </div>
       <div class="d-flex gap-2">
@@ -220,6 +235,10 @@ onUnmounted(() => clearInterval(timer));
                     </template>
                     <button v-if="(mine(s) || !isRider) && ['PENDING', 'OUT'].includes(s.delivery.status)" class="btn btn-sm btn-outline-danger"
                       @click="failFor = s; failReason = ''; failErr = ''">Hindi natuloy</button>
+                    <button v-if="s.customer && (mine(s) || !isRider)" class="btn btn-sm btn-outline-secondary" :disabled="pinning === s._id"
+                      title="I-pin ang lokasyon ng customer (nasa bahay na niya)" @click="pinHere(s)">
+                      <span v-if="pinning === s._id" class="spinner-border spinner-border-sm"></span><i v-else class="bi bi-pin-map"></i>
+                    </button>
                   </div>
                 </div>
                 <div v-if="s.delivery.status === 'FAILED'" class="small text-danger mt-1">{{ s.delivery.failReason }}</div>
