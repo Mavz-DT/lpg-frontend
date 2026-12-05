@@ -19,17 +19,17 @@ const fmtDate = (d) =>
   new Date(d).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
 
 const MOVE_LABEL = {
-  RECEIVE_REFILLER_EXCHANGE: { label: "Refiller exchange", cls: "text-bg-primary" },
-  RECEIVE_NEW_CYLINDERS: { label: "Bagong tangke / stock", cls: "text-bg-success" },
-  ADJUST: { label: "Adjustment", cls: "text-bg-warning" },
-  SALE: { label: "Benta", cls: "text-bg-secondary" },
-  SALE_VOID: { label: "Void ng benta", cls: "text-bg-danger" },
-  SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "text-bg-info" },
-  PURCHASE_VOID: { label: "Void ng pagbili", cls: "text-bg-danger" },
-  INSTALLMENT_COMPLETE: { label: "Hulugan: bayad na", cls: "text-bg-primary" },
-  INSTALLMENT_REOPEN: { label: "Hulugan: binuksan ulit", cls: "text-bg-warning" },
-  INSTALLMENT_REPOSSESS: { label: "Hulugan: binawi", cls: "text-bg-dark" },
-  OPENING_LOAN: { label: "Opening (hiniram)", cls: "text-bg-light" },
+  RECEIVE_REFILLER_EXCHANGE: { label: "Refiller exchange", cls: "bg-primary-subtle text-primary border border-primary-subtle" },
+  RECEIVE_NEW_CYLINDERS: { label: "Bagong tangke / stock", cls: "bg-success-subtle text-success border border-success-subtle" },
+  ADJUST: { label: "Adjustment", cls: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" },
+  SALE: { label: "Benta", cls: "bg-secondary-subtle text-secondary border border-secondary-subtle" },
+  SALE_VOID: { label: "Void ng benta", cls: "bg-danger-subtle text-danger border border-danger-subtle" },
+  SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "bg-info-subtle text-info-emphasis border border-info-subtle" },
+  PURCHASE_VOID: { label: "Void ng pagbili", cls: "bg-danger-subtle text-danger border border-danger-subtle" },
+  INSTALLMENT_COMPLETE: { label: "Hulugan: bayad na", cls: "bg-primary-subtle text-primary border border-primary-subtle" },
+  INSTALLMENT_REOPEN: { label: "Hulugan: binuksan ulit", cls: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" },
+  INSTALLMENT_REPOSSESS: { label: "Hulugan: binawi", cls: "bg-dark text-white" },
+  OPENING_LOAN: { label: "Opening (hiniram)", cls: "bg-light text-dark border" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const isAcc = (r) => r?.kind === "ACCESSORY";
@@ -151,120 +151,207 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-      <div>
-        <h5 class="fw-bold mb-0"><i class="bi bi-box-seam me-2 text-primary"></i>Inventory</h5>
-        <small class="text-muted">Bilang ng cylinders kada brand × size, at stock ng accessories</small>
+  <div class="inventory-page pb-4">
+    <!-- Header Section -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+      <div class="d-flex align-items-center gap-3">
+        <div class="header-icon bg-primary bg-opacity-10 text-primary rounded-3 d-flex align-items-center justify-content-center">
+          <i class="bi bi-box-seam fs-4"></i>
+        </div>
+        <div>
+          <h4 class="fw-bold mb-0 text-dark">Inventory</h4>
+          <p class="text-muted small mb-0">Bilang ng cylinders kada brand × size, at stock ng accessories</p>
+        </div>
       </div>
       <div class="d-flex gap-2">
-        <button v-if="auth.isAdmin" class="btn btn-outline-warning btn-sm fw-semibold" :disabled="!rows.length" @click="openAdjust()">
+        <button
+          v-if="auth.isAdmin"
+          class="btn btn-outline-warning btn-sm px-3 py-2 fw-semibold rounded-3 shadow-xs"
+          :disabled="!rows.length"
+          @click="openAdjust()"
+        >
           <i class="bi bi-sliders me-1"></i>Adjust
         </button>
-        <button class="btn btn-primary btn-sm fw-semibold" :disabled="!rows.length" @click="openReceive">
+        <button
+          class="btn btn-primary btn-sm px-3 py-2 fw-semibold rounded-3 shadow-sm"
+          :disabled="!rows.length"
+          @click="openReceive"
+        >
           <i class="bi bi-truck me-1"></i>Tanggap ng Stock
         </button>
       </div>
     </div>
 
-    <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
-    <div v-if="flash" class="alert alert-success py-2 small">{{ flash }}</div>
+    <!-- Alerts -->
+    <div v-if="error" class="alert alert-danger border-0 shadow-sm rounded-3 py-2 px-3 small d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <span>{{ error }}</span>
+    </div>
+    <div v-if="flash" class="alert alert-success border-0 shadow-sm rounded-3 py-2 px-3 small d-flex align-items-center gap-2">
+      <i class="bi bi-check-circle-fill"></i>
+      <span>{{ flash }}</span>
+    </div>
 
-    <!-- Totals -->
-    <div class="row g-2 mb-3">
-      <div v-for="c in [
-        { k: 'fullQty', label: 'Full', icon: 'bi-fire', color: 'success' },
-        { k: 'emptyQty', label: 'Empty', icon: 'bi-circle', color: 'secondary' },
-        { k: 'customerHeldQty', label: 'Nasa Customer', icon: 'bi-person-check', color: 'info' },
-        { k: 'total', label: 'Kabuuan (pag-aari)', icon: 'bi-collection', color: 'primary' },
-      ]" :key="c.k" class="col-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body py-2">
-            <small class="text-muted fw-semibold"><i :class="['bi', c.icon, `text-${c.color}`, 'me-1']"></i>{{ c.label }}</small>
-            <div class="fs-4 fw-bold">{{ totals[c.k] }}</div>
+    <!-- KPI Totals Cards -->
+    <div class="row g-3 mb-3">
+      <div
+        v-for="c in [
+          { k: 'fullQty', label: 'Full', icon: 'bi-fire', bg: 'bg-success-subtle', text: 'text-success' },
+          { k: 'emptyQty', label: 'Empty', icon: 'bi-circle', bg: 'bg-secondary-subtle', text: 'text-secondary' },
+          { k: 'customerHeldQty', label: 'Nasa Customer', icon: 'bi-person-check', bg: 'bg-info-subtle', text: 'text-info-emphasis' },
+          { k: 'total', label: 'Kabuuan (pag-aari)', icon: 'bi-collection', bg: 'bg-primary-subtle', text: 'text-primary' },
+        ]"
+        :key="c.k"
+        class="col-6 col-lg-3"
+      >
+        <div class="card border-0 shadow-sm rounded-4 h-100 stat-card">
+          <div class="card-body p-3 d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small fw-semibold mb-1">{{ c.label }}</div>
+              <div class="fs-3 fw-bold text-dark lh-1">{{ totals[c.k] }}</div>
+            </div>
+            <div :class="['stat-icon rounded-3 d-flex align-items-center justify-content-center', c.bg, c.text]">
+              <i :class="['bi', c.icon, 'fs-5']"></i>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Halaga ng stock (ADMIN lang) -->
-    <div v-if="value" class="row g-2 mb-3">
+    <!-- Halaga ng Stock (ADMIN lang) -->
+    <div v-if="value" class="row g-3 mb-4">
       <div class="col-12 col-md-6">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body py-2">
-            <small class="text-muted fw-semibold"><i class="bi bi-wallet2 text-warning me-1"></i>Total Acquired Value (Puhunan)</small>
-            <div class="fs-4 fw-bold">{{ formatPeso(value.acquired) }}</div>
-            <small class="text-muted">Full qty × Acquired Cost (lahat ng items)</small>
-            <div v-if="value.noCost" class="small text-warning-emphasis mt-1">
-              <i class="bi bi-exclamation-triangle me-1"></i>{{ value.noCost }} item na may stock pero walang puhunan — hindi kasama.
-              <router-link to="/pricing">Ilagay sa Products &amp; Pricing</router-link>
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+          <div class="card-body p-3">
+            <div class="d-flex align-items-start justify-content-between">
+              <div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mb-2">
+                  <i class="bi bi-wallet2 me-1"></i>Total Acquired Value (Puhunan)
+                </span>
+                <div class="fs-3 fw-bold text-dark">{{ formatPeso(value.acquired) }}</div>
+                <small class="text-muted d-block mt-1">Full qty × Acquired Cost (lahat ng items)</small>
+              </div>
+              <div class="stat-icon bg-warning-subtle text-warning-emphasis rounded-3 d-flex align-items-center justify-content-center">
+                <i class="bi bi-tag fs-5"></i>
+              </div>
+            </div>
+            <div v-if="value.noCost" class="alert alert-warning border-0 py-1 px-2 small mt-2 mb-0 rounded-2">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ value.noCost }} item na may stock pero walang puhunan — hindi kasama.
+              <router-link to="/pricing" class="fw-semibold text-decoration-underline">Ilagay sa Products &amp; Pricing</router-link>
             </div>
           </div>
         </div>
       </div>
       <div class="col-12 col-md-6">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body py-2">
-            <small class="text-muted fw-semibold"><i class="bi bi-cash-stack text-success me-1"></i>Total Sales Value (Potensyal)</small>
-            <div class="fs-4 fw-bold">{{ formatPeso(value.sales) }}</div>
-            <small class="text-muted">Full qty × Sales Value (lahat ng items)</small>
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+          <div class="card-body p-3">
+            <div class="d-flex align-items-start justify-content-between">
+              <div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle mb-2">
+                  <i class="bi bi-cash-stack me-1"></i>Total Sales Value (Potensyal)
+                </span>
+                <div class="fs-3 fw-bold text-success">{{ formatPeso(value.sales) }}</div>
+                <small class="text-muted d-block mt-1">Full qty × Sales Value (lahat ng items)</small>
+              </div>
+              <div class="stat-icon bg-success-subtle text-success rounded-3 d-flex align-items-center justify-content-center">
+                <i class="bi bi-graph-up-arrow fs-5"></i>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-      <div class="col-12"><small class="text-muted">Batay sa Full lang (laman na gas, presyo ng Refill/Swap; accessories kada piraso). Hindi kasama ang empty at ang halaga ng tangke mismo.</small></div>
+      <div class="col-12 mt-1">
+        <div class="d-flex align-items-center gap-1 text-muted small px-1">
+          <i class="bi bi-info-circle"></i>
+          <span>Batay sa Full lang (laman na gas, presyo ng Refill/Swap; accessories kada piraso). Hindi kasama ang empty at ang halaga ng tangke mismo.</span>
+        </div>
+      </div>
     </div>
 
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- Main Inventory Table -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+      <div class="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between">
+        <span class="fw-bold text-dark small text-uppercase tracking-wider">
+          <i class="bi bi-grid-3x3-gap me-1 text-primary"></i>Kasalukuyang Stock
+        </span>
+        <span v-if="rows.length" class="badge bg-light text-muted border fw-normal">{{ rows.length }} items</span>
+      </div>
       <div class="card-body p-0">
-        <div v-if="loading" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
-        <div v-else-if="!rows.length" class="text-center text-muted py-5 small">
-          Wala pang product. <router-link v-if="auth.isAdmin" to="/pricing">Magdagdag sa Products &amp; Pricing</router-link>
+        <div v-if="loading" class="text-center text-muted py-5">
+          <div class="spinner-border text-primary mb-2" role="status"></div>
+          <div class="small">Kinukuha ang inventory...</div>
+        </div>
+        <div v-else-if="!rows.length" class="text-center text-muted py-5">
+          <i class="bi bi-box2 fs-1 d-block mb-2 opacity-50"></i>
+          <p class="small mb-2">Wala pang product sa listahan.</p>
+          <router-link v-if="auth.isAdmin" to="/pricing" class="btn btn-sm btn-primary rounded-3">
+            Magdagdag sa Products &amp; Pricing
+          </router-link>
         </div>
         <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0 small">
-            <thead class="table-light">
-              <tr>
-                <th>Product</th>
-                <th class="text-center">Full</th>
-                <th class="text-center">Empty</th>
-                <th class="text-center">Nasa Customer</th>
-                <th class="text-center">Kabuuan</th>
+          <table class="table table-hover align-middle mb-0 small custom-table">
+            <thead>
+              <tr class="table-light text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                <th class="ps-3 py-2">Product</th>
+                <th class="text-center py-2">Full</th>
+                <th class="text-center py-2">Empty</th>
+                <th class="text-center py-2">Nasa Customer</th>
+                <th class="text-center py-2">Kabuuan</th>
                 <template v-if="value">
-                  <th class="text-end">Acq. Cost</th>
-                  <th class="text-end">Sales Val.</th>
-                  <th class="text-end">Total (Acq/Sales)</th>
+                  <th class="text-end py-2">Acq. Cost</th>
+                  <th class="text-end py-2">Sales Val.</th>
+                  <th class="text-end py-2">Total (Acq/Sales)</th>
                 </template>
-                <th v-if="auth.isAdmin"></th>
+                <th v-if="auth.isAdmin" class="pe-3 py-2 text-end">Aksyon</th>
               </tr>
             </thead>
             <tbody>
               <template v-for="r in rows" :key="r.product">
-              <tr v-if="r.product === firstAcc" class="table-light">
-                <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 3 : 0)" class="fw-semibold small text-muted">
-                  <i class="bi bi-tools me-1"></i>Accessories <span class="fw-normal">(stock kada piraso; hindi kasama sa bilang ng tangke sa itaas)</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="fw-semibold">{{ r.brand }}</span> <span class="text-primary fw-semibold">{{ r.size }}</span>
-                  <span v-if="r.lowStock" class="badge text-bg-danger ms-1">Low stock</span>
-                </td>
-                <td class="text-center fw-bold" :class="r.lowStock ? 'text-danger' : 'text-success'">{{ r.fullQty }}<span v-if="isAcc(r)" class="fw-normal text-muted small"> pcs</span></td>
-                <td class="text-center">{{ isAcc(r) ? "—" : r.emptyQty }}</td>
-                <td class="text-center">{{ isAcc(r) ? "—" : r.customerHeldQty }}</td>
-                <td class="text-center fw-semibold">{{ isAcc(r) ? "—" : r.total }}</td>
-                <template v-if="value">
-                  <td class="text-end">{{ money(r.acqCost) }}</td>
-                  <td class="text-end">{{ money(r.salesValue) }}</td>
-                  <td class="text-end text-nowrap">
-                    <div class="fw-semibold">{{ money(r.acqTotal) }}</div>
-                    <div class="text-success" style="font-size: 0.75rem;">{{ money(r.salesTotal) }}</div>
+                <tr v-if="r.product === firstAcc" class="section-divider">
+                  <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 3 : 0)" class="ps-3 py-2 fw-semibold small text-secondary bg-light">
+                    <i class="bi bi-tools me-1 text-primary"></i>Accessories
+                    <span class="fw-normal text-muted ms-1">(stock kada piraso; hindi kasama sa bilang ng tangke sa itaas)</span>
                   </td>
-                </template>
-                <td v-if="auth.isAdmin" class="text-end">
-                  <button class="btn btn-sm btn-outline-warning" title="Adjust" @click="openAdjust(r)"><i class="bi bi-sliders"></i></button>
-                </td>
-              </tr>
+                </tr>
+                <tr :class="{ 'bg-danger-subtle bg-opacity-10': r.lowStock }">
+                  <td class="ps-3 py-2">
+                    <div class="d-flex align-items-center flex-wrap gap-1">
+                      <span class="fw-bold text-dark">{{ r.brand }}</span>
+                      <span class="badge bg-primary-subtle text-primary fw-semibold">{{ r.size }}</span>
+                      <span v-if="r.lowStock" class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">
+                        <i class="bi bi-exclamation-circle me-1"></i>Low stock
+                      </span>
+                    </div>
+                  </td>
+                  <td class="text-center py-2">
+                    <span
+                      class="badge rounded-pill px-2 py-1 fw-bold fs-6-sm"
+                      :class="r.lowStock ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'"
+                    >
+                      {{ r.fullQty }}<span v-if="isAcc(r)" class="fw-normal small ms-1">pcs</span>
+                    </span>
+                  </td>
+                  <td class="text-center py-2 text-secondary fw-medium">{{ isAcc(r) ? "—" : r.emptyQty }}</td>
+                  <td class="text-center py-2 text-info-emphasis fw-medium">{{ isAcc(r) ? "—" : r.customerHeldQty }}</td>
+                  <td class="text-center py-2 fw-bold text-dark">{{ isAcc(r) ? "—" : r.total }}</td>
+                  <template v-if="value">
+                    <td class="text-end py-2 text-muted">{{ money(r.acqCost) }}</td>
+                    <td class="text-end py-2 text-muted">{{ money(r.salesValue) }}</td>
+                    <td class="text-end py-2 text-nowrap">
+                      <div class="fw-semibold text-dark">{{ money(r.acqTotal) }}</div>
+                      <div class="text-success fw-medium" style="font-size: 0.72rem;">{{ money(r.salesTotal) }}</div>
+                    </td>
+                  </template>
+                  <td v-if="auth.isAdmin" class="pe-3 py-2 text-end">
+                    <button
+                      class="btn btn-sm btn-light border text-warning-emphasis hover-warning"
+                      title="Adjust stock"
+                      @click="openAdjust(r)"
+                    >
+                      <i class="bi bi-sliders"></i>
+                    </button>
+                  </td>
+                </tr>
               </template>
             </tbody>
           </table>
@@ -272,38 +359,67 @@ onMounted(load);
       </div>
     </div>
 
-    <!-- Movements -->
-    <div class="card border-0 shadow-sm">
-      <div class="card-body p-0">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
-          <h6 class="fw-bold mb-0 small"><i class="bi bi-list-check me-1"></i>Mga Galaw (audit)</h6>
-          <select v-model="moveFilter" class="form-select form-select-sm" style="max-width: 220px;" @change="loadMoves">
-            <option value="">Lahat ng product</option>
-            <option v-for="r in rows" :key="r.product" :value="r.product">{{ r.brand }} {{ r.size }}</option>
-          </select>
+    <!-- Movements / Audit Log -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+      <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-3 border-bottom">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-clock-history text-primary"></i>
+          <h6 class="fw-bold mb-0 small text-uppercase tracking-wider text-dark">Mga Galaw (Audit Log)</h6>
         </div>
-        <div v-if="movesLoading" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span></div>
-        <div v-else-if="!moves.length" class="text-center text-muted py-4 small">Wala pang galaw.</div>
+        <select v-model="moveFilter" class="form-select form-select-sm rounded-3" style="max-width: 230px;" @change="loadMoves">
+          <option value="">Lahat ng product</option>
+          <option v-for="r in rows" :key="r.product" :value="r.product">{{ r.brand }} {{ r.size }}</option>
+        </select>
+      </div>
+      <div class="card-body p-0">
+        <div v-if="movesLoading" class="text-center text-muted py-4">
+          <span class="spinner-border spinner-border-sm text-primary me-2"></span>
+          <span class="small">Sinusuri ang history...</span>
+        </div>
+        <div v-else-if="!moves.length" class="text-center text-muted py-4 small">
+          <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+          Wala pang naitalang galaw.
+        </div>
         <div v-else class="table-responsive">
-          <table class="table table-sm align-middle mb-0 small">
-            <thead class="table-light">
-              <tr><th>Kailan</th><th>Product</th><th>Uri</th><th class="text-center">Full</th><th class="text-center">Empty</th><th>Ref / Note</th><th>Sino</th></tr>
+          <table class="table table-hover table-sm align-middle mb-0 small custom-table">
+            <thead>
+              <tr class="table-light text-muted text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">
+                <th class="ps-3 py-2">Kailan</th>
+                <th class="py-2">Product</th>
+                <th class="py-2">Uri</th>
+                <th class="text-center py-2">Full</th>
+                <th class="text-center py-2">Empty</th>
+                <th class="py-2">Ref / Note</th>
+                <th class="pe-3 py-2">Sino</th>
+              </tr>
             </thead>
             <tbody>
               <tr v-for="m in moves" :key="m._id">
-                <td class="text-nowrap">{{ fmtDate(m.at) }}</td>
-                <td class="text-nowrap">{{ m.brand }} {{ m.size }}</td>
-                <td><span class="badge" :class="MOVE_LABEL[m.type]?.cls || 'text-bg-light'">{{ MOVE_LABEL[m.type]?.label || m.type }}</span></td>
-                <td class="text-center text-nowrap">
-                  <span v-if="m.fullDelta" :class="m.fullDelta > 0 ? 'text-success' : 'text-danger'">{{ signed(m.fullDelta) }}</span>
+                <td class="ps-3 py-2 text-nowrap text-muted">{{ fmtDate(m.at) }}</td>
+                <td class="py-2 text-nowrap fw-semibold text-dark">{{ m.brand }} {{ m.size }}</td>
+                <td class="py-2">
+                  <span class="badge rounded-pill fw-medium" :class="MOVE_LABEL[m.type]?.cls || 'bg-light text-dark border'">
+                    {{ MOVE_LABEL[m.type]?.label || m.type }}
+                  </span>
+                </td>
+                <td class="text-center py-2 text-nowrap">
+                  <span v-if="m.fullDelta" class="fw-bold" :class="m.fullDelta > 0 ? 'text-success' : 'text-danger'">
+                    {{ signed(m.fullDelta) }}
+                  </span>
                   <span class="text-muted"> = {{ m.fullAfter }}</span>
                 </td>
-                <td class="text-center text-nowrap">
-                  <span v-if="m.emptyDelta" :class="m.emptyDelta > 0 ? 'text-success' : 'text-danger'">{{ signed(m.emptyDelta) }}</span>
+                <td class="text-center py-2 text-nowrap">
+                  <span v-if="m.emptyDelta" class="fw-bold" :class="m.emptyDelta > 0 ? 'text-success' : 'text-danger'">
+                    {{ signed(m.emptyDelta) }}
+                  </span>
                   <span class="text-muted"> = {{ m.emptyAfter }}</span>
                 </td>
-                <td class="text-muted">{{ [m.refNo, m.note].filter(Boolean).join(" · ") }}</td>
-                <td>{{ m.username }}</td>
+                <td class="py-2 text-muted">{{ [m.refNo, m.note].filter(Boolean).join(" · ") || "—" }}</td>
+                <td class="pe-3 py-2">
+                  <span class="badge bg-light text-secondary border fw-normal">
+                    <i class="bi bi-person me-1"></i>{{ m.username }}
+                  </span>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -311,95 +427,209 @@ onMounted(load);
       </div>
     </div>
 
-    <!-- ===== Receive ===== -->
+    <!-- ===== Receive Modal ===== -->
     <AppModal v-if="recvOpen" title="Tanggap ng Stock" icon="bi-truck" size="modal-lg" @close="recvOpen = false">
-      <div v-if="recvErr" class="alert alert-danger py-2 small">{{ recvErr }}</div>
-      <div class="btn-group btn-group-sm w-100 mb-3" role="group">
+      <div v-if="recvErr" class="alert alert-danger border-0 py-2 small rounded-3">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ recvErr }}
+      </div>
+
+      <div class="btn-group w-100 mb-3 shadow-xs" role="group">
         <input id="tRefiller" v-model="recv.type" type="radio" class="btn-check" value="REFILLER_EXCHANGE" />
-        <label class="btn btn-outline-primary" for="tRefiller">
-          <i class="bi bi-arrow-left-right me-1"></i>Refiller exchange <span class="d-none d-sm-inline">(empty → full)</span>
+        <label class="btn btn-outline-primary py-2 fw-semibold small" for="tRefiller">
+          <i class="bi bi-arrow-left-right me-1"></i>Refiller exchange <span class="d-none d-sm-inline fw-normal">(empty → full)</span>
         </label>
         <input id="tNew" v-model="recv.type" type="radio" class="btn-check" value="NEW_CYLINDERS" />
-        <label class="btn btn-outline-success" for="tNew"><i class="bi bi-plus-circle me-1"></i>Bagong tangke / accessories</label>
+        <label class="btn btn-outline-success py-2 fw-semibold small" for="tNew">
+          <i class="bi bi-plus-circle me-1"></i>Bagong tangke / accessories
+        </label>
       </div>
-      <p class="small text-muted mb-2">
-        <template v-if="recv.type === 'REFILLER_EXCHANGE'">Ibinigay ang empties sa refiller, tinanggap ang full: <strong>FULL +N, EMPTY −N</strong>.</template>
-        <template v-else>Bagong cylinders (hal. pamalit sa naibenta sa New Set) o bagong stock ng accessories: <strong>FULL/stock +N</strong> lang.</template>
-      </p>
 
-      <div v-for="(it, i) in recv.items" :key="i" class="d-flex gap-2 mb-2">
-        <select v-model="it.productId" class="form-select form-select-sm">
-          <option value="" disabled>Piliin ang product…</option>
-          <option v-for="r in rows" :key="r.product" :value="r.product"
-            :disabled="recv.items.some((x, j) => j !== i && x.productId === r.product) || (isAcc(r) && recv.type === 'REFILLER_EXCHANGE')">
-            {{ r.brand }} {{ r.size }} {{ isAcc(r) ? `(Stock ${r.fullQty})` : `(Full ${r.fullQty} · Empty ${r.emptyQty})` }}
-          </option>
-        </select>
-        <input v-model.number="it.qty" type="number" min="1" step="1" class="form-control form-control-sm" style="max-width: 90px;" aria-label="Dami" />
-        <button class="btn btn-sm btn-outline-danger" :disabled="recv.items.length === 1" aria-label="Tanggalin" @click="recv.items.splice(i, 1)">
-          <i class="bi bi-trash"></i>
+      <div class="alert alert-light border small text-muted py-2 px-3 rounded-3 mb-3">
+        <i class="bi bi-info-circle text-primary me-1"></i>
+        <template v-if="recv.type === 'REFILLER_EXCHANGE'">Ibinigay ang empties sa refiller, tinanggap ang full: <strong class="text-dark">FULL +N, EMPTY −N</strong>.</template>
+        <template v-else>Bagong cylinders (hal. pamalit sa naibenta sa New Set) o bagong stock ng accessories: <strong class="text-dark">FULL/stock +N</strong> lang.</template>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold text-secondary mb-1">Mga Product</label>
+        <div v-for="(it, i) in recv.items" :key="i" class="d-flex gap-2 mb-2 align-items-center">
+          <select v-model="it.productId" class="form-select form-select-sm rounded-3">
+            <option value="" disabled>Piliin ang product…</option>
+            <option
+              v-for="r in rows"
+              :key="r.product"
+              :value="r.product"
+              :disabled="recv.items.some((x, j) => j !== i && x.productId === r.product) || (isAcc(r) && recv.type === 'REFILLER_EXCHANGE')"
+            >
+              {{ r.brand }} {{ r.size }} {{ isAcc(r) ? `(Stock ${r.fullQty})` : `(Full ${r.fullQty} · Empty ${r.emptyQty})` }}
+            </option>
+          </select>
+          <input
+            v-model.number="it.qty"
+            type="number"
+            min="1"
+            step="1"
+            class="form-control form-control-sm rounded-3 text-center fw-semibold"
+            style="max-width: 95px;"
+            aria-label="Dami"
+            placeholder="Qty"
+          />
+          <button
+            class="btn btn-sm btn-outline-danger rounded-3"
+            :disabled="recv.items.length === 1"
+            aria-label="Tanggalin"
+            @click="recv.items.splice(i, 1)"
+          >
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+        <button class="btn btn-sm btn-outline-primary rounded-3 mt-1" @click="recv.items.push({ productId: '', qty: 1 })">
+          <i class="bi bi-plus-lg me-1"></i>Isa pang product
         </button>
       </div>
-      <button class="btn btn-sm btn-link px-0 mb-3" @click="recv.items.push({ productId: '', qty: 1 })">
-        <i class="bi bi-plus-lg me-1"></i>Isa pang product
-      </button>
 
-      <div class="row g-2">
+      <div class="row g-2 mt-2 pt-2 border-top">
         <div class="col-sm-5">
-          <label class="form-label small fw-semibold">Ref No. (DR / resibo)</label>
-          <input v-model="recv.refNo" type="text" maxlength="60" class="form-control form-control-sm" />
+          <label class="form-label small fw-semibold text-secondary">Ref No. (DR / resibo)</label>
+          <input v-model="recv.refNo" type="text" maxlength="60" class="form-control form-control-sm rounded-3" placeholder="Hal. DR-1024" />
         </div>
         <div class="col-sm-7">
-          <label class="form-label small fw-semibold">Note</label>
-          <input v-model="recv.note" type="text" maxlength="200" class="form-control form-control-sm" />
+          <label class="form-label small fw-semibold text-secondary">Note</label>
+          <input v-model="recv.note" type="text" maxlength="200" class="form-control form-control-sm rounded-3" placeholder="Opsyonal na detalye..." />
         </div>
       </div>
 
-      <div v-if="recvPreview.length" class="mt-3 small">
-        <div class="fw-semibold mb-1">Preview</div>
-        <div v-for="p in recvPreview" :key="p.label" :class="{ 'text-danger': p.short }">
-          <template v-if="p.acc">{{ p.label }}: Stock {{ p.full }}</template>
-          <template v-else>{{ p.label }}: Full {{ p.full }} · Empty {{ p.empty }}</template>
-          <span v-if="p.short"> — kulang ang empties</span>
+      <div v-if="recvPreview.length" class="mt-3 p-3 bg-light border rounded-3 small">
+        <div class="fw-bold text-uppercase text-muted mb-2" style="font-size: 0.7rem; letter-spacing: 0.04em;">
+          <i class="bi bi-eye me-1"></i>Preview ng Pagbabago
+        </div>
+        <div
+          v-for="p in recvPreview"
+          :key="p.label"
+          class="d-flex align-items-center justify-content-between py-1 border-bottom border-light-subtle last-no-border"
+          :class="p.short ? 'text-danger fw-semibold' : 'text-dark'"
+        >
+          <span>{{ p.label }}</span>
+          <span>
+            <template v-if="p.acc">Stock: <strong>{{ p.full }}</strong></template>
+            <template v-else>Full: <strong>{{ p.full }}</strong> · Empty: <strong>{{ p.empty }}</strong></template>
+            <span v-if="p.short" class="badge bg-danger ms-1">Kulang ang empties</span>
+          </span>
         </div>
       </div>
+
       <template #footer>
-        <button class="btn btn-light btn-sm" @click="recvOpen = false">Cancel</button>
-        <button class="btn btn-primary btn-sm fw-semibold" :disabled="recvBusy || recvPreview.some((p) => p.short)" @click="submitReceive">
+        <button class="btn btn-light border btn-sm px-3 rounded-3" @click="recvOpen = false">Cancel</button>
+        <button
+          class="btn btn-primary btn-sm px-4 fw-semibold rounded-3"
+          :disabled="recvBusy || recvPreview.some((p) => p.short)"
+          @click="submitReceive"
+        >
           <span v-if="recvBusy" class="spinner-border spinner-border-sm me-1"></span>Save
         </button>
       </template>
     </AppModal>
 
-    <!-- ===== Adjust ===== -->
+    <!-- ===== Adjust Modal ===== -->
     <AppModal v-if="adjOpen" title="Inventory Adjustment" icon="bi-sliders" @close="adjOpen = false">
-      <div v-if="adjErr" class="alert alert-danger py-2 small">{{ adjErr }}</div>
-      <label class="form-label small fw-semibold">Product</label>
-      <select v-model="adj.productId" class="form-select form-select-sm mb-3">
-        <option value="" disabled>Piliin…</option>
-        <option v-for="r in rows" :key="r.product" :value="r.product">{{ r.brand }} {{ r.size }}</option>
-      </select>
-      <div class="row g-2 mb-2">
-        <div class="col-6">
-          <label class="form-label small fw-semibold">{{ isAcc(adjRow) ? "STOCK" : "FULL" }} (+ / −)</label>
-          <input v-model.number="adj.fullDelta" type="number" step="1" class="form-control form-control-sm" />
-          <div v-if="adjRow" class="form-text">{{ adjRow.fullQty }} → {{ adjRow.fullQty + (Number(adj.fullDelta) || 0) }}</div>
+      <div v-if="adjErr" class="alert alert-danger border-0 py-2 small rounded-3">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ adjErr }}
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold text-secondary">Product</label>
+        <select v-model="adj.productId" class="form-select form-select-sm rounded-3">
+          <option value="" disabled>Piliin…</option>
+          <option v-for="r in rows" :key="r.product" :value="r.product">{{ r.brand }} {{ r.size }}</option>
+        </select>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div :class="isAcc(adjRow) ? 'col-12' : 'col-6'">
+          <div class="p-2 border rounded-3 bg-light">
+            <label class="form-label small fw-bold text-secondary mb-1">{{ isAcc(adjRow) ? "STOCK" : "FULL" }} (+ / −)</label>
+            <input v-model.number="adj.fullDelta" type="number" step="1" class="form-control form-control-sm rounded-3 fw-bold" />
+            <div v-if="adjRow" class="form-text fw-semibold text-primary mt-1">
+              {{ adjRow.fullQty }} → {{ adjRow.fullQty + (Number(adj.fullDelta) || 0) }}
+            </div>
+          </div>
         </div>
         <div v-if="!isAcc(adjRow)" class="col-6">
-          <label class="form-label small fw-semibold">EMPTY (+ / −)</label>
-          <input v-model.number="adj.emptyDelta" type="number" step="1" class="form-control form-control-sm" />
-          <div v-if="adjRow" class="form-text">{{ adjRow.emptyQty }} → {{ adjRow.emptyQty + (Number(adj.emptyDelta) || 0) }}</div>
+          <div class="p-2 border rounded-3 bg-light">
+            <label class="form-label small fw-bold text-secondary mb-1">EMPTY (+ / −)</label>
+            <input v-model.number="adj.emptyDelta" type="number" step="1" class="form-control form-control-sm rounded-3 fw-bold" />
+            <div v-if="adjRow" class="form-text fw-semibold text-secondary mt-1">
+              {{ adjRow.emptyQty }} → {{ adjRow.emptyQty + (Number(adj.emptyDelta) || 0) }}
+            </div>
+          </div>
         </div>
       </div>
-      <label class="form-label small fw-semibold">Dahilan *</label>
-      <input v-model="adj.reason" type="text" maxlength="200" list="adjReasons" class="form-control form-control-sm" />
-      <datalist id="adjReasons"><option v-for="r in ADJ_REASONS" :key="r" :value="r" /></datalist>
+
+      <div>
+        <label class="form-label small fw-semibold text-secondary">Dahilan <span class="text-danger">*</span></label>
+        <input
+          v-model="adj.reason"
+          type="text"
+          maxlength="200"
+          list="adjReasons"
+          class="form-control form-control-sm rounded-3"
+          placeholder="Pumili o mag-type ng dahilan..."
+        />
+        <datalist id="adjReasons"><option v-for="r in ADJ_REASONS" :key="r" :value="r" /></datalist>
+      </div>
+
       <template #footer>
-        <button class="btn btn-light btn-sm" @click="adjOpen = false">Cancel</button>
-        <button class="btn btn-warning btn-sm fw-semibold" :disabled="adjBusy || !adj.productId || adj.reason.trim().length < 3" @click="submitAdjust">
+        <button class="btn btn-light border btn-sm px-3 rounded-3" @click="adjOpen = false">Cancel</button>
+        <button
+          class="btn btn-warning btn-sm px-4 fw-semibold rounded-3"
+          :disabled="adjBusy || !adj.productId || adj.reason.trim().length < 3"
+          @click="submitAdjust"
+        >
           <span v-if="adjBusy" class="spinner-border spinner-border-sm me-1"></span>Save
         </button>
       </template>
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.header-icon {
+  width: 46px;
+  height: 46px;
+}
+
+.stat-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.custom-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.hover-warning:hover {
+  background-color: var(--bs-warning-bg-subtle);
+  border-color: var(--bs-warning-border-subtle);
+}
+
+.tracking-wider {
+  letter-spacing: 0.05em;
+}
+
+.fs-6-sm {
+  font-size: 0.85rem;
+}
+
+.last-no-border:last-child {
+  border-bottom: none !important;
+}
+</style>
