@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import api from "./services/api.js";
 import { useAuthStore } from "./stores/auth.js";
 import { sessionState } from "./utils/sessionState.js";
@@ -7,6 +8,7 @@ import { startSessionScheduler, stopSessionScheduler } from "./utils/sessionSche
 import { needRefresh, updateApp, dismissUpdate, clearAppCaches } from "./pwa.js";
 
 const auth = useAuthStore();
+const router = useRouter();
 
 // 3:00 AM PHT auto-logout (o 1 oras para sa impersonation → balik sa SuperAdmin)
 watch(
@@ -60,8 +62,36 @@ async function checkNotice() {
     const { data } = await api.get("/notice");
     forced.value = auth.impersonating ? "" : data.forcedMessage; // ang SuperAdmin mismo ang nagpadala
     announcements.value = data.announcements;
+    applyBilling(data.billing);
   } catch { /* hayaan */ }
 }
+// ===== Subscription (gaya ng WRS): reminder 3 araw bago + billing lock pagka-expire =====
+const reminder = ref("");
+const todayStamp = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+function applyBilling(b) {
+  if (!b || auth.impersonating) { reminder.value = ""; return; }
+  if (b.type === "BILLING_LOCK") {
+    reminder.value = "";
+    auth.setBillingLocked(true);
+    if (router.currentRoute.value.path !== "/billing") router.push("/billing");
+    return;
+  }
+  // Na-verify na ang bayad (o binuksan ng SuperAdmin) → buksan ulit ang app
+  if (auth.billingLocked) auth.setBillingLocked(false);
+  reminder.value = b.type === "REMINDER" && localStorage.getItem("reminderDismissed") !== todayStamp() ? b.message : "";
+}
+function dismissReminder() {
+  localStorage.setItem("reminderDismissed", todayStamp());
+  reminder.value = "";
+}
+// 402 mula sa API habang ginagamit ang app → diretso sa Billing
+watch(() => sessionState.billingLocked, (on) => {
+  if (!on) return;
+  sessionState.billingLocked = false;
+  auth.setBillingLocked(true);
+  if (router.currentRoute.value.path !== "/billing") router.push("/billing");
+});
+
 function dismiss(a) {
   dismissed.value = [...dismissed.value, a._id].slice(-50);
   try { localStorage.setItem("dismissedAnnouncements", JSON.stringify(dismissed.value)); } catch { /* ok */ }
@@ -75,7 +105,7 @@ async function closeForced() {
 }
 watch(isTenantUser, (on) => {
   clearInterval(noticeTimer);
-  if (!on) { forced.value = ""; announcements.value = []; return; }
+  if (!on) { forced.value = ""; announcements.value = []; reminder.value = ""; return; }
   checkNotice();
   noticeTimer = setInterval(checkNotice, 60000);
 }, { immediate: true });
@@ -83,8 +113,17 @@ onUnmounted(() => clearInterval(noticeTimer));
 </script>
 
 <template>
-  <!-- Announcements (maaaring i-dismiss) -->
-  <div v-if="visibleAnn.length" class="announce-wrap">
+  <!-- Subscription reminder (closeable; balik bukas) + announcements -->
+  <div v-if="reminder || visibleAnn.length" class="announce-wrap">
+    <div v-if="reminder" class="alert alert-warning d-flex align-items-start gap-2 py-2 px-3 mb-1 shadow-sm">
+      <i class="bi bi-alarm mt-1"></i>
+      <div class="small flex-grow-1">
+        {{ reminder }}
+        <router-link v-if="auth.isAdmin" to="/billing" class="fw-semibold ms-1" @click="dismissReminder">Pumunta sa Billing</router-link>
+      </div>
+      <button type="button" class="btn-close small" aria-label="Isara" @click="dismissReminder"></button>
+    </div>
+    <!-- Announcements (maaaring i-dismiss) -->
     <div v-for="a in visibleAnn" :key="a._id" class="alert d-flex align-items-start gap-2 py-2 px-3 mb-1 shadow-sm" :class="ANN[a.type]?.cls">
       <i :class="['bi', ANN[a.type]?.icon, 'mt-1']"></i>
       <div class="small flex-grow-1">

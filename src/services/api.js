@@ -22,6 +22,10 @@ api.interceptors.response.use(
     if (status === 401 && localStorage.getItem("token")) {
       sessionState.expired = true;
     }
+    // Expired na subscription (gaya ng WRS) → Billing page lang
+    if (status === 402 && code === "BILLING_LOCKED" && localStorage.getItem("token")) {
+      sessionState.billingLocked = true;
+    }
     if (status === 403 && code === "TENANT_SUSPENDED" && localStorage.getItem("token")) {
       sessionState.suspended = true;
       sessionState.message = err.response.data.message;

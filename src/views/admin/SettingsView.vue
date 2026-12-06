@@ -24,6 +24,7 @@ const form = reactive({
   enableInstallment: false,
   installmentMonths: 6,
   closedWeekdays: [0],
+  enableProductQr: false,
 });
 const WEEKDAYS = [[0, "Linggo"], [1, "Lunes"], [2, "Martes"], [3, "Miyerkules"], [4, "Huwebes"], [5, "Biyernes"], [6, "Sabado"]];
 function toggleClosed(d) {
@@ -46,6 +47,7 @@ function fill(s) {
   form.enableInstallment = !!s.enableInstallment;
   form.installmentMonths = s.installmentMonths ?? 6;
   form.closedWeekdays = [...(s.closedWeekdays ?? [0])];
+  form.enableProductQr = !!s.enableProductQr;
 }
 
 async function load() {
@@ -215,6 +217,15 @@ onMounted(load);
                 <input v-model.number="form.crossBrandSwapFee" type="number" min="0" step="0.01" class="form-control" />
               </div>
               <div class="form-text">0 = walang dagdag. Pwedeng baguhin ng cashier kada transaksyon.</div>
+            </div>
+
+            <hr class="my-3">
+            <div class="form-check form-switch mb-2">
+              <input id="tgQr" v-model="form.enableProductQr" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgQr">
+                <strong>QR code ng produkto</strong>
+                <span class="text-muted">(mag-print ng QR label at i-scan sa POS o Products &amp; Pricing; puwede rin ang factory barcode at scanner gun)</span>
+              </label>
             </div>
 
             <hr class="my-3">

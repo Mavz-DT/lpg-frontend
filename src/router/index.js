@@ -49,6 +49,18 @@ const routes = [
       { path: "purchases", name: "purchases", component: () => import("../views/admin/PurchasesView.vue"), meta: { menu: "purchases" } },
       { path: "pricing", name: "pricing", component: () => import("../views/admin/PricingView.vue"), meta: { menu: "pricing" } },
       { path: "settings", name: "settings", component: () => import("../views/admin/SettingsView.vue"), meta: { menu: "settings" } },
+      // Link na nasa QR label (<app>/scan?code=ACC-0007): Admin → Products & Pricing; iba → POS (idadagdag sa order)
+      {
+        path: "scan",
+        name: "scan",
+        redirect: (to) => {
+          const auth = useAuthStore();
+          const scan = typeof to.query.code === "string" ? to.query.code : "";
+          if (!scan) return { name: "dashboard" };
+          return { name: auth.isAdmin ? "pricing" : "pos", query: { scan } };
+        },
+      },
+      { path: "billing", name: "billing", component: () => import("../views/admin/BillingView.vue"), meta: { menu: "billing" } },
     ],
   },
 
@@ -82,6 +94,9 @@ router.beforeEach((to) => {
   }
   if (to.matched.some((r) => r.meta.superAdminOnly) && !auth.isSuperAdmin) return homeFor(auth);
   if (to.matched.some((r) => r.meta.tenantOnly) && auth.isSuperAdmin) return "/superadmin";
+
+  // Billing lock (expired na subscription, gaya ng WRS): Billing page lang
+  if (auth.billingLocked && !auth.isSuperAdmin) return to.path === "/billing" ? true : "/billing";
 
   // Per-menu access (frontend-hide; may sariling role guard ang backend)
   const menuKey = to.meta.menu;

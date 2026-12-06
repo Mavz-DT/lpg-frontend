@@ -28,10 +28,18 @@ export const useAuthStore = defineStore("auth", () => {
   const slug = computed(() => tenant.value?.slug || "");
   const businessName = computed(() => tenant.value?.businessName || "");
   const settings = computed(() => user.value?.settings || {});
+  // Expired na subscription → Billing page lang (hindi naka-lock ang SuperAdmin na nag-iimpersonate)
+  const billingLocked = computed(() => !!tenant.value?.subscriptionLocked && !impersonating.value);
+  const setBillingLocked = (on) => {
+    if (!user.value?.tenant || !!user.value.tenant.subscriptionLocked === !!on) return;
+    user.value = { ...user.value, tenant: { ...user.value.tenant, subscriptionLocked: !!on } };
+    localStorage.setItem("user", JSON.stringify(user.value));
+  };
 
   // ADMIN = lahat ng menu; STAFF/RIDER = enabledMenus lang (+ mga laging bukas)
   const canSeeMenu = (menu) => {
     if (!menu) return false;
+    if (billingLocked.value) return menu.key === "billing" && isAdmin.value;
     if (menu.needsDelivery && !user.value?.settings?.enableDelivery) return false;
     if (menu.needsInstallment && !user.value?.settings?.enableInstallment) return false;
     if (menu.needsEmployee && !user.value?.hasEmployee) return false;
@@ -135,7 +143,7 @@ export const useAuthStore = defineStore("auth", () => {
     token, user, expiresAt,
     isAuthenticated, isExpired, role, username, fullName,
     isSuperAdmin, isAdmin, isStaff, isRider,
-    enabledMenus, tenant, slug, businessName, settings,
+    enabledMenus, tenant, slug, businessName, settings, billingLocked, setBillingLocked,
     canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession,
     impersonating, startImpersonation, stopImpersonation,
   };

@@ -1,5 +1,9 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, nextTick } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import ScanModal from "../../components/ScanModal.vue";
+import { findByScan, parseScan, qrDataUrl, qrPayload, printLabels } from "../../utils/productQr.js";
+import { useScanWedge } from "../../composables/useScanWedge.js";
 import api, { errMsg } from "../../services/api.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
@@ -204,7 +208,113 @@ async function cancelScheduled(s, p) {
 
 const noSetup = computed(() => settings.value && !settings.value.enabledBrands?.length);
 
-onMounted(load);
+// ===================== QR code / barcode =====================
+const route = useRoute();
+const router = useRouter();
+const qrOn = computed(() => !!settings.value?.enableProductQr);
+const highlightId = ref("");
+
+// QR ng isang produkto: larawan + barcode (factory) + print
+const qrOpen = ref(false);
+const qrProd = ref(null);
+const qrImg = ref("");
+const qrErr = ref("");
+const qrBusy = ref(false);
+const qrForm = reactive({ barcode: "", copies: 1, withPrice: true });
+async function openQr(p) {
+  qrProd.value = p;
+  qrImg.value = "";
+  qrErr.value = "";
+  Object.assign(qrForm, { barcode: p.barcode || "", copies: 1, withPrice: true });
+  qrOpen.value = true;
+  try { qrImg.value = await qrDataUrl(qrPayload(p), 360); } catch (e) { qrErr.value = "Hindi magawa ang QR."; }
+}
+async function saveBarcode() {
+  qrErr.value = "";
+  qrBusy.value = true;
+  try {
+    const { data } = await api.patch(`/products/${qrProd.value._id}`, { barcode: qrForm.barcode.trim() });
+    const p = products.value.find((x) => x._id === data._id);
+    if (p) p.barcode = data.barcode;
+    qrProd.value = { ...qrProd.value, barcode: data.barcode };
+    notify(data.barcode ? `Na-save ang barcode ng ${data.brand} ${data.size}.` : `Tinanggal ang barcode ng ${data.brand} ${data.size}.`);
+  } catch (e) {
+    qrErr.value = errMsg(e, "Hindi ma-save ang barcode.");
+  } finally {
+    qrBusy.value = false;
+  }
+}
+function downloadQr() {
+  const a = document.createElement("a");
+  a.href = qrImg.value;
+  a.download = `${qrProd.value.code}.png`;
+  a.click();
+}
+async function printOne() {
+  qrBusy.value = true;
+  try { await printLabels([qrProd.value], { withPrice: qrForm.withPrice, copies: Number(qrForm.copies) || 1, fileName: `qr-${qrProd.value.code}.pdf` }); }
+  catch { qrErr.value = "Hindi magawa ang PDF."; }
+  finally { qrBusy.value = false; }
+}
+
+// Print Labels (marami): accessories ang naka-check by default
+const lblOpen = ref(false);
+const lblBusy = ref(false);
+const lblErr = ref("");
+const lblForm = reactive({ ids: [], copies: 1, withPrice: true });
+const labelable = computed(() => products.value.filter((p) => p.active && p.code));
+function openLabels() {
+  lblForm.ids = labelable.value.filter(isAcc).map((p) => p._id);
+  lblForm.copies = 1;
+  lblForm.withPrice = true;
+  lblErr.value = "";
+  lblOpen.value = true;
+}
+const lblCount = computed(() => lblForm.ids.length * Math.max(1, Number(lblForm.copies) || 1));
+async function submitLabels() {
+  lblErr.value = "";
+  lblBusy.value = true;
+  try {
+    const list = labelable.value.filter((p) => lblForm.ids.includes(p._id));
+    await printLabels(list, { withPrice: lblForm.withPrice, copies: Math.max(1, Number(lblForm.copies) || 1) });
+    lblOpen.value = false;
+  } catch {
+    lblErr.value = "Hindi magawa ang PDF.";
+  } finally {
+    lblBusy.value = false;
+  }
+}
+
+// Scan → hanapin at buksan ang produkto
+const scanOpen = ref(false);
+const scanStatus = ref(null);
+async function goToScanned(text) {
+  if (!qrOn.value) return;
+  const p = findByScan(products.value, text);
+  if (!p) {
+    scanStatus.value = { ok: false, text: `Hindi kilala ang code: ${parseScan(text)}` };
+    if (!scanOpen.value) error.value = scanStatus.value.text;
+    return;
+  }
+  error.value = "";
+  scanOpen.value = false;
+  if (!p.active) showInactive.value = true;
+  highlightId.value = p._id;
+  await nextTick();
+  document.getElementById(`prod-${p._id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  openQr(p);
+  setTimeout(() => { if (highlightId.value === p._id) highlightId.value = ""; }, 4000);
+}
+useScanWedge(goToScanned, { enabled: () => qrOn.value && !qrOpen.value && !lblOpen.value });
+
+onMounted(async () => {
+  await load();
+  const code = route.query.scan;
+  if (code) {
+    router.replace({ query: { ...route.query, scan: undefined } });
+    goToScanned(String(code));
+  }
+});
 </script>
 
 <template>
@@ -214,7 +324,15 @@ onMounted(load);
         <h5 class="fw-bold mb-0"><i class="bi bi-tags me-2 text-primary"></i>Products &amp; Pricing</h5>
         <small class="text-muted">Brand × size, presyo, at buwanang price update (may history)</small>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
+        <template v-if="qrOn">
+          <button class="btn btn-outline-dark btn-sm fw-semibold" :disabled="loading" title="I-scan ang QR o barcode" @click="scanStatus = null; scanOpen = true">
+            <i class="bi bi-qr-code-scan me-1"></i>Scan
+          </button>
+          <button class="btn btn-outline-dark btn-sm fw-semibold" :disabled="loading || !labelable.length" @click="openLabels">
+            <i class="bi bi-printer me-1"></i>Print Labels
+          </button>
+        </template>
         <button class="btn btn-outline-primary btn-sm fw-semibold" :disabled="loading || noSetup" @click="openAdd('CYLINDER')">
           <i class="bi bi-plus-lg me-1"></i>Add Product
         </button>
@@ -270,13 +388,17 @@ onMounted(load);
               <tr v-if="p._id === firstAcc" class="table-light">
                 <td colspan="8" class="fw-semibold small text-muted"><i class="bi bi-tools me-1"></i>Accessories <span class="fw-normal">(presyo kada piraso)</span></td>
               </tr>
-              <tr :class="{ 'opacity-50': !p.active }">
+              <tr :id="`prod-${p._id}`" :class="{ 'opacity-50': !p.active, 'table-info': highlightId === p._id }">
                 <td>
                   <div class="fw-semibold">{{ p.brand }} <span class="text-primary">{{ p.size }}</span></div>
                   <div class="text-muted" style="font-size: 0.7rem;">
                     <span v-if="!p.active" class="badge text-bg-secondary me-1">Inactive</span>
                     <span v-if="!(p.refillPrice > 0)" class="badge text-bg-warning me-1">Walang presyo</span>
                     <span v-if="p.priceSince">Mula {{ fmtDate(p.priceSince) }}</span>
+                    <template v-if="qrOn && p.code">
+                      <span class="badge text-bg-light border font-monospace ms-1">{{ p.code }}</span>
+                      <span v-if="p.barcode" class="ms-1" title="Factory barcode"><i class="bi bi-upc"></i> {{ p.barcode }}</span>
+                    </template>
                   </div>
                 </td>
                 <td class="text-end fw-semibold">{{ formatPeso(p.refillPrice) }}</td>
@@ -296,6 +418,9 @@ onMounted(load);
                   <span v-if="!p.scheduled?.length" class="text-muted">—</span>
                 </td>
                 <td class="text-end text-nowrap">
+                  <button v-if="qrOn && p.code" class="btn btn-sm btn-outline-dark me-1" title="QR code / barcode" :aria-label="`QR code ng ${p.brand} ${p.size}`" @click="openQr(p)">
+                    <i class="bi bi-qr-code"></i>
+                  </button>
                   <button class="btn btn-sm btn-outline-secondary me-1" title="Price history" @click="openHistory(p)">
                     <i class="bi bi-clock-history"></i>
                   </button>
@@ -502,5 +627,79 @@ onMounted(load);
         </table>
       </div>
     </AppModal>
+  
+    <!-- ===== QR ng produkto ===== -->
+    <AppModal v-if="qrOpen && qrProd" :title="`QR · ${qrProd.brand} ${qrProd.size}`" icon="bi-qr-code" @close="qrOpen = false">
+      <div v-if="qrErr" class="alert alert-danger py-2 small">{{ qrErr }}</div>
+      <div class="text-center mb-3">
+        <img v-if="qrImg" :src="qrImg" :alt="`QR code ${qrProd.code}`" class="border rounded-3 p-2 bg-white" style="width: 220px; height: 220px;" />
+        <div v-else class="py-5"><span class="spinner-border spinner-border-sm"></span></div>
+        <div class="font-monospace fw-bold mt-1">{{ qrProd.code }}</div>
+        <div class="small text-muted">{{ formatPeso(qrProd.refillPrice) }}<template v-if="isAcc(qrProd)"> / piraso</template></div>
+      </div>
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-5">
+          <label class="form-label small fw-semibold mb-1" for="qrCopies">Ilang label</label>
+          <input id="qrCopies" v-model.number="qrForm.copies" type="number" min="1" max="96" class="form-control form-control-sm" />
+        </div>
+        <div class="col-7">
+          <div class="form-check small mb-1">
+            <input id="qrPrice" v-model="qrForm.withPrice" class="form-check-input" type="checkbox" />
+            <label class="form-check-label" for="qrPrice">Isama ang presyo sa label</label>
+          </div>
+        </div>
+      </div>
+      <label class="form-label small fw-semibold mb-1" for="qrBarcode">Factory barcode <span class="fw-normal text-muted">(optional)</span></label>
+      <div class="input-group input-group-sm">
+        <input id="qrBarcode" v-model="qrForm.barcode" type="text" maxlength="40" class="form-control" placeholder="i-scan o i-type ang barcode na nasa pakete" autocomplete="off" />
+        <button class="btn btn-outline-primary" :disabled="qrBusy || qrForm.barcode.trim() === (qrProd.barcode || '')" @click="saveBarcode">Save</button>
+      </div>
+      <div class="form-text">Kung may sariling barcode ang item, ilagay dito para ma-scan na hindi na kailangan ng QR label.</div>
+      <template #footer>
+        <button class="btn btn-light btn-sm me-auto" :disabled="!qrImg" @click="downloadQr"><i class="bi bi-download me-1"></i>PNG</button>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="qrBusy" @click="printOne">
+          <span v-if="qrBusy" class="spinner-border spinner-border-sm me-1"></span><i v-else class="bi bi-printer me-1"></i>Print Label (PDF)
+        </button>
+      </template>
+    </AppModal>
+
+    <!-- ===== Print Labels ===== -->
+    <AppModal v-if="lblOpen" title="Print QR Labels" icon="bi-printer" size="modal-lg" @close="lblOpen = false">
+      <div v-if="lblErr" class="alert alert-danger py-2 small">{{ lblErr }}</div>
+      <div class="d-flex flex-wrap gap-3 align-items-end mb-2">
+        <div>
+          <label class="form-label small fw-semibold mb-1" for="lblCopies">Ilang label kada produkto</label>
+          <input id="lblCopies" v-model.number="lblForm.copies" type="number" min="1" max="96" class="form-control form-control-sm" style="max-width: 120px;" />
+        </div>
+        <div class="form-check small mb-1">
+          <input id="lblPrice" v-model="lblForm.withPrice" class="form-check-input" type="checkbox" />
+          <label class="form-check-label" for="lblPrice">Isama ang presyo</label>
+        </div>
+        <div class="ms-auto small">
+          <button class="btn btn-link btn-sm p-0 me-2" @click="lblForm.ids = labelable.map((p) => p._id)">Lahat</button>
+          <button class="btn btn-link btn-sm p-0 me-2" @click="lblForm.ids = labelable.filter(isAcc).map((p) => p._id)">Accessories lang</button>
+          <button class="btn btn-link btn-sm p-0" @click="lblForm.ids = []">Wala</button>
+        </div>
+      </div>
+      <div class="list-group small" style="max-height: 50vh; overflow: auto;">
+        <label v-for="p in labelable" :key="p._id" class="list-group-item d-flex align-items-center gap-2">
+          <input v-model="lblForm.ids" class="form-check-input m-0" type="checkbox" :value="p._id" />
+          <span class="fw-semibold">{{ p.brand }} <span class="text-primary">{{ p.size }}</span></span>
+          <span v-if="isAcc(p)" class="badge text-bg-light border">Accessory</span>
+          <span class="ms-auto font-monospace text-muted">{{ p.code }}</span>
+          <span class="text-muted">{{ formatPeso(p.refillPrice) }}</span>
+        </label>
+      </div>
+      <div class="form-text">A4, 3 × 8 na label (24 kada pahina, ≈ 70 × 37 mm). Kapag nagbago ang presyo, mag-print ulit kung kasama ang presyo sa label.</div>
+      <template #footer>
+        <small class="text-muted me-auto">{{ lblCount }} label · {{ Math.ceil(lblCount / 24) || 0 }} pahina</small>
+        <button class="btn btn-light btn-sm" @click="lblOpen = false">Cancel</button>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="lblBusy || !lblForm.ids.length" @click="submitLabels">
+          <span v-if="lblBusy" class="spinner-border spinner-border-sm me-1"></span><i v-else class="bi bi-printer me-1"></i>Gumawa ng PDF
+        </button>
+      </template>
+    </AppModal>
+
+    <ScanModal v-if="scanOpen" title="Scan → hanapin ang produkto" :status="scanStatus" @scan="goToScanned" @close="scanOpen = false" />
   </div>
 </template>

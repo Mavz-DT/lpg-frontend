@@ -7,6 +7,10 @@ import ReceiptModal from "../../components/ReceiptModal.vue";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { LINE_LABEL } from "../../utils/receipt.js";
+import { useRoute, useRouter } from "vue-router";
+import ScanModal from "../../components/ScanModal.vue";
+import { findByScan, parseScan } from "../../utils/productQr.js";
+import { useScanWedge } from "../../composables/useScanWedge.js";
 
 const auth = useAuthStore();
 const settings = computed(() => auth.settings || {});
@@ -316,7 +320,50 @@ async function loadProducts() {
     loadErr.value = errMsg(e);
   }
 }
-onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
+
+// ===== QR / barcode scan (Settings → QR code ng produkto) =====
+const route = useRoute();
+const router = useRouter();
+const qrOn = computed(() => !!settings.value.enableProductQr);
+const scanOpen = ref(false);
+const scanStatus = ref(null);
+const scanToast = ref(null);
+let toastTimer = null;
+function showScanResult(st) {
+  scanStatus.value = st;
+  if (scanOpen.value) return;
+  scanToast.value = st;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { scanToast.value = null; }, 3000);
+}
+// Na-scan → idagdag sa order. Accessory na nasa order na → +1 qty.
+// Tangke na nasa order na (SWAP/REFILL) → +1 qty; kung hindi, bagong line (default SWAP).
+function addScanned(text) {
+  if (!qrOn.value) return;
+  const p = findByScan(products.value, text);
+  if (!p) { showScanResult({ ok: false, text: `Hindi kilala o hindi active ang code: ${parseScan(text)}` }); return; }
+  let l = form.lines.find((x) => x.productId === p._id && (isAcc(p) || ["SWAP", "REFILL"].includes(x.lineType)));
+  if (l) {
+    l.qty = Number(l.qty || 0) + 1;
+  } else {
+    l = form.lines.find((x) => !x.productId);
+    if (!l) { l = blankLine(); form.lines.push(l); l = form.lines[form.lines.length - 1]; }
+    selectProduct(l, p._id);
+  }
+  showScanResult({ ok: true, text: `+1 ${p.brand} ${p.size} — qty ${l.qty}` });
+}
+useScanWedge(addScanned, { enabled: () => qrOn.value });
+
+onMounted(async () => {
+  await loadProducts();
+  auth.refreshMe().catch(() => {});
+  // Galing sa /scan (phone camera na nag-scan ng QR label)
+  const code = route.query.scan;
+  if (code) {
+    router.replace({ query: { ...route.query, scan: undefined } });
+    addScanned(String(code));
+  }
+});
 </script>
 
 <template>
@@ -333,6 +380,9 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
         </div>
       </div>
       <div class="d-flex gap-2">
+        <button v-if="qrOn" type="button" class="btn btn-primary btn-sm px-3 fw-semibold" title="I-scan ang QR o barcode ng produkto" @click="scanStatus = null; scanOpen = true">
+          <i class="bi bi-qr-code-scan me-1"></i>Scan
+        </button>
         <button type="button" class="btn-3d btn-3d-light btn-sm px-3" @click="reset" title="I-clear ang form">
           <i class="bi bi-arrow-counterclockwise me-1"></i>Clear
         </button>
@@ -918,10 +968,22 @@ onMounted(() => { loadProducts(); auth.refreshMe().catch(() => {}); });
     </AppModal>
 
     <ReceiptModal v-if="receipt" :sale="receipt" primary-label="Bagong Benta" @primary="reset" @close="reset" />
+    <ScanModal v-if="scanOpen" title="Scan → idagdag sa order" :status="scanStatus" @scan="addScanned" @close="scanOpen = false" />
+    <div v-if="scanToast" class="scan-toast alert shadow py-2 px-3 small mb-0" :class="scanToast.ok ? 'alert-success' : 'alert-danger'" role="status">
+      <i :class="['bi', scanToast.ok ? 'bi-upc-scan' : 'bi-x-circle-fill', 'me-1']"></i>{{ scanToast.text }}
+    </div>
   </div>
 </template>
 
 <style scoped>
+.scan-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 1080;
+  max-width: 90vw;
+}
 .border-dashed {
   border-style: dashed !important;
 }
