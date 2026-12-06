@@ -4,7 +4,9 @@
 // columns: [{ key, label, type: "money" | "int" | "kg" | "text" | "pct", get?(row) }]
 // ============================================================================
 
-const val = (c, r) => (c.get ? c.get(r) : r[c.key]);
+// Ang footer row na may __flat ay naka-key na sa c.key (hindi na dadaan sa get)
+const val = (c, r) => (r.__flat || !c.get ? r[c.key] : c.get(r));
+const footRows = (t) => (t ? (Array.isArray(t) ? t : [t]) : []);
 
 const fmt = (c, v, { forPdf = false } = {}) => {
   if (v === null || v === undefined || v === "") return "";
@@ -30,7 +32,7 @@ export function exportCsv(filename, columns, rows, totalRow = null) {
   };
   const lines = [columns.map((c) => esc(c.label)).join(",")];
   for (const r of rows) lines.push(columns.map((c) => esc(raw(c, r))).join(","));
-  if (totalRow) lines.push(columns.map((c) => esc(raw(c, totalRow))).join(","));
+  for (const f of footRows(totalRow)) lines.push(columns.map((c) => esc(raw(c, f))).join(","));
   // BOM para tama ang ñ / ₱ sa Excel
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   download(blob, `${filename}.csv`);
@@ -54,7 +56,7 @@ export async function exportPdf({ filename, title, subtitle, businessName, colum
     startY: 84,
     head: [columns.map((c) => ascii(c.label))],
     body: rows.map((r) => columns.map((c) => ascii(fmt(c, val(c, r), { forPdf: true })))),
-    foot: totalRow ? [columns.map((c) => ascii(fmt(c, val(c, totalRow), { forPdf: true })))] : undefined,
+    foot: footRows(totalRow).length ? footRows(totalRow).map((f) => columns.map((c) => ascii(fmt(c, val(c, f), { forPdf: true })))) : undefined,
     styles: { fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [13, 110, 253] },
     footStyles: { fillColor: [233, 236, 239], textColor: 20, fontStyle: "bold" },

@@ -277,14 +277,25 @@ export const HELP = {
     ] }],
   },
   "/reports": {
-    title: "Reports",
-    sections: [{ h: "Paano", items: [
-      "Piliin ang range (Ngayon, Ngayong buwan, …) at i-export bilang CSV (Excel) o PDF.",
-      "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang.",
-      "Audit: voided, discount, binagong presyo, at stock correction — para sa pag-review.",
-      "Benta: may hiwalay na column ang accessories at hulugan, at ang Expenses, Maintenance, Sahod, Bills (daily) at Net kita.",
-      "Cash: kasama ang hulog, at ang lahat ng lumabas sa kaha (supplier, expenses, bills, sahod/bale).",
-    ] }],
+    title: "Reports & Analytics",
+    sections: [
+      { h: "Mga tab", items: [
+        "Daily Summary: benta, gastos, net profit, bayad (Cash/GCash/Bank), utang, Cash on Hand, Walk-in vs Delivery, at Sales by Item ng isang araw.",
+        "Month to Date: kada araw ng buwan (o Custom Range) — may TOTAL at DAILY AVG (hinati sa mga araw na may benta), Sales Breakdown at Per-unit Average.",
+        "Item Summary: araw × item ng isang buwan. Pumili ng Qty o Sales, at Lahat / Walk-in / Delivery.",
+        "YTD Items: buwan × item ng isang taon, Total o Daily Avg.",
+        "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
+        "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
+        "Drivers (kapag naka-ON ang Delivery): mga na-deliver kada rider — Daily, MTD o YTD; Buod o Detalye.",
+        "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo.",
+      ] },
+      { h: "Tips", items: [
+        "Bawat table ay may Fullscreen, PDF at CSV (Excel) na button sa kanang itaas.",
+        "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills (hinati kada bukas na araw).",
+        "Ang Qty ng tangke ay Refill + Swap + New Set + Hiram + Hulugan; ang accessories ay bilang ng piraso.",
+        "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang. I-click ang customer para buksan.",
+      ] },
+    ],
   },
   "/remittances": {
     title: "Rider Remittance",
