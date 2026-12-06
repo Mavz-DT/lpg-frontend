@@ -81,19 +81,31 @@ async function submitAdd() {
   }
 }
 
-// ===================== Edit (active / threshold) =====================
+// ===================== Edit (pangalan / active / threshold) =====================
 const editOpen = ref(false);
 const editErr = ref("");
-const editForm = reactive({ _id: "", label: "", active: true, lowStockThreshold: 0, kind: "CYLINDER", priced: true });
+const editForm = reactive({ _id: "", label: "", brand: "", size: "", origBrand: "", origSize: "", active: true, lowStockThreshold: 0, kind: "CYLINDER", priced: true });
 function openEdit(p) {
-  Object.assign(editForm, { _id: p._id, label: `${p.brand} ${p.size}`, active: p.active, lowStockThreshold: p.lowStockThreshold, kind: p.kind, priced: p.refillPrice > 0 });
+  Object.assign(editForm, {
+    _id: p._id, label: `${p.brand} ${p.size}`, brand: p.brand, size: p.size, origBrand: p.brand, origSize: p.size,
+    active: p.active, lowStockThreshold: p.lowStockThreshold, kind: p.kind, priced: p.refillPrice > 0,
+  });
   editErr.value = "";
   editOpen.value = true;
 }
+// Tangke: brand/size mula sa Settings (kasama ang kasalukuyan kahit natanggal na sa Settings)
+const withCur = (list, cur) => (list || []).some((x) => x.toLowerCase() === String(cur).toLowerCase()) ? list : [cur, ...(list || [])];
+const editBrands = computed(() => withCur(settings.value?.enabledBrands, editForm.origBrand));
+const editSizes = computed(() => withCur(settings.value?.enabledSizes, editForm.origSize));
+const nameChanged = computed(() => editForm.brand.trim() !== editForm.origBrand || editForm.size.trim() !== editForm.origSize);
 async function submitEdit() {
   editErr.value = "";
+  if (editForm.kind === "ACCESSORY" && editForm.brand.trim().length < 2) { editErr.value = "Ilagay ang pangalan ng item."; return; }
   try {
-    await api.patch(`/products/${editForm._id}`, { active: editForm.active, lowStockThreshold: editForm.lowStockThreshold });
+    await api.patch(`/products/${editForm._id}`, {
+      active: editForm.active, lowStockThreshold: editForm.lowStockThreshold,
+      ...(nameChanged.value ? { brand: editForm.brand.trim(), size: editForm.size.trim() } : {}),
+    });
     editOpen.value = false;
     await load();
   } catch (e) {
@@ -525,6 +537,39 @@ onMounted(async () => {
     <!-- ===== Edit ===== -->
     <AppModal v-if="editOpen" :title="editForm.label" icon="bi-pencil" @close="editOpen = false">
       <div v-if="editErr" class="alert alert-danger py-2 small">{{ editErr }}</div>
+
+      <!-- Pangalan -->
+      <div class="row g-2 mb-1">
+        <template v-if="editForm.kind === 'ACCESSORY'">
+          <div class="col-7">
+            <label class="form-label small fw-semibold mb-1" for="edBrand">Pangalan ng item</label>
+            <input id="edBrand" v-model="editForm.brand" type="text" maxlength="40" class="form-control form-control-sm" placeholder="hal. Hose" />
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold mb-1" for="edSize">Variant / size</label>
+            <input id="edSize" v-model="editForm.size" type="text" maxlength="20" class="form-control form-control-sm" placeholder="Standard" />
+          </div>
+        </template>
+        <template v-else>
+          <div class="col-7">
+            <label class="form-label small fw-semibold mb-1" for="edBrand">Brand</label>
+            <select id="edBrand" v-model="editForm.brand" class="form-select form-select-sm">
+              <option v-for="b in editBrands" :key="b" :value="b">{{ b }}</option>
+            </select>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold mb-1" for="edSize">Size</label>
+            <select id="edSize" v-model="editForm.size" class="form-select form-select-sm">
+              <option v-for="s in editSizes" :key="s" :value="s">{{ s }}</option>
+            </select>
+          </div>
+        </template>
+      </div>
+      <div class="form-text mb-3">
+        <template v-if="nameChanged"><i class="bi bi-info-circle me-1"></i>Ang mga lumang benta at resibo ay mananatili sa dating pangalan ({{ editForm.origBrand }} {{ editForm.origSize }}). Hindi nagbabago ang code/QR.</template>
+        <template v-else-if="editForm.kind !== 'ACCESSORY'">Brand at size mula sa Settings.</template>
+      </div>
+
       <div class="form-check form-switch mb-3">
         <input id="edActive" v-model="editForm.active" class="form-check-input" type="checkbox" />
         <label class="form-check-label small" for="edActive">Active (lumalabas sa POS at Inventory)</label>
