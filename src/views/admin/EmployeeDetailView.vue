@@ -75,7 +75,7 @@ const preview = computed(() => {
   const p = editing.value;
   if (!p) return 0;
   const base = p.entries.reduce((s, e) => s + c(e.basePay) + c(e.adjustment), 0);
-  return (base + c(p.mealAllowance) + c(p.otherAllowance) - c(p.sss) - c(p.philhealth) - c(p.pagibig) - c(p.loanDeduction) - c(p.otherDeduction)) / 100;
+  return (base + c(p.mealAllowance) + c(p.otherAllowance) + c(p.bonus) + c(p.cashAdvance) - c(p.sss) - c(p.philhealth) - c(p.pagibig) - c(p.loanDeduction) - c(p.otherDeduction)) / 100;
 });
 const activeLoans = computed(() => loans.value.rows.filter((l) => l.status === "ACTIVE" || l._id === editing.value?.loan));
 async function saveEditor() {
@@ -86,6 +86,7 @@ async function saveEditor() {
     await api.put(`/payslips/${p._id}`, {
       entries: p.entries.map((e) => ({ day: e.day, adjustment: Number(e.adjustment) || 0, remarks: e.remarks })),
       mealAllowance: p.mealAllowance, otherAllowance: p.otherAllowance, otherAllowanceRemarks: p.otherAllowanceRemarks,
+      bonus: p.bonus || 0, bonusRemarks: p.bonusRemarks || "", cashAdvance: p.cashAdvance || 0,
       sss: p.sss, philhealth: p.philhealth, pagibig: p.pagibig, otherDeduction: p.otherDeduction, otherDeductionRemarks: p.otherDeductionRemarks,
       loan: p.loan || null, loanDeduction: p.loan ? p.loanDeduction : 0,
     });
@@ -119,11 +120,18 @@ async function removePs(p) {
   if (!confirm(`I-delete ang payslip ${p.from} – ${p.to}? Mabubuksan ulit ang attendance ng mga araw na iyan.`)) return;
   try { await api.delete(`/payslips/${p._id}`); await loadPs(); } catch (e) { error.value = errMsg(e); }
 }
+const FREQ = { WEEKLY: "Lingguhan", SEMI_MONTHLY: "Kinsenas", MONTHLY: "Buwanan" };
+const payInfo = computed(() => {
+  const e = employee.value;
+  if (!e) return "";
+  const rate = e.rateType === "MONTHLY" ? `Monthly rate ${formatPeso(e.monthlyRate)}` : `Daily rate ${formatPeso(e.dailyRate)}`;
+  return `${e.payType === "DAILY" ? "Araw-araw ang bayad" : `${FREQ[e.payFrequency] || "May payslip"} (payslip)`} · ${rate} · OT ×${e.otRate}`;
+});
 const print = (p) => printPayslip(p, { businessName: auth.businessName, employee: employee.value || {} });
 
 // ---------------- Bale ----------------
 const loans = ref({ rows: [], balance: 0 });
-const newLoan = reactive({ amount: "", day: today, source: "", method: "CASH", remarks: "" });
+const newLoan = reactive({ kind: "LOAN", amount: "", day: today, source: "", method: "CASH", remarks: "" });
 const loanPay = reactive({}); // loanId → { amount, via, method }
 async function loadLoans() {
   try {
@@ -138,7 +146,7 @@ async function createLoan() {
   if (!newLoan.source) { error.value = "Piliin kung saan galing ang bale: Owner o Kaha."; return; }
   try {
     await api.post(`/employees/${id}/loans`, { ...newLoan, amount: Number(newLoan.amount) });
-    Object.assign(newLoan, { amount: "", day: today, source: "", method: "CASH", remarks: "" });
+    Object.assign(newLoan, { kind: "LOAN", amount: "", day: today, source: "", method: "CASH", remarks: "" });
     notify("Naitala ang bale.");
     await loadLoans();
   } catch (e) { error.value = errMsg(e); }
@@ -171,9 +179,10 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
       <div>
         <router-link to="/employees" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Employees</router-link>
         <h5 class="fw-bold text-primary mb-0 mt-1"><i class="bi bi-person-vcard me-2"></i>{{ employee?.name || "…" }}</h5>
-        <small class="text-muted">{{ employee?.position }} · Daily rate {{ formatPeso(employee?.dailyRate) }} · OT ×{{ employee?.otRate }}</small>
+        <small class="text-muted">{{ employee?.position }}<template v-if="employee?.position"> · </template>{{ payInfo }}</small>
       </div>
     </div>
+    <div v-if="employee?.payType === 'DAILY'" class="alert alert-info py-2 small"><i class="bi bi-info-circle me-1"></i>Araw-araw ang bayad nito — bayaran sa <router-link to="/salary">Salary Table</router-link>. Lalabas din dito ang bawat araw na sahod.</div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="flash" class="alert alert-success py-2 small">{{ flash }}</div>
 
@@ -236,7 +245,7 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
               <thead class="table-light"><tr><th class="ps-3">Period</th><th class="text-center">Araw</th><th class="text-end">Base</th><th class="text-end">Deductions</th><th class="text-end">Net pay</th><th>Status</th><th class="text-end pe-3"></th></tr></thead>
               <tbody>
                 <tr v-for="p in ps.rows" :key="p._id">
-                  <td class="ps-3 fw-semibold">{{ p.from }} – {{ p.to }}</td>
+                  <td class="ps-3 fw-semibold text-nowrap">{{ p.kind === "DAILY" ? p.from : `${p.from} – ${p.to}` }} <span v-if="p.kind === 'DAILY'" class="badge text-bg-primary fw-normal">Sahod</span></td>
                   <td class="text-center">{{ p.entries.length }}</td>
                   <td class="text-end">{{ formatPeso(p.totalBasePay + p.totalAdjustments + p.totalAllowances) }}</td>
                   <td class="text-end text-danger">{{ p.totalDeductions ? `−${formatPeso(p.totalDeductions)}` : "" }}</td>
@@ -265,9 +274,15 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
     <!-- BALE -->
     <template v-if="tab === 'loans'">
       <div class="card shadow-sm border-0 rounded-4 mb-3">
-        <div class="card-header bg-primary text-white rounded-top-4 py-2"><i class="bi bi-plus-circle me-2"></i>Bagong Bale</div>
+        <div class="card-header bg-primary text-white rounded-top-4 py-2 d-flex justify-content-between align-items-center"><span><i class="bi bi-plus-circle me-2"></i>Bagong Bale / Cash Advance</span><router-link :to="`/loans?employee=${id}`" class="btn btn-light btn-sm py-0">Loans page <i class="bi bi-box-arrow-up-right"></i></router-link></div>
         <div class="card-body">
           <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-12">
+              <div class="btn-group btn-group-sm" role="group" aria-label="Uri">
+                <button type="button" class="btn" :class="newLoan.kind === 'LOAN' ? 'btn-primary' : 'btn-outline-primary'" @click="newLoan.kind = 'LOAN'">Bale / Loan</button>
+                <button type="button" class="btn" :class="newLoan.kind === 'CASH_ADVANCE' ? 'btn-primary' : 'btn-outline-primary'" @click="newLoan.kind = 'CASH_ADVANCE'">Cash Advance</button>
+              </div>
+            </div>
             <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="lAmt">Halaga *</label><input id="lAmt" v-model="newLoan.amount" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
             <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="lDay">Petsa</label><input id="lDay" v-model="newLoan.day" type="date" :max="today" class="form-control form-control-sm" /></div>
             <div class="col-12 col-md-4">
@@ -287,11 +302,11 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
       <div v-for="l in loans.rows" :key="l._id" class="card shadow-sm border-0 rounded-4 mb-3">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
-            <span class="fw-semibold">{{ formatPeso(l.amount) }}</span> <span class="text-muted small">· {{ l.day }} · {{ l.source === "KAHA" ? "Kaha" : "Owner" }} {{ l.remarks ? `· ${l.remarks}` : "" }}</span>
+            <span class="badge me-1" :class="l.kind === 'CASH_ADVANCE' ? 'text-bg-info' : 'text-bg-primary'">{{ l.kind === "CASH_ADVANCE" ? "Cash Advance" : "Bale" }}</span><span class="fw-semibold">{{ formatPeso(l.amount) }}</span> <span class="text-muted small">· {{ l.day }} · {{ l.source === "KAHA" ? "Kaha" : "Owner" }} {{ l.remarks ? `· ${l.remarks}` : "" }}</span>
           </div>
           <div class="d-flex align-items-center gap-2">
             <span class="badge" :class="l.status === 'SETTLED' ? 'text-bg-success' : 'text-bg-danger'">{{ l.status === "SETTLED" ? "Bayad na" : `Balanse ${formatPeso(l.balance)}` }}</span>
-            <button v-if="!l.payments.length" class="btn btn-sm btn-outline-danger" title="Delete" @click="removeLoan(l)"><i class="bi bi-trash"></i></button>
+            <button v-if="!l.payments.length && !l.fromPayslip" class="btn btn-sm btn-outline-danger" title="Delete" @click="removeLoan(l)"><i class="bi bi-trash"></i></button>
           </div>
         </div>
         <div class="card-body p-0">
@@ -299,7 +314,7 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
             <tbody>
               <tr v-for="p in l.payments" :key="p._id">
                 <td class="ps-3">{{ p.day }}</td><td>{{ formatPeso(p.amount) }}</td>
-                <td><span class="badge text-bg-light border">{{ p.via === "PAYSLIP" ? "Kinaltas sa payslip" : p.via === "KAHA" ? "Ibinalik sa kaha" : "Ibinigay sa owner" }}</span></td>
+                <td><span class="badge text-bg-light border">{{ p.via === "PAYSLIP" ? "Kinaltas sa sahod" : p.via === "KAHA" ? "Ibinalik sa kaha" : "Ibinigay sa owner" }}</span></td>
                 <td class="text-muted">{{ p.remarks }}</td>
                 <td class="text-end pe-3"><button v-if="p.via !== 'PAYSLIP'" class="btn btn-sm btn-link text-danger p-0" title="Delete" @click="removePay(l, p)"><i class="bi bi-x-circle"></i></button></td>
               </tr>
@@ -309,7 +324,7 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
             <input v-model="loanPay[l._id].amount" type="number" min="0" step="0.01" class="form-control form-control-sm" style="width: 120px;" placeholder="Bayad" aria-label="Bayad sa bale" />
             <select v-model="loanPay[l._id].via" class="form-select form-select-sm" style="width: 170px;" aria-label="Saan napunta"><option value="">Saan napunta?</option><option value="KAHA">Ibinalik sa kaha</option><option value="OWNER">Ibinigay sa owner</option></select>
             <button class="btn btn-sm btn-outline-success" @click="addPay(l)"><i class="bi bi-plus-lg me-1"></i>Bayad</button>
-            <small class="text-muted">o ikaltas sa payslip (sa Edit ng payslip)</small>
+            <small class="text-muted">o ikaltas sa sahod (Salary Table o Edit ng payslip)</small>
           </div>
         </div>
       </div>
@@ -323,7 +338,7 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
           <thead class="table-light"><tr><th>Petsa</th><th>Status</th><th class="text-end">Sahod</th><th style="width: 110px;">Adjustment</th><th>Remarks</th></tr></thead>
           <tbody>
             <tr v-for="e in editing.entries" :key="e.day">
-              <td>{{ e.day }}</td><td>{{ STATUS[e.status]?.[0] }}{{ e.otHours ? ` (${e.otHours}h)` : "" }}</td><td class="text-end">{{ formatPeso(e.basePay) }}</td>
+              <td>{{ e.day }}</td><td>{{ STATUS[e.status]?.[0] }}{{ e.otHours ? ` (${e.otHours}h)` : "" }}</td><td class="text-end">{{ formatPeso(e.basePay) }}<div v-if="e.otPay" class="text-muted" style="font-size: 0.7rem;">OT {{ formatPeso(e.otPay) }}</div></td>
               <td><input v-model="e.adjustment" type="number" step="0.01" class="form-control form-control-sm" :aria-label="`Adjustment ${e.day}`" /></td>
               <td><input v-model="e.remarks" maxlength="120" class="form-control form-control-sm" :aria-label="`Remarks ${e.day}`" /></td>
             </tr>
@@ -335,7 +350,11 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
         <div class="col-6 col-md-3"><label class="form-label small" for="pMeal">Meal</label><input id="pMeal" v-model="editing.mealAllowance" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="pOA">Other</label><input id="pOA" v-model="editing.otherAllowance" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
         <div class="col-12 col-md-6"><label class="form-label small" for="pOAR">Other allowance remarks</label><input id="pOAR" v-model="editing.otherAllowanceRemarks" maxlength="120" class="form-control form-control-sm" /></div>
-        <div class="col-12 fw-semibold text-danger mt-2">Deductions</div>
+        <div class="col-6 col-md-3"><label class="form-label small" for="pBonus">Bonus</label><input id="pBonus" v-model="editing.bonus" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
+        <div class="col-6 col-md-3"><label class="form-label small" for="pCa">Cash Advance</label><input id="pCa" v-model="editing.cashAdvance" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
+        <div class="col-12 col-md-6"><label class="form-label small" for="pBR">Bonus remarks</label><input id="pBR" v-model="editing.bonusRemarks" maxlength="120" class="form-control form-control-sm" /></div>
+        <div v-if="Number(editing.cashAdvance) > 0" class="col-12 form-text mt-0">Ang cash advance ay idadagdag sa iaabot at magiging bale sa Loans pagkabayad ng payslip.</div>
+        <div class="col-12 fw-semibold text-danger mt-2">Deductions <span class="text-muted fw-normal">(optional)</span></div>
         <div class="col-4 col-md-2"><label class="form-label small" for="pSss">SSS</label><input id="pSss" v-model="editing.sss" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
         <div class="col-4 col-md-2"><label class="form-label small" for="pPh">PhilHealth</label><input id="pPh" v-model="editing.philhealth" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
         <div class="col-4 col-md-2"><label class="form-label small" for="pPi">Pag-IBIG</label><input id="pPi" v-model="editing.pagibig" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>

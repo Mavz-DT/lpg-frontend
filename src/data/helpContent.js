@@ -127,6 +127,7 @@ export const HELP = {
     sections: [{ h: "Paano", items: [
       "I-mark araw-araw ang bawat empleyado: Present, Late (ilagay ang oras), Half day, OT (ilagay ang oras ng OT), Absent o Rest day.",
       "Sahod sa araw: Present/Late = daily rate · Half day = kalahati · OT = daily + (daily ÷ 8 × OT rate × oras) · Absent/Rest day = wala.",
+      "Monthly rate: ang daily rate = monthly ÷ bilang ng bukas na araw ng buwan (batay sa sarado na araw sa Settings).",
       "Ang sahod ay ibinabawas sa Net kita sa araw ng attendance (gaya ng WRS).",
       "STAFF: ngayong araw lang. ADMIN: kahit anong petsa. Naka-lock ang araw na kasama na sa payslip.",
     ] }],
@@ -134,10 +135,30 @@ export const HELP = {
   "/employees": {
     title: "Employees",
     sections: [{ h: "Paano", items: [
-      "Idagdag ang empleyado at ang daily rate niya. Pwedeng i-link sa STAFF o RIDER account para makita niya ang sariling attendance, payslip at bale.",
+      "Idagdag ang empleyado. Uri ng bayad: Araw-araw (makikita at babayaran sa Salary Table, walang payslip) o May payslip (weekly / kinsenas / buwanan).",
+      "Rate: daily rate o monthly rate (para sa may payslip). Pwedeng lagyan ng default SSS / PhilHealth / Pag-IBIG — optional, ikaw ang bahala kung sino at kailan.",
+      "Pwedeng i-link sa STAFF o RIDER account para makita niya ang sariling attendance, sahod/payslip at bale.",
       "Pindutin ang pangalan para sa Attendance, Payslips at Bale ng empleyado.",
-      "Payslip: Generate mula sa attendance (From–To) → i-Edit ang adjustments, allowances, SSS/PhilHealth/Pag-IBIG at kaltas sa bale → Publish (para makita ng empleyado) → Mark as paid (Owner o Kaha).",
-      "Bale: pautang sa empleyado (hindi gastos). Kapag galing sa Kaha, bawas sa Cash sa kaha; ang bayad ay pwedeng ikaltas sa payslip o ibalik sa kaha.",
+      "Payslip: Generate mula sa attendance (From–To) → i-Edit ang adjustments, allowance, bonus, cash advance, SSS/PhilHealth/Pag-IBIG at kaltas sa bale → Publish (para makita ng empleyado) → Mark as paid (Owner o Kaha).",
+      "Bale / Cash Advance: pautang sa empleyado (hindi gastos). Kapag galing sa Kaha, bawas sa Cash sa kaha; ang bayad ay pwedeng ikaltas sa sahod o cash na ibalik. Lahat ay nasa Loans & Advances page.",
+    ] }],
+  },
+  "/salary": {
+    title: "Salary Table",
+    sections: [{ h: "Paano", items: [
+      "Para sa mga empleyadong Araw-araw ang bayad. Pumili ng araw — lalabas ang sahod mula sa attendance (kasama ang OT).",
+      "Pindutin ang Edit/Bayaran: ilagay ang Bonus, Allowance, Cash Advance, SSS/PhilHealth/Pag-IBIG (optional) at kaltas sa bale. Makikita agad ang Net.",
+      "I-save lang (draft) o Bayaran (Kaha o Owner). Ang Cash Advance ay awtomatikong nagiging bale sa Loans page.",
+      "Kailangang may attendance muna ang empleyado sa araw na iyon. Makikita ng empleyado ang sahod niya sa My Payslips.",
+    ] }],
+  },
+  "/loans": {
+    title: "Loans & Advances",
+    sections: [{ h: "Paano", items: [
+      "Lahat ng bale at cash advance ng mga empleyado: balanse, ibinigay at binayaran ngayong buwan.",
+      "Bagong Bale: piliin ang empleyado, uri (Bale o Cash Advance), halaga at kung saan galing ang pera (Kaha = bawas sa Cash sa kaha; Owner = sariling pera).",
+      "Bayad: cash na ibinalik ng empleyado (pindutin ang Bayad), o ikaltas sa sahod mula sa Salary Table / payslip. Walang takdang schedule.",
+      "Ang cash advance na galing sa sahod ay mabubura lang kapag in-unpaid ang sahod na iyon.",
     ] }],
   },
   "/my-payslips": {
@@ -323,7 +344,7 @@ export const TOUR = {
     { icon: "bi-graph-up-arrow", title: "6. Customer Tracking", text: "Tingnan kung sino ang overdue sa pag-order at kailan ang susunod, base sa huling 3 order.", to: "/tracking" },
     { icon: "bi-cash-stack", title: "7. Gastos", text: "Itala ang Daily Expenses, Maintenance at Monthly Bills (Owner o Kaha) — ibinabawas sa Net kita gaya ng WRS.", to: "/expenses" },
     { icon: "bi-person-gear", title: "8. Staff at Reminders", text: "Gumawa ng account para sa cashier at rider sa Manage Users, at mag-post ng Staff Reminders.", to: "/users" },
-    { icon: "bi-people", title: "9. Employees", text: "Ilagay ang daily rate ng bawat tao, i-mark ang Attendance araw-araw, at gumawa ng Payslip at Bale.", to: "/employees" },
+    { icon: "bi-people", title: "9. Employees", text: "Ilagay ang rate at uri ng bayad ng bawat tao, i-mark ang Attendance araw-araw, bayaran sa Salary Table o Payslip, at itala ang bale sa Loans.", to: "/employees" },
     { icon: "bi-cloud-download", title: "10. Data Backup", text: "Mag-download ng CSV/PDF ng records at reports, o Full Backup (JSON), para may sariling kopya.", to: "/backup" },
   ],
   STAFF: [

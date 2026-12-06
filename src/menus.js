@@ -47,6 +47,8 @@ export const ASSIGNABLE_MENUS = [
 export const ADMIN_MENUS = [
   { key: "backup", path: "/backup", icon: "bi-cloud-download", label: "Data Backup", adminOnly: true },
   { key: "employees", path: "/employees", icon: "bi-people", label: "Employees", adminOnly: true },
+  { key: "salary", path: "/salary", icon: "bi-table", label: "Salary Table", adminOnly: true },
+  { key: "loans", path: "/loans", icon: "bi-cash-coin", label: "Loans & Advances", adminOnly: true },
   { key: "bills", path: "/bills", icon: "bi-receipt", label: "Monthly Bills", adminOnly: true },
   { key: "reports", path: "/reports", icon: "bi-bar-chart-line", label: "Reports", adminOnly: true },
   { key: "purchases", path: "/purchases", icon: "bi-bag-check", label: "Purchase Orders", adminOnly: true },

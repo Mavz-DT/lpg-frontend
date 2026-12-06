@@ -69,8 +69,10 @@ onMounted(load);
         <div v-for="p in data.payslips" :key="p._id" class="card shadow-sm border-0 rounded-4 mb-3">
           <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-              <div class="fw-semibold">{{ p.from }} – {{ p.to }}</div>
-              <small class="text-muted">{{ p.entries.length }} araw · Base {{ formatPeso(p.totalBasePay + p.totalAdjustments + p.totalAllowances) }}<template v-if="p.totalDeductions"> · Deductions −{{ formatPeso(p.totalDeductions) }}</template></small>
+              <div class="fw-semibold">{{ p.kind === "DAILY" ? `Sahod ${p.from}` : `${p.from} – ${p.to}` }}</div>
+              <small class="text-muted">
+                <template v-if="p.kind !== 'DAILY'">{{ p.entries.length }} araw · </template>Sahod {{ formatPeso(p.totalBasePay + p.totalAdjustments + p.totalAllowances) }}<template v-if="p.totalOtPay"> (OT {{ formatPeso(p.totalOtPay) }})</template><template v-if="p.bonus"> · Bonus {{ formatPeso(p.bonus) }}</template><template v-if="p.cashAdvance"> · Cash adv. {{ formatPeso(p.cashAdvance) }}</template><template v-if="p.totalDeductions"> · Bawas −{{ formatPeso(p.totalDeductions) }}</template>
+              </small>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="badge" :class="p.paid ? 'text-bg-success' : 'text-bg-warning'">{{ p.paid ? `Bayad ${p.paidDay}` : "Hindi pa bayad" }}</span>
@@ -86,12 +88,12 @@ onMounted(load);
         <div v-if="!data.loans.length" class="text-center text-muted py-4 small">Walang bale.</div>
         <div v-for="l in data.loans" :key="l._id" class="card shadow-sm border-0 rounded-4 mb-3">
           <div class="card-header bg-white d-flex justify-content-between">
-            <span><strong>{{ formatPeso(l.amount) }}</strong> <span class="text-muted small">· {{ l.day }}</span></span>
+            <span><span class="badge me-1" :class="l.kind === 'CASH_ADVANCE' ? 'text-bg-info' : 'text-bg-primary'">{{ l.kind === "CASH_ADVANCE" ? "Cash Advance" : "Bale" }}</span><strong>{{ formatPeso(l.amount) }}</strong> <span class="text-muted small">· {{ l.day }}{{ l.remarks ? ` · ${l.remarks}` : "" }}</span></span>
             <span class="badge" :class="l.status === 'SETTLED' ? 'text-bg-success' : 'text-bg-danger'">{{ l.status === "SETTLED" ? "Bayad na" : `Balanse ${formatPeso(l.balance)}` }}</span>
           </div>
           <ul v-if="l.payments.length" class="list-group list-group-flush small">
             <li v-for="p in l.payments" :key="p._id" class="list-group-item d-flex justify-content-between">
-              <span>{{ p.day }} · {{ p.via === "PAYSLIP" ? "Kinaltas sa payslip" : "Cash na bayad" }}</span><span>{{ formatPeso(p.amount) }}</span>
+              <span>{{ p.day }} · {{ p.via === "PAYSLIP" ? (p.remarks || "Kinaltas sa sahod") : "Cash na bayad" }}</span><span>{{ formatPeso(p.amount) }}</span>
             </li>
           </ul>
         </div>
