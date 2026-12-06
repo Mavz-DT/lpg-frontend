@@ -203,20 +203,17 @@ onMounted(load);
             </div>
 
             <hr class="my-3">
-            <div class="form-check form-switch mb-2">
-              <input id="tgCross" v-model="form.allowCrossBrandSwap" class="form-check-input" type="checkbox" />
-              <label class="form-check-label small" for="tgCross">
-                Payagan ang <strong>cross-brand swap</strong>
-                <span class="text-muted">(parehong size lang, hal. empty Solane 11kg → full Petron 11kg)</span>
-              </label>
+            <div class="small mb-2">
+              <strong>Refill</strong> = empty ng customer → full namin, <strong>parehong brand</strong>.
+              <strong>Swap</strong> = <strong>ibang brand</strong> ang empty ng customer (parehong size, hal. empty Solane 11kg → full Petron 11kg).
             </div>
-            <div v-if="form.allowCrossBrandSwap" class="ms-4 mb-2" style="max-width: 260px;">
-              <label class="form-label small fw-semibold mb-1">Default na swap fee</label>
+            <div class="mb-2" style="max-width: 260px;">
+              <label class="form-label small fw-semibold mb-1" for="swapFee">Default na swap fee (kada tangke)</label>
               <div class="input-group input-group-sm">
                 <span class="input-group-text">₱</span>
-                <input v-model.number="form.crossBrandSwapFee" type="number" min="0" step="0.01" class="form-control" />
+                <input id="swapFee" v-model.number="form.crossBrandSwapFee" type="number" min="0" step="0.01" class="form-control" />
               </div>
-              <div class="form-text">0 = walang dagdag. Pwedeng baguhin ng cashier kada transaksyon.</div>
+              <div class="form-text">Para sa Swap lang. 0 = walang dagdag. Pwedeng baguhin ng cashier kada transaksyon.</div>
             </div>
 
             <hr class="my-3">

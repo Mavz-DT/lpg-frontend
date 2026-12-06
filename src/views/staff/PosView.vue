@@ -9,6 +9,7 @@ import { formatPeso } from "../../composables/useMoney.js";
 import { LINE_LABEL } from "../../utils/receipt.js";
 import { useRoute, useRouter } from "vue-router";
 import ScanModal from "../../components/ScanModal.vue";
+import ProductSearch from "../../components/ProductSearch.vue";
 import { findByScan, parseScan } from "../../utils/productQr.js";
 import { useScanWedge } from "../../composables/useScanWedge.js";
 
@@ -18,8 +19,9 @@ const products = ref([]);
 const loadErr = ref("");
 
 const LINE_META = {
-  SWAP:        { hint: "Palit tangke", icon: "bi-arrow-left-right",   theme: "mode-swap" },
-  REFILL:      { hint: "Laman lang",   icon: "bi-droplet-half",       theme: "mode-refill" },
+  // Refill = empty ng customer → full namin, PAREHONG brand. Swap = IBANG brand ang empty ng customer.
+  REFILL:      { hint: "Parehong brand", icon: "bi-arrow-repeat",     theme: "mode-refill" },
+  SWAP:        { hint: "Ibang brand",    icon: "bi-arrow-left-right", theme: "mode-swap" },
   NEW_SET:     { hint: "Buong set",    icon: "bi-plus-square",        theme: "mode-newset" },
   BORROW:      { hint: "Pahiram",      icon: "bi-box-arrow-up-right", theme: "mode-borrow" },
   RETURN:      { hint: "Sauli tangke", icon: "bi-box-arrow-in-left",  theme: "mode-return" },
@@ -28,7 +30,7 @@ const LINE_META = {
 
 const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 let uid = 0;
-const blankLine = () => ({ uid: ++uid, lineType: "SWAP", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false });
+const blankLine = () => ({ uid: ++uid, lineType: "REFILL", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false });
 
 const form = reactive({
   clientId: newClientId(),
@@ -112,17 +114,19 @@ function selectProduct(l, productId) {
 function typesFor(l) {
   const p = productById(l.productId);
   if (isAcc(p)) return ["ACCESSORY"];
-  const t = ["REFILL", "SWAP"];
+  const t = ["REFILL"];
+  if (!p || emptyOptions(l).length) t.push("SWAP"); // kailangan may ibang brand na parehong size
   if (!p || p.newSetPrice > 0) t.push("NEW_SET");
   if (form.customer) t.push("BORROW");
   if (settings.value.enableInstallment && form.customer && (!p || p.newSetPrice > 0)) t.push("INSTALLMENT");
   if (form.customer && (!p || heldOf(p._id) > 0)) t.push("RETURN");
   return t;
 }
+// Swap: mga tangkeng IBANG brand pero parehong size (ang empty na dala ng customer)
 function emptyOptions(l) {
   const p = productById(l.productId);
-  if (!p || !settings.value.allowCrossBrandSwap) return [];
-  return tanks.value.filter((x) => x._id !== p._id && x.size.toLowerCase() === p.size.toLowerCase());
+  if (!p) return [];
+  return tanks.value.filter((x) => x._id !== p._id && x.brand !== p.brand && x.size.toLowerCase() === p.size.toLowerCase());
 }
 const isCross = (l) => l.lineType === "SWAP" && l.emptyProductId && l.emptyProductId !== l.productId;
 
@@ -130,17 +134,32 @@ function onProductOrType(l) {
   l.unitPrice = "";
   l.prefilled = false;
   const ts = typesFor(l);
-  if (!ts.includes(l.lineType)) l.lineType = ts.includes("SWAP") ? "SWAP" : ts[0];
+  if (!ts.includes(l.lineType)) l.lineType = ts.includes("REFILL") ? "REFILL" : ts[0];
   if (l.lineType !== "BORROW") l.depositAmount = "";
   if (l.lineType === "INSTALLMENT") l.qty = 1;
   if (l.lineType !== "SWAP") { l.emptyProductId = ""; l.swapFee = ""; }
-  else if (l.emptyProductId && !emptyOptions(l).some((p) => String(p._id) === String(l.emptyProductId))) {
-    l.emptyProductId = ""; l.swapFee = "";
+  else {
+    const opts = emptyOptions(l);
+    if (l.emptyProductId && !opts.some((p) => String(p._id) === String(l.emptyProductId))) { l.emptyProductId = ""; l.swapFee = ""; }
+    if (!l.emptyProductId && opts.length === 1) l.emptyProductId = opts[0]._id; // iisa lang ang pwede → piliin na
   }
 }
 const addLine = () => form.lines.push(blankLine());
 const removeLine = (i) => { form.lines.splice(i, 1); if (!form.lines.length) addLine(); };
 
+// Hiwalay ang tangke at accessories sa screen (iisang form.lines pa rin sa loob).
+// Tangke = line card na may product buttons; accessory = compact na row sa ilalim ng search box.
+const tankLines = computed(() => form.lines.map((l, i) => ({ l, i })).filter(({ l }) => !isAcc(productById(l.productId))));
+const accLines = computed(() => form.lines.map((l, i) => ({ l, i })).filter(({ l }) => isAcc(productById(l.productId))));
+const filledCount = computed(() => form.lines.filter((l) => l.productId).length);
+
+// Accessory mula sa search: nasa order na → +1; kung wala pa → bagong line
+function addAccessory(p) {
+  const l = form.lines.find((x) => x.productId === p._id);
+  if (l) { l.qty = Number(l.qty || 0) + 1; return l; }
+  form.lines.push({ ...blankLine(), lineType: "ACCESSORY", productId: p._id });
+  return form.lines[form.lines.length - 1];
+}
 // ===== Last-order prefill =====
 const pristine = () => form.lines.every((l) => !l.productId);
 watch(() => form.customer?._id, async (id) => {
@@ -151,13 +170,18 @@ watch(() => form.customer?._id, async (id) => {
     if (!data || form.customer?._id !== id || !pristine()) return;
     const lines = data.lines
       .filter((l) => productById(String(l.productId)))
-      .map((l) => ({
-        ...blankLine(),
-        lineType: l.lineType, productId: String(l.productId), qty: l.qty,
-        unitPrice: l.unitPrice,
-        emptyProductId: l.emptyProductId && String(l.emptyProductId) !== String(l.productId) ? String(l.emptyProductId) : "",
-        swapFee: l.swapFee || "", prefilled: true,
-      }));
+      .map((l) => {
+        const cross = l.emptyProductId && String(l.emptyProductId) !== String(l.productId);
+        // SWAP na walang ibang brand na empty = Refill (parehong brand)
+        const lineType = l.lineType === "SWAP" && !cross ? "REFILL" : l.lineType;
+        return {
+          ...blankLine(),
+          lineType, productId: String(l.productId), qty: l.qty,
+          unitPrice: l.unitPrice,
+          emptyProductId: lineType === "SWAP" ? String(l.emptyProductId) : "",
+          swapFee: lineType === "SWAP" ? l.swapFee || "" : "", prefilled: true,
+        };
+      });
     if (!lines.length) return;
     form.lines = lines;
     prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate, deliveryFee: data.deliveryFee || 0 };
@@ -192,8 +216,9 @@ const quoting = ref(false);
 let qTimer = null;
 let qSeq = 0;
 
+// Blangkong line (walang napiling produkto) = hindi kasama, para puwedeng accessories lang ang order
 const payloadLines = () =>
-  form.lines.map((l) => ({
+  form.lines.filter((l) => l.productId).map((l) => ({
     lineType: l.lineType,
     productId: l.productId,
     qty: Number(l.qty),
@@ -216,7 +241,11 @@ const baseBody = () => ({
   deliveryFee: settings.value.enableDelivery && form.deliveryFee !== "" ? Number(form.deliveryFee) : 0,
   delivery: form.delivery.enabled ? { enabled: true } : undefined,
 });
-const ready = computed(() => form.lines.length && form.lines.every((l) => l.productId && Number(l.qty) >= 1));
+const ready = computed(() => {
+  const filled = form.lines.filter((l) => l.productId);
+  // Swap: kailangang napili ang brand ng empty ng customer
+  return filled.length > 0 && filled.every((l) => Number(l.qty) >= 1 && (l.lineType !== "SWAP" || l.emptyProductId));
+});
 
 watch(
   () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled],
@@ -342,7 +371,12 @@ function addScanned(text) {
   if (!qrOn.value) return;
   const p = findByScan(products.value, text);
   if (!p) { showScanResult({ ok: false, text: `Hindi kilala o hindi active ang code: ${parseScan(text)}` }); return; }
-  let l = form.lines.find((x) => x.productId === p._id && (isAcc(p) || ["SWAP", "REFILL"].includes(x.lineType)));
+  if (isAcc(p)) {
+    const a = addAccessory(p);
+    showScanResult({ ok: true, text: `+1 ${p.brand} ${p.size} — qty ${a.qty}` });
+    return;
+  }
+  let l = form.lines.find((x) => x.productId === p._id && ["SWAP", "REFILL"].includes(x.lineType));
   if (l) {
     l.qty = Number(l.qty || 0) + 1;
   } else {
@@ -353,6 +387,27 @@ function addScanned(text) {
   showScanResult({ ok: true, text: `+1 ${p.brand} ${p.size} — qty ${l.qty}` });
 }
 useScanWedge(addScanned, { enabled: () => qrOn.value });
+
+// Scan button sa loob ng field:
+//  - sa field ng tangke → ang na-scan na tangke ang ilalagay sa line na iyon, saka isasara ang scanner
+//  - sa field ng accessories → tuloy-tuloy na pagdagdag (bukas pa rin ang scanner)
+const scanLine = ref(null);
+function openScan(l) {
+  scanLine.value = l;
+  scanStatus.value = null;
+  scanOpen.value = true;
+}
+function onModalScan(text) {
+  const l = scanLine.value;
+  const p = l ? findByScan(products.value, text) : null;
+  if (l && p && !isAcc(p) && form.lines.includes(l)) {
+    selectProduct(l, p._id);
+    scanOpen.value = false;
+    showScanResult({ ok: true, text: `${p.brand} ${p.size} — napili` });
+    return;
+  }
+  addScanned(text); // accessory (o tangkeng na-scan sa field ng accessories) → karaniwang dagdag
+}
 
 onMounted(async () => {
   await loadProducts();
@@ -380,9 +435,6 @@ onMounted(async () => {
         </div>
       </div>
       <div class="d-flex gap-2">
-        <button v-if="qrOn" type="button" class="btn btn-primary btn-sm px-3 fw-semibold" title="I-scan ang QR o barcode ng produkto" @click="scanStatus = null; scanOpen = true">
-          <i class="bi bi-qr-code-scan me-1"></i>Scan
-        </button>
         <button type="button" class="btn-3d btn-3d-light btn-sm px-3" @click="reset" title="I-clear ang form">
           <i class="bi bi-arrow-counterclockwise me-1"></i>Clear
         </button>
@@ -479,21 +531,20 @@ onMounted(async () => {
 
         <!-- Line Items Section -->
         <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-box-seam me-1 text-primary"></i>Mga Item ({{ form.lines.length }})</span>
+          <span class="small fw-bold text-uppercase text-muted"><i class="bi bi-box-seam me-1 text-primary"></i>Mga Item ({{ filledCount }})</span>
         </div>
 
-        <div v-for="(l, i) in form.lines" :key="l.uid" class="card border shadow-sm mb-3 rounded-3 line-item-card">
+        <!-- ===== LPG Tanks ===== -->
+        <div v-if="tanks.length || !accessories.length">
+        <div class="small fw-bold text-secondary mb-2"><i class="bi bi-fire me-1 text-danger"></i>LPG Tanks</div>
+        <div v-for="({ l, i }, n) in tankLines" :key="l.uid" class="card border shadow-sm mb-3 rounded-3 line-item-card">
           <div class="card-body p-3">
             <!-- Line Header: 3D Transaction Type Buttons + Delete -->
             <div class="d-flex align-items-start justify-content-between gap-2 mb-3 pb-2 border-bottom">
               <div class="d-flex align-items-center gap-2 flex-wrap flex-grow-1">
-                <span class="badge bg-light text-dark border py-2 px-2">#{{ i + 1 }}</span>
+                <span class="badge bg-light text-dark border py-2 px-2">#{{ n + 1 }}</span>
 
-                <span v-if="isAcc(productById(l.productId))" class="badge text-bg-secondary py-2 px-3 rounded-3">
-                  <i class="bi bi-tools me-1"></i>Accessory
-                </span>
-
-                <div v-else class="mode-3d-row" role="group" :aria-label="`Uri ng line ${i + 1}`">
+                <div class="mode-3d-row" role="group" :aria-label="`Uri ng tangke ${n + 1}`">
                   <button
                     v-for="t in TANK_TYPES"
                     :key="t"
@@ -518,7 +569,7 @@ onMounted(async () => {
               <button
                 type="button"
                 class="btn btn-sm btn-outline-danger border-0 px-2"
-                :aria-label="`Tanggalin ang line ${i + 1}`"
+                :aria-label="`Tanggalin ang tangke ${n + 1}`"
                 title="Tanggalin ang item"
                 @click="removeLine(i)"
               >
@@ -526,52 +577,21 @@ onMounted(async () => {
               </button>
             </div>
 
-            <!-- 3D Product Buttons Grid -->
+            <!-- Tangke: dropdown na may suggestions (+ Scan kapag naka-ON ang QR) -->
             <div class="mb-3">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <label class="form-label small fw-bold text-muted mb-0">
-                  Piliin ang Product <span class="text-primary fw-normal">(1-tap select)</span>
-                </label>
-                <span v-if="l.productId" class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                  <i class="bi bi-check2 me-1"></i>{{ productById(l.productId)?.brand }} {{ productById(l.productId)?.size }}
-                </span>
-              </div>
-
-              <div v-if="tanks.length" class="mb-2">
-                <div class="small fw-semibold text-secondary mb-1"><i class="bi bi-fire me-1 text-danger"></i>LPG Tanks</div>
-                <div class="product-3d-grid">
-                  <button
-                    v-for="p in tanks"
-                    :key="p._id"
-                    type="button"
-                    class="product-3d-btn"
-                    :class="{ 'is-selected': l.productId === p._id }"
-                    @click="selectProduct(l, p._id)"
-                  >
-                    <div class="product-3d-brand">{{ p.brand }}</div>
-                    <div class="product-3d-size">{{ p.size }}</div>
-                    <div class="product-3d-price">{{ formatPeso(tilePriceOf(l, p)) }}</div>
-                  </button>
-                </div>
-              </div>
-
-              <div v-if="accessories.length">
-                <div class="small fw-semibold text-secondary mb-1"><i class="bi bi-tools me-1 text-secondary"></i>Accessories</div>
-                <div class="product-3d-grid">
-                  <button
-                    v-for="p in accessories"
-                    :key="p._id"
-                    type="button"
-                    class="product-3d-btn is-accessory"
-                    :class="{ 'is-selected': l.productId === p._id }"
-                    @click="selectProduct(l, p._id)"
-                  >
-                    <div class="product-3d-brand">{{ p.brand }}</div>
-                    <div class="product-3d-size">{{ p.size }}</div>
-                    <div class="product-3d-price">{{ formatPeso(tilePriceOf(l, p)) }}</div>
-                  </button>
-                </div>
-              </div>
+              <label class="form-label small fw-bold text-muted mb-1" :for="`tank${l.uid}`">Tangke</label>
+              <ProductSearch
+                v-if="tanks.length"
+                :input-id="`tank${l.uid}`"
+                :items="tanks"
+                :selected="productById(l.productId) || null"
+                :price-of="(p) => tilePriceOf(l, p)"
+                :scan="qrOn"
+                placeholder="Piliin o i-type ang tangke (hal. petron 11)…"
+                @pick="(p) => selectProduct(l, p._id)"
+                @scan="openScan(l)"
+              />
+              <div v-else class="small text-muted">Wala pang LPG tank na produkto.</div>
             </div>
 
             <!-- Qty & Price Override -->
@@ -646,14 +666,21 @@ onMounted(async () => {
             </div>
 
             <!-- Conditional Sub-panels (SWAP, BORROW, INSTALLMENT, RETURN) -->
-            <div v-if="l.lineType === 'SWAP' && emptyOptions(l).length" class="bg-light rounded-3 p-2 mt-2 border">
+            <!-- REFILL: paalala na parehong brand ang empty -->
+            <div v-if="l.lineType === 'REFILL' && productById(l.productId)" class="small text-muted mt-2">
+              <i class="bi bi-arrow-repeat me-1 text-primary"></i>Empty na <strong>{{ productById(l.productId).brand }} {{ productById(l.productId).size }}</strong> ng customer → full na {{ productById(l.productId).brand }} namin.
+            </div>
+
+            <!-- SWAP: ibang brand ang empty ng customer (parehong size) -->
+            <div v-if="l.lineType === 'SWAP' && productById(l.productId)" class="bg-light rounded-3 p-2 mt-2 border">
               <div class="row g-2">
                 <div class="col-12 col-sm-7">
-                  <label class="form-label small fw-semibold mb-1 text-muted">Empty na dala ng customer</label>
-                  <select v-model="l.emptyProductId" class="form-select form-select-sm">
-                    <option value="">Parehong brand (Standard Swap)</option>
-                    <option v-for="p in emptyOptions(l)" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }} (Cross-brand)</option>
+                  <label class="form-label small fw-semibold mb-1 text-muted" :for="`emp${l.uid}`">Empty na dala ng customer (ibang brand)</label>
+                  <select :id="`emp${l.uid}`" v-model="l.emptyProductId" class="form-select form-select-sm" :class="{ 'is-invalid': !l.emptyProductId }">
+                    <option value="" disabled>— Piliin ang brand ng empty —</option>
+                    <option v-for="p in emptyOptions(l)" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
                   </select>
+                  <div v-if="!l.emptyProductId" class="invalid-feedback d-block">Piliin kung anong brand ang empty na dala ng customer.</div>
                 </div>
                 <div v-if="isCross(l)" class="col-12 col-sm-5">
                   <label class="form-label small fw-semibold mb-1 text-muted">Cross-brand Swap Fee / pc</label>
@@ -728,8 +755,58 @@ onMounted(async () => {
         </div>
 
         <button type="button" class="btn-3d btn-3d-outline w-100 py-2 fw-semibold rounded-3 mt-1" @click="addLine">
-          <i class="bi bi-plus-circle me-1"></i>Magdagdag ng Isa Pang Item
+          <i class="bi bi-plus-circle me-1"></i>Magdagdag ng Tangke
         </button>
+        </div>
+
+        <!-- ===== Accessories: search na may suggestions (hindi na button bawat isa) ===== -->
+        <div v-if="accessories.length" class="card border shadow-sm rounded-3 mt-3 acc-card">
+          <div class="card-body p-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <label class="small fw-bold text-secondary mb-0" for="accSearch"><i class="bi bi-tools me-1"></i>Accessories</label>
+              <span class="small text-muted">{{ accessories.length }} item</span>
+            </div>
+            <ProductSearch input-id="accSearch" :items="accessories" :scan="qrOn" placeholder="I-type ang accessory (hal. hose, regulator)…"
+              @pick="addAccessory" @scan="openScan(null)" />
+
+            <div v-if="accLines.length" class="mt-3">
+              <div v-for="({ l, i }) in accLines" :key="l.uid" class="acc-line">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <div class="flex-grow-1 acc-name">
+                    <div class="fw-semibold text-truncate">{{ productById(l.productId)?.brand }} {{ productById(l.productId)?.size }}</div>
+                    <div class="small text-muted">
+                      List: {{ formatPeso(listPriceOf(l)) }}
+                      <span v-if="productById(l.productId)?.code" class="font-monospace">· {{ productById(l.productId).code }}</span>
+                    </div>
+                  </div>
+                  <div class="input-group input-group-sm acc-qty">
+                    <button type="button" class="btn btn-outline-secondary px-2 fw-bold" :disabled="Number(l.qty) <= 1"
+                      :aria-label="`Bawasan ang ${productById(l.productId)?.brand}`" @click="l.qty = Math.max(1, Number(l.qty || 1) - 1)">−</button>
+                    <input v-model.number="l.qty" type="number" min="1" step="1" class="form-control text-center fw-bold px-1"
+                      :aria-label="`Dami ng ${productById(l.productId)?.brand}`" />
+                    <button type="button" class="btn btn-outline-secondary px-2 fw-bold"
+                      :aria-label="`Dagdagan ang ${productById(l.productId)?.brand}`" @click="l.qty = Number(l.qty || 0) + 1">+</button>
+                  </div>
+                  <div class="input-group input-group-sm acc-price">
+                    <span class="input-group-text bg-light">₱</span>
+                    <input v-model="l.unitPrice" type="number" min="0" step="0.01" class="form-control fw-semibold"
+                      :class="{ 'bg-warning-subtle border-warning': belowList(l) }" :placeholder="String(listPriceOf(l))"
+                      :aria-label="`Presyo ng ${productById(l.productId)?.brand}`" />
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-danger border-0 px-2" title="Tanggalin"
+                    :aria-label="`Tanggalin ang ${productById(l.productId)?.brand}`" @click="removeLine(i)">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </div>
+                <div v-if="belowList(l)" class="small text-warning-emphasis mt-1">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>Mas mababa sa list price.
+                  <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @click="useListPrice(l)">Ibalik</button>
+                </div>
+              </div>
+            </div>
+            <div v-else class="small text-muted mt-2">Wala pang accessory sa order.</div>
+          </div>
+        </div>
       </div>
 
       <!-- ================= KANAN: Order Summary & Payment ================= -->
@@ -968,7 +1045,8 @@ onMounted(async () => {
     </AppModal>
 
     <ReceiptModal v-if="receipt" :sale="receipt" primary-label="Bagong Benta" @primary="reset" @close="reset" />
-    <ScanModal v-if="scanOpen" title="Scan → idagdag sa order" :status="scanStatus" @scan="addScanned" @close="scanOpen = false" />
+    <ScanModal v-if="scanOpen" :title="scanLine ? 'Scan → piliin ang tangke' : 'Scan → idagdag sa order'" :status="scanStatus"
+      @scan="onModalScan" @close="scanOpen = false" />
     <div v-if="scanToast" class="scan-toast alert shadow py-2 px-3 small mb-0" :class="scanToast.ok ? 'alert-success' : 'alert-danger'" role="status">
       <i :class="['bi', scanToast.ok ? 'bi-upc-scan' : 'bi-x-circle-fill', 'me-1']"></i>{{ scanToast.text }}
     </div>
@@ -1240,5 +1318,18 @@ onMounted(async () => {
 
 .btn-3d-outline:active:not(:disabled) {
   box-shadow: 0 1px 0 #cfe2ff;
+}
+
+/* ===== Accessories (search + compact rows) ===== */
+.acc-line {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--bs-border-color-translucent);
+}
+.acc-line:nth-child(even) { background: rgba(var(--bs-primary-rgb), 0.05); margin: 0 -0.5rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.acc-name { min-width: 0; flex-basis: 140px; }
+.acc-qty { width: 110px; flex: 0 0 auto; }
+.acc-price { width: 120px; flex: 0 0 auto; }
+@media (max-width: 400px) {
+  .acc-name { flex-basis: 100%; }
 }
 </style>
