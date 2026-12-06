@@ -7,6 +7,8 @@ import router from "./router/index.js";
 // Bootstrap 5 CSS + JS bundle (dropdown, modal, atbp.) + icons
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
+// Lahat ng table: sticky na column headers + alternating rows
+import "./styles/tables.css";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 
 // Lazy na page (hal. SuperAdmin, jsPDF) na wala na pagkatapos ng bagong deploy → i-reload nang isang beses

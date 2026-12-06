@@ -1,0 +1,34 @@
+/* ============================================================
+   Lahat ng table sa app
+   1) Naka-dikit (sticky) ang column headers habang ini-scroll ang data.
+      Sa loob ng .table-responsive nag-i-scroll ang mahabang table (may max-height),
+      kaya laging kita ang header — lalo na sa cellphone.
+      (Ang overflow-x ng .table-responsive ay pumipigil sa sticky laban sa buong page,
+       kaya sa loob ng sarili niyang kahon pinapa-scroll ang table.)
+   2) Alternating rows (zebra) para madaling sundan ang bawat row.
+   Opt-out: class="no-sticky" sa .table-responsive, o class="no-stripe" sa <table>.
+   ============================================================ */
+
+.table-responsive:not(.no-sticky) {
+  max-height: 75vh;
+  max-height: 75dvh; /* cellphone: hindi sakop ang address bar */
+  overflow: auto;
+}
+
+.table-responsive:not(.no-sticky) > .table > thead > tr > th,
+.logs-scroll > .table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  /* nawawala ang border ng header kapag naka-sticky → guhit na kasama niyang gumagalaw */
+  box-shadow: inset 0 -2px 0 var(--bs-border-color);
+}
+
+/* Zebra: bawat ikalawang row may light na kulay (nananatili ang hover at mga highlight) */
+.table:not(.no-stripe) > tbody > tr:nth-of-type(even) > * {
+  --bs-table-bg-type: rgba(var(--bs-primary-rgb), 0.07);
+}
+
+@media print {
+  .table-responsive { max-height: none !important; overflow: visible !important; }
+}
