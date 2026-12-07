@@ -657,7 +657,7 @@ onUnmounted(() => clearInterval(onlineTimer));
             <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-qr-code me-1"></i>GCash Receiving Info</div></div>
             <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gNum">GCash Number</label><input id="gNum" v-model="billingSettings.gcashNumber" type="text" class="form-control form-control-sm" placeholder="0917..." /></div>
             <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gName">Account Name</label><input id="gName" v-model="billingSettings.gcashName" type="text" class="form-control form-control-sm" placeholder="Juan D." /></div>
-            <div class="col-12 col-md-4"><label class="form-label small mb-1" for="gQr">QR Image URL (optional)</label><input id="gQr" v-model="billingSettings.qrImageUrl" type="text" class="form-control form-control-sm" placeholder="https://..." /></div>
+            <div class="col-12 col-md-4"><label class="form-label small mb-1" for="gQr">QR Image (optional)</label><input id="gQr" v-model="billingSettings.qrImageUrl" type="text" class="form-control form-control-sm" placeholder="/images/gcash-qr.png o https://..." /></div>
             <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
           </div>
 
