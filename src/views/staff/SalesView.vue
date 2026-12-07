@@ -4,6 +4,8 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import AppModal from "../../components/AppModal.vue";
+import SearchBox from "../../components/SearchBox.vue";
+import { matches } from "../../utils/search.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
 import { LINE_LABEL, PAY_LABEL, saleNoLabel } from "../../utils/receipt.js";
@@ -19,7 +21,15 @@ const loading = ref(true);
 const error = ref("");
 const flash = ref("");
 
-const sales = computed(() => (data.value?.sales || []).filter((s) => !status.value || s.status === status.value));
+const q = ref("");
+const cashier = ref("");
+const cashiers = computed(() => [...new Set((data.value?.sales || []).map((s) => s.createdByName).filter(Boolean))].sort());
+const all = computed(() => data.value?.sales || []);
+const sales = computed(() => all.value.filter((s) =>
+  (!status.value || s.status === status.value) && (!cashier.value || s.createdByName === cashier.value) && matches(q.value, s.customerName)));
+const filtering = computed(() => !!(q.value.trim() || cashier.value || status.value));
+const shownTotal = computed(() => sales.value.filter((s) => s.status !== "VOIDED").reduce((t, s) => t + Math.round(s.chargesTotal * 100), 0) / 100);
+const clearFilters = () => { q.value = ""; cashier.value = ""; status.value = ""; };
 const time = (d) => new Date(d).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
 const typeBadges = (s) => [...new Set(s.lines.map((l) => l.lineType))];
 
@@ -121,12 +131,25 @@ onMounted(load);
 
     <div class="card border-0 shadow-sm">
       <div class="card-body p-0">
+        <div v-if="all.length" class="d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom">
+          <SearchBox id="salesSearch" v-model="q" placeholder="Pangalan ng customer..." label="Hanapin ang customer" />
+          <select v-model="cashier" class="form-select form-select-sm" style="width: auto; min-width: 160px;" aria-label="Recorded by">
+            <option value="">Lahat ng nag-record</option>
+            <option v-for="c in cashiers" :key="c" :value="c">{{ c }}</option>
+          </select>
+          <button v-if="filtering" class="btn btn-sm btn-outline-secondary" @click="clearFilters"><i class="bi bi-x-circle me-1"></i>Clear</button>
+          <small class="ms-auto text-muted">
+            <template v-if="filtering">{{ sales.length }} sa {{ all.length }} · <strong class="text-dark">{{ formatPeso(shownTotal) }}</strong></template>
+            <template v-else>{{ all.length }} benta</template>
+          </small>
+        </div>
         <div v-if="loading" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
-        <div v-else-if="!sales.length" class="text-center text-muted py-5 small">Walang benta.</div>
+        <div v-else-if="!all.length" class="text-center text-muted py-5 small">Walang benta.</div>
+        <div v-else-if="!sales.length" class="text-center text-muted py-5 small">Walang tugma sa search/filter. <button class="btn btn-link btn-sm p-0 align-baseline" @click="clearFilters">I-clear</button></div>
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
             <thead class="table-light">
-              <tr><th>#</th><th>Oras</th><th>Customer</th><th>Uri</th><th class="text-end">Kabuuan</th><th>Bayad</th><th>Cashier</th></tr>
+              <tr><th>#</th><th>Oras</th><th>Customer</th><th>Uri</th><th class="text-end">Kabuuan</th><th>Bayad</th><th>Recorded by</th></tr>
             </thead>
             <tbody>
               <tr v-for="s in sales" :key="s._id" role="button" :class="{ 'opacity-50 text-decoration-line-through': s.status === 'VOIDED' }"

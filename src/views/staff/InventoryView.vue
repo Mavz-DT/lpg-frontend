@@ -3,6 +3,8 @@ import { ref, reactive, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import SearchBox from "../../components/SearchBox.vue";
+import { matches } from "../../utils/search.js";
 import { formatPeso } from "../../composables/useMoney.js";
 
 const auth = useAuthStore();
@@ -35,8 +37,11 @@ const MOVE_LABEL = {
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const isAcc = (r) => r?.kind === "ACCESSORY";
+// Search ng product (brand, size, code)
+const q = ref("");
+const shown = computed(() => rows.value.filter((r) => matches(q.value, r.brand, r.size, r.code, r.barcode, isAcc(r) ? "accessory" : "")));
 // Unang accessory sa listahan → may header na "Accessories"
-const firstAcc = computed(() => rows.value.find(isAcc)?.product);
+const firstAcc = computed(() => shown.value.find(isAcc)?.product);
 
 async function load() {
   loading.value = true;
@@ -272,11 +277,12 @@ onMounted(load);
 
     <!-- Main Inventory Table -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
-      <div class="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between">
-        <span class="fw-bold text-dark small text-uppercase tracking-wider">
+      <div class="card-header bg-white border-bottom py-3 px-3 d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-bold text-dark small text-uppercase tracking-wider me-auto">
           <i class="bi bi-grid-3x3-gap me-1 text-primary"></i>Kasalukuyang Stock
         </span>
-        <span v-if="rows.length" class="badge bg-light text-muted border fw-normal">{{ rows.length }} items</span>
+        <SearchBox v-if="rows.length" id="invSearch" v-model="q" placeholder="Hanapin ang product..." label="Hanapin ang product" />
+        <span v-if="rows.length" class="badge bg-light text-muted border fw-normal">{{ q.trim() ? `${shown.length} sa ${rows.length}` : rows.length }} items</span>
       </div>
       <div class="card-body p-0">
         <div v-if="loading" class="text-center text-muted py-5">
@@ -289,6 +295,9 @@ onMounted(load);
           <router-link v-if="auth.isAdmin" to="/pricing" class="btn btn-sm btn-primary rounded-3">
             Magdagdag sa Products &amp; Pricing
           </router-link>
+        </div>
+        <div v-else-if="!shown.length" class="text-center text-muted py-5 small">
+          Walang product na tugma sa "{{ q }}". <button class="btn btn-link btn-sm p-0 align-baseline" @click="q = ''">I-clear</button>
         </div>
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0 small custom-table">
@@ -309,7 +318,7 @@ onMounted(load);
               </tr>
             </thead>
             <tbody>
-              <template v-for="r in rows" :key="r.product">
+              <template v-for="r in shown" :key="r.product">
                 <tr v-if="r.product === firstAcc" class="section-divider">
                   <td :colspan="(auth.isAdmin ? 6 : 5) + (value ? 4 : 0)" class="ps-3 py-2 fw-semibold small text-secondary bg-light">
                     <i class="bi bi-tools me-1 text-primary"></i>Accessories

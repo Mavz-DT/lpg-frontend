@@ -6,6 +6,8 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
+import SearchBox from "../../components/SearchBox.vue";
+import { matches } from "../../utils/search.js";
 import {
   saleNoLabel, paymentNoLabel, METHOD_LABEL, getPrinterWidth, printPaymentRawBT, printPaymentSystem,
 } from "../../utils/receipt.js";
@@ -48,9 +50,8 @@ function toggleSort(k) {
 const driverOptions = computed(() => [...new Set((data.value?.rows || []).map((r) => r.deliveredBy || "__NONE__"))].sort());
 const showDeliveredBy = computed(() => (data.value?.rows || []).some((r) => r.deliveredBy));
 const filtered = computed(() => {
-  const q = customerSearch.value.trim().toLowerCase();
   return (data.value?.rows || []).filter((r) =>
-    (!q || r.customerName.toLowerCase().includes(q) || (r.contactNumber || "").includes(q))
+    matches(customerSearch.value, r.customerName, r.contactNumber)
     && (!driverFilter.value || (driverFilter.value === "__NONE__" ? !r.deliveredBy : r.deliveredBy === driverFilter.value)));
 });
 const sorted = computed(() => {
@@ -61,6 +62,9 @@ const sorted = computed(() => {
     return dir * ((a.date ? new Date(a.date) : 0) - (b.date ? new Date(b.date) : 0));
   });
 });
+// Ang customer search ay sakop din ang Partially Paid at Settled
+const partial = computed(() => (data.value?.payments.partial || []).filter((p) => matches(customerSearch.value, p.customerName)));
+const settled = computed(() => (data.value?.payments.settled || []).filter((p) => matches(customerSearch.value, p.customerName)));
 const filteredTotal = computed(() => Math.round(filtered.value.reduce((s, r) => s + r.balance * 100, 0)) / 100);
 // Kabuuang utang ng isang customer (para sa "Bayaran")
 const customerBalance = (cid) => Math.round((data.value?.rows || []).filter((r) => String(r.customer) === String(cid)).reduce((s, r) => s + r.balance * 100, 0)) / 100;
@@ -132,7 +136,7 @@ onMounted(load);
         <div class="d-flex gap-2 flex-wrap p-3 pb-2 align-items-end border-bottom">
           <div style="min-width: 200px;">
             <label class="form-label small fw-semibold mb-1" for="uSearch"><i class="bi bi-search me-1"></i>Hanapin ang Customer</label>
-            <input id="uSearch" v-model="customerSearch" type="text" class="form-control form-control-sm" placeholder="Pangalan ng customer..." />
+            <SearchBox id="uSearch" v-model="customerSearch" placeholder="Pangalan o numero..." label="Hanapin ang customer" />
           </div>
           <div v-if="showDeliveredBy" style="min-width: 170px;">
             <label class="form-label small fw-semibold mb-1" for="uDriver"><i class="bi bi-truck me-1"></i>Driver</label>
@@ -228,14 +232,14 @@ onMounted(load);
     <div class="card shadow-sm border-0 rounded-4 mb-4">
       <div class="card-header bg-warning text-dark rounded-top-4 py-2 px-3 fw-semibold">
         <i class="bi bi-hourglass-split me-2"></i>Partially Paid {{ day === today ? "Today" : `(${day})` }}
-        <span class="badge bg-dark text-warning ms-2">{{ data?.payments.partial.length || 0 }}</span>
+        <span class="badge bg-dark text-warning ms-2">{{ customerSearch.trim() && data?.payments.partial.length ? `${partial.length}/` : "" }}{{ data?.payments.partial.length || 0 }}</span>
       </div>
-      <div v-if="!data?.payments.partial.length" class="text-center text-muted py-3 small">Wala.</div>
+      <div v-if="!partial.length" class="text-center text-muted py-3 small">{{ customerSearch.trim() && data?.payments.partial.length ? "Walang tugma sa search." : "Wala." }}</div>
       <div v-else class="table-responsive">
         <table class="table table-sm small mb-0 align-middle">
           <thead class="table-light"><tr><th class="ps-3">Customer</th><th>Oras</th><th class="text-center">Paraan</th><th class="text-end">Binayaran Ngayon</th><th class="text-end pe-3">Natitirang Balance</th></tr></thead>
           <tbody>
-            <tr v-for="p in data.payments.partial" :key="p._id">
+            <tr v-for="p in partial" :key="p._id">
               <td class="ps-3"><router-link :to="`/customers/${p.customer}`" class="fw-semibold text-decoration-none">{{ p.customerName }}</router-link> <span class="text-muted">{{ paymentNoLabel(p.paymentNo) }}</span></td>
               <td>{{ fmtTime(p.date) }}</td>
               <td class="text-center">{{ METHOD_LABEL[p.method] }}<span v-if="p.refNo" class="text-muted"> {{ p.refNo }}</span></td>
@@ -251,14 +255,14 @@ onMounted(load);
     <div class="card shadow-sm border-0 rounded-4 mb-4">
       <div class="card-header bg-success text-white rounded-top-4 py-2 px-3 fw-semibold">
         <i class="bi bi-check-circle me-2"></i>Settled {{ day === today ? "Today" : `(${day})` }}
-        <span class="badge bg-light text-success ms-2">{{ data?.payments.settled.length || 0 }}</span>
+        <span class="badge bg-light text-success ms-2">{{ customerSearch.trim() && data?.payments.settled.length ? `${settled.length}/` : "" }}{{ data?.payments.settled.length || 0 }}</span>
       </div>
-      <div v-if="!data?.payments.settled.length" class="text-center text-muted py-3 small">Wala pang na-settle.</div>
+      <div v-if="!settled.length" class="text-center text-muted py-3 small">{{ customerSearch.trim() && data?.payments.settled.length ? "Walang tugma sa search." : "Wala pang na-settle." }}</div>
       <div v-else class="table-responsive">
         <table class="table table-sm small mb-0 align-middle">
           <thead class="table-light"><tr><th class="ps-3">Customer</th><th>Oras</th><th class="text-center">Paraan</th><th class="text-end">Binayaran</th><th class="text-center pe-3">Status</th></tr></thead>
           <tbody>
-            <tr v-for="p in data.payments.settled" :key="p._id">
+            <tr v-for="p in settled" :key="p._id">
               <td class="ps-3"><router-link :to="`/customers/${p.customer}`" class="fw-semibold text-decoration-none">{{ p.customerName }}</router-link> <span class="text-muted">{{ paymentNoLabel(p.paymentNo) }}</span></td>
               <td>{{ fmtTime(p.date) }}</td>
               <td class="text-center">{{ METHOD_LABEL[p.method] }}<span v-if="p.refNo" class="text-muted"> {{ p.refNo }}</span></td>

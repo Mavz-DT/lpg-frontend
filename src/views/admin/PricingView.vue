@@ -6,6 +6,8 @@ import { findByScan, parseScan, qrDataUrl, qrPayload, printLabels } from "../../
 import { useScanWedge } from "../../composables/useScanWedge.js";
 import api, { errMsg } from "../../services/api.js";
 import AppModal from "../../components/AppModal.vue";
+import SearchBox from "../../components/SearchBox.vue";
+import { matches } from "../../utils/search.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
 
@@ -16,7 +18,8 @@ const error = ref("");
 const flash = ref("");
 const showInactive = ref(false);
 
-const visible = computed(() => products.value.filter((p) => showInactive.value || p.active));
+const q = ref("");
+const visible = computed(() => products.value.filter((p) => (showInactive.value || p.active) && matches(q.value, p.brand, p.size, p.code, p.barcode, isAcc(p) ? "accessory" : "")));
 const isAcc = (p) => p?.kind === "ACCESSORY";
 const firstAcc = computed(() => visible.value.find(isAcc)?._id);
 // Mga default na produkto (₱0, inactive) na hindi pa nalalagyan ng presyo
@@ -311,6 +314,7 @@ async function goToScanned(text) {
   error.value = "";
   scanOpen.value = false;
   if (!p.active) showInactive.value = true;
+  if (!visible.value.includes(p)) q.value = "";
   highlightId.value = p._id;
   await nextTick();
   document.getElementById(`prod-${p._id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -371,8 +375,9 @@ onMounted(async () => {
 
     <div class="card border-0 shadow-sm">
       <div class="card-body p-0">
-        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
-          <small class="text-muted">{{ visible.length }} product(s)</small>
+        <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom">
+          <SearchBox id="prodSearch" v-model="q" placeholder="Hanapin ang product..." label="Hanapin ang product" />
+          <small class="text-muted me-auto">{{ visible.length }} product(s)</small>
           <div class="form-check form-switch small mb-0">
             <input id="showInactive" v-model="showInactive" class="form-check-input" type="checkbox" />
             <label class="form-check-label" for="showInactive">Ipakita ang inactive</label>
@@ -380,7 +385,10 @@ onMounted(async () => {
         </div>
 
         <div v-if="loading" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
-        <div v-else-if="!visible.length" class="text-center text-muted py-5 small">Wala pang product.</div>
+        <div v-else-if="!visible.length" class="text-center text-muted py-5 small">
+          <template v-if="q.trim()">Walang product na tugma sa "{{ q }}". <button class="btn btn-link btn-sm p-0 align-baseline" @click="q = ''">I-clear</button></template>
+          <template v-else>Wala pang product.</template>
+        </div>
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
             <thead class="table-light">
