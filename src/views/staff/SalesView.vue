@@ -164,6 +164,7 @@ onMounted(load);
                   <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
                   <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
                   <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
+                  <span v-if="s.backdated" class="badge text-bg-warning ms-1" :title="s.encodedAt ? `In-encode noong ${new Date(s.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''">Backdated</span>
                 </td>
                 <td>{{ s.createdByName }}</td>
               </tr>

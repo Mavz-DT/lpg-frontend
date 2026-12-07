@@ -77,6 +77,13 @@ async function repossess() {
   const full = confirm("May laman pa ba ang tangke na ibinalik? OK = may laman (FULL), Cancel = walang laman (EMPTY)");
   try { await after((await api.post(`/installments/${detail.value._id}/repossess`, { reason, condition: full ? "FULL" : "EMPTY" })).data, "Binawi ang tangke at naibalik sa inventory."); } catch (e) { detErr.value = errMsg(e); }
 }
+// Maling OPENING na hulugan (ADMIN) — mabubura kapag wala pang hulog sa system
+async function voidOpening() {
+  const reason = prompt(`Burahin ang opening na hulugan #${detail.value.planNo}? Babawasan ang "Nasa Customer" sa inventory. Dahilan:`);
+  if (!reason) return;
+  try { await after((await api.post(`/installments/${detail.value._id}/void-opening`, { reason })).data, "Nabura ang opening na hulugan."); } catch (e) { detErr.value = errMsg(e); }
+}
+const PAY_KIND = { DOWN: "Downpayment", REGULAR: "Hulog", OPENING: "Bago ang system" };
 const flagOf = (r) => FLAG[r.state.flag] || FLAG[r.status];
 
 onMounted(load);
@@ -87,7 +94,7 @@ onMounted(load);
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0"><i class="bi bi-calendar2-check me-2 text-primary"></i>Hulugang Tangke</h5>
-        <small class="text-muted">Mga tangkeng hinuhulugan — schedule, balanse, at sino ang overdue. Nagsisimula sa Daily Sales → Hulugan.</small>
+        <small class="text-muted">Mga tangkeng hinuhulugan — schedule, balanse, at sino ang overdue. Nagsisimula sa Daily Sales → Hulugan (ang dating hulugan: Customer → Admin → Opening na hulugan).</small>
       </div>
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
@@ -130,7 +137,7 @@ onMounted(load);
           </tr></thead>
           <tbody>
             <tr v-for="r in rows" :key="r._id" role="button" :class="{ 'opacity-50': ['VOIDED', 'CANCELLED'].includes(r.status) }" @click="openDetail(r)">
-              <td class="fw-semibold">{{ r.planNo }}</td>
+              <td class="fw-semibold">{{ r.planNo }}<span v-if="r.source === 'OPENING'" class="badge text-bg-light border ms-1" title="Galing sa kuwaderno (bago ang system)">Opening</span></td>
               <td>{{ r.customerName }}</td>
               <td class="text-nowrap">{{ r.brand }} {{ r.size }}</td>
               <td class="text-end">{{ formatPeso(r.totalPrice) }}</td>
@@ -153,7 +160,7 @@ onMounted(load);
       <div v-if="detErr" class="alert alert-danger py-2 small">{{ detErr }}</div>
       <div class="d-flex flex-wrap gap-3 small mb-2">
         <div><span class="text-muted">Tangke:</span> <strong>{{ detail.brand }} {{ detail.size }}</strong></div>
-        <div><span class="text-muted">Simula:</span> {{ fmtBizDay(detail.startDay, true) }} (benta #{{ detail.saleNo }})</div>
+        <div><span class="text-muted">Simula:</span> {{ fmtBizDay(detail.startDay, true) }} <template v-if="detail.source === 'OPENING'"><span class="badge text-bg-light border">Opening</span> (galing sa kuwaderno)</template><template v-else>(benta #{{ detail.saleNo }})</template></div>
         <div><span class="text-muted">Presyo:</span> {{ formatPeso(detail.totalPrice) }} <span v-if="detail.markup" class="text-muted">(cash {{ formatPeso(detail.cashPrice) }} + patong {{ formatPeso(detail.markup) }})</span></div>
         <div><span class="badge" :class="flagOf(detail)[0]">{{ flagOf(detail)[1] }}</span></div>
       </div>
@@ -161,7 +168,8 @@ onMounted(load);
       <div v-if="detail.status === 'COMPLETED'" class="alert alert-primary py-1 px-2 small"><i class="bi bi-check-circle me-1"></i>Bayad na nang buo {{ fmtDate(detail.completedAt) }} — sa customer na ang tangke.</div>
 
       <div class="row g-2 small mb-3">
-        <div class="col-4"><div class="text-muted">Downpayment</div><div class="fw-bold">{{ formatPeso(detail.downpayment) }}</div></div>
+        <div v-if="detail.source === 'OPENING'" class="col-4"><div class="text-muted">Bago ang system</div><div class="fw-bold">{{ formatPeso(detail.payments.filter((x) => x.kind === 'OPENING').reduce((s, x) => s + x.amount, 0)) }}</div></div>
+        <div v-else class="col-4"><div class="text-muted">Downpayment</div><div class="fw-bold">{{ formatPeso(detail.downpayment) }}</div></div>
         <div class="col-4"><div class="text-muted">Nabayaran</div><div class="fw-bold text-success">{{ formatPeso(detail.amountPaid) }}</div></div>
         <div class="col-4"><div class="text-muted">Balanse</div><div class="fw-bold text-primary">{{ formatPeso(detail.balance) }}</div></div>
       </div>
@@ -187,7 +195,7 @@ onMounted(load);
         <tbody>
           <tr v-for="pm in detail.payments" :key="pm._id" :class="{ 'text-decoration-line-through text-muted': pm.voided }">
             <td class="text-nowrap">{{ fmtDate(pm.paidAt) }}</td>
-            <td><span class="badge text-bg-light border">{{ pm.kind === "DOWN" ? "Downpayment" : "Hulog" }}</span> {{ METHODS.find((m) => m[0] === pm.method)?.[1] }} {{ pm.refNo }}</td>
+            <td><span class="badge text-bg-light border">{{ PAY_KIND[pm.kind] || "Hulog" }}</span> <template v-if="pm.kind !== 'OPENING'">{{ METHODS.find((m) => m[0] === pm.method)?.[1] }} {{ pm.refNo }}</template></td>
             <td class="text-muted">{{ pm.note }}<span v-if="pm.voided"> · void: {{ pm.voidReason }}</span></td>
             <td class="text-end fw-semibold">{{ formatPeso(pm.amount) }}</td>
             <td class="text-end"><button v-if="!pm.voided && pm.kind === 'REGULAR' && detail.status !== 'VOIDED'" class="btn btn-link btn-sm text-danger p-0" @click="voidPay(pm)">Void</button></td>
@@ -219,6 +227,7 @@ onMounted(load);
       </div>
       <template #footer>
         <router-link :to="`/customers/${detail.customer}`" class="btn btn-outline-secondary btn-sm me-auto" @click="detail = null"><i class="bi bi-person me-1"></i>Customer</router-link>
+        <button v-if="auth.isAdmin && detail.status === 'ACTIVE' && detail.source === 'OPENING' && !detail.payments.some((x) => x.kind === 'REGULAR' && !x.voided)" class="btn btn-outline-secondary btn-sm" @click="voidOpening"><i class="bi bi-trash me-1"></i>Burahin (mali)</button>
         <button v-if="auth.isAdmin && detail.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm" @click="repossess"><i class="bi bi-arrow-return-left me-1"></i>Bawiin ang tangke</button>
         <button class="btn btn-light btn-sm" @click="detail = null">Isara</button>
       </template>

@@ -173,6 +173,48 @@ async function submitOpeningLoan() {
   } catch (e) { olErr.value = errMsg(e); }
 }
 
+// ===================== ADMIN: opening na hulugan (galing sa kuwaderno) =====================
+const oiOpen = ref(false);
+const oiErr = ref("");
+const oiSaving = ref(false);
+const oi = reactive({ productId: "", totalPrice: "", paidBefore: "", monthsLeft: "", nextDueDay: "", note: "" });
+const oiProducts = computed(() => products.value.filter((p) => p.kind !== "ACCESSORY"));
+// Petsa ngayon + 1 buwan (PH business day)
+const nextMonthDay = () => {
+  const [y, m, d] = businessDay(new Date()).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+};
+const oiRemaining = computed(() => Math.max(0, Math.round(((Number(oi.totalPrice) || 0) - (Number(oi.paidBefore) || 0)) * 100) / 100));
+const oiMonthly = computed(() => (Number(oi.monthsLeft) >= 1 ? Math.floor((oiRemaining.value * 100) / Number(oi.monthsLeft)) / 100 : 0));
+const oiValid = computed(() => oi.productId && Number(oi.totalPrice) > 0 && oiRemaining.value > 0 && Number(oi.monthsLeft) >= 1 && Number(oi.monthsLeft) <= 24 && /^\d{4}-\d{2}-\d{2}$/.test(oi.nextDueDay));
+async function openOpeningInstallment() {
+  oiErr.value = "";
+  if (!products.value.length) products.value = (await api.get("/products")).data;
+  Object.assign(oi, { productId: "", totalPrice: "", paidBefore: "", monthsLeft: "", nextDueDay: nextMonthDay(), note: "" });
+  oiOpen.value = true;
+}
+function onOiProduct() {
+  const p = products.value.find((x) => x._id === oi.productId);
+  // mungkahi: presyo ng tangke = New Set − Refill (puwedeng palitan)
+  if (p && oi.totalPrice === "" && p.newSetPrice > 0) oi.totalPrice = Math.max(0, Math.round((p.newSetPrice - p.refillPrice) * 100) / 100) || "";
+}
+async function submitOpeningInstallment() {
+  oiErr.value = "";
+  oiSaving.value = true;
+  try {
+    const { data } = await api.post(`/customers/${id}/opening-installment`, {
+      productId: oi.productId, totalPrice: Number(oi.totalPrice), paidBefore: Number(oi.paidBefore || 0),
+      monthsLeft: Number(oi.monthsLeft), nextDueDay: oi.nextDueDay, note: oi.note,
+    });
+    oiOpen.value = false;
+    notify(`Naidagdag ang hulugan #${data.planNo}.`);
+    await reloadAll();
+  } catch (e) { oiErr.value = errMsg(e); } finally { oiSaving.value = false; }
+}
+
 const heldGroups = computed(() => c.value?.cylindersHeld || []);
 onMounted(reloadAll);
 </script>
@@ -202,6 +244,7 @@ onMounted(reloadAll);
             <ul class="dropdown-menu dropdown-menu-end small">
               <li><button class="dropdown-item" @click="adjOpen = true; adjErr = ''">Opening / adjust ng utang</button></li>
               <li><button class="dropdown-item" @click="openOpeningLoan">Opening na hawak na cylinder</button></li>
+              <li v-if="auth.settings.enableInstallment"><button class="dropdown-item" @click="openOpeningInstallment">Opening na hulugan</button></li>
             </ul>
           </div>
         </div>
@@ -237,7 +280,7 @@ onMounted(reloadAll);
         <div class="card-body py-2">
           <h6 class="fw-bold mb-1 small"><i class="bi bi-calendar2-check me-1 text-primary"></i>Hulugang tangke</h6>
           <div v-for="p in plans" :key="p._id" class="d-flex flex-wrap justify-content-between align-items-center gap-2 small border-top py-1">
-            <span><strong>#{{ p.planNo }}</strong> {{ p.brand }} {{ p.size }} · {{ formatPeso(p.amountPaid) }} / {{ formatPeso(p.totalPrice) }} ({{ p.state.paidCount }}/{{ p.months }} hulog)</span>
+            <span><strong>#{{ p.planNo }}</strong> <span v-if="p.source === 'OPENING'" class="badge text-bg-light border">Opening</span> {{ p.brand }} {{ p.size }} · {{ formatPeso(p.amountPaid) }} / {{ formatPeso(p.totalPrice) }} ({{ p.state.paidCount }}/{{ p.months }} hulog)</span>
             <span>
               <span v-if="p.state.next" class="me-2">Susunod: {{ formatPeso(p.state.next.left) }} · {{ fmtBizDay(p.state.next.dueDay, true) }} ({{ dueText(p.state.next.daysLeft) }})</span>
               <span class="badge" :class="{ OVERDUE: 'text-bg-danger', DUE: 'text-bg-warning', ON_TRACK: 'text-bg-success', COMPLETED: 'text-bg-primary', CANCELLED: 'text-bg-dark' }[p.state.flag]">
@@ -495,6 +538,39 @@ onMounted(reloadAll);
       <template #footer>
         <button class="btn btn-light btn-sm" @click="olOpen = false">Cancel</button>
         <button class="btn btn-warning btn-sm fw-semibold" :disabled="!ol.productId || !(ol.qty >= 1)" @click="submitOpeningLoan">Save</button>
+      </template>
+    </AppModal>
+
+    <!-- ADMIN: opening na hulugan -->
+    <AppModal v-if="oiOpen" title="Opening: Hulugan" icon="bi-calendar2-check" @close="oiOpen = false">
+      <div v-if="oiErr" class="alert alert-danger py-2 small">{{ oiErr }}</div>
+      <p class="small text-muted">Hulugan na nasimulan bago pa ang system (galing sa kuwaderno). Hindi ito papasok sa benta o kaha ngayon —
+        ang susunod na hulog lang. Madadagdagan ang "Nasa Customer" sa inventory hanggang bayad nang buo.</p>
+      <label class="form-label small fw-semibold" for="oiProd">Tangke</label>
+      <select id="oiProd" v-model="oi.productId" class="form-select form-select-sm mb-2" @change="onOiProduct">
+        <option value="" disabled>Piliin…</option>
+        <option v-for="p in oiProducts" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+      </select>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="form-label small fw-semibold" for="oiTotal">Kabuuang presyo ng hulugan</label>
+          <input id="oiTotal" v-model="oi.totalPrice" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="hal. 3600" /></div>
+        <div class="col-6"><label class="form-label small fw-semibold" for="oiPaid">Nabayaran na (lahat ng nauna)</label>
+          <input id="oiPaid" v-model="oi.paidBefore" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="kasama ang downpayment" /></div>
+        <div class="col-6"><label class="form-label small fw-semibold" for="oiMonths">Natitirang buwan</label>
+          <input id="oiMonths" v-model="oi.monthsLeft" type="number" min="1" max="24" step="1" class="form-control form-control-sm" placeholder="1–24" /></div>
+        <div class="col-6"><label class="form-label small fw-semibold" for="oiDue">Susunod na due date</label>
+          <input id="oiDue" v-model="oi.nextDueDay" type="date" class="form-control form-control-sm" /></div>
+      </div>
+      <div class="border rounded-3 p-2 small mb-2 bg-light">
+        Natitirang balanse: <strong>{{ formatPeso(oiRemaining) }}</strong>
+        <span v-if="oiMonthly > 0"> · ≈ <strong>{{ formatPeso(oiMonthly) }}</strong>/buwan × {{ oi.monthsLeft }}</span>
+        <div v-if="Number(oi.totalPrice) > 0 && oiRemaining <= 0" class="text-danger">Bayad na lahat — hindi na ito hulugan.</div>
+      </div>
+      <label class="form-label small fw-semibold" for="oiNote">Note (optional)</label>
+      <input id="oiNote" v-model="oi.note" type="text" maxlength="300" class="form-control form-control-sm" placeholder="hal. kuwaderno p.12, nagsimula Hulyo 2026" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="oiOpen = false">Cancel</button>
+        <button class="btn btn-warning btn-sm fw-semibold" :disabled="!oiValid || oiSaving" @click="submitOpeningInstallment">Save</button>
       </template>
     </AppModal>
   </div>

@@ -50,6 +50,7 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
       <div class="mt-2 small">
         <span class="badge" :class="sale.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[sale.paymentStatus] }}</span>
         <span v-if="sale.stockCorrected" class="badge text-bg-warning ms-1">Nabenta nang kulang ang stock</span>
+        <span v-if="sale.backdated" class="badge text-bg-warning ms-1" :title="sale.encodedAt ? `In-encode noong ${new Date(sale.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''"><i class="bi bi-calendar-event me-1"></i>Backdated</span>
         <span v-if="sale.lines.some((l) => l.priceOverridden)" class="badge text-bg-light border ms-1">May binagong presyo</span>
       </div>
       <div v-if="sale.status === 'VOIDED'" class="alert alert-danger py-1 px-2 small mt-2 mb-0">

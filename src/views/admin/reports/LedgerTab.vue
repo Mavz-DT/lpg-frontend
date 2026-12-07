@@ -39,10 +39,11 @@ async function load() {
 watch(() => [range.from, range.to], load);
 onMounted(load);
 
-const FLAG = { VOIDED: "Voided", DISCOUNT: "Discount", PRICE_OVERRIDE: "Binagong presyo", STOCK_CORRECTION: "Kulang ang stock" };
+const FLAG = { VOIDED: "Voided", DISCOUNT: "Discount", PRICE_OVERRIDE: "Binagong presyo", STOCK_CORRECTION: "Kulang ang stock", BACKDATED: "Backdated" };
 const detail = (r) => [
   r.status === "VOIDED" ? `Void ni ${r.voidedByName}: ${r.voidReason}` : "",
   r.discount > 0 ? `Discount ${formatPeso(r.discount)} (${r.discountReason})` : "",
+  r.backdated && r.encodedAt ? `In-encode noong ${new Date(r.encodedAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })} ni ${r.cashier}` : "",
   ...r.overrides.map((o) => `${o.label} ×${o.qty}: ${formatPeso(o.listPrice)} → ${formatPeso(o.unitPrice)}`),
 ].filter(Boolean).join(" · ");
 const gb = (o) => (o ? Math.round(((o.GCASH || 0) + (o.BANK || 0)) * 100) / 100 : 0);
@@ -98,7 +99,7 @@ const META = {
     ],
   },
   exceptions: {
-    title: "Audit (void, discount, binagong presyo, stock correction)", icon: "bi-shield-exclamation",
+    title: "Audit (void, discount, binagong presyo, kulang ang stock, backdated)", icon: "bi-shield-exclamation",
     columns: [
       { key: "no", label: "#", type: "text", get: (r) => saleNoLabel(r.saleNo), nowrap: true },
       { key: "date", label: "Kailan", type: "text", get: (r) => new Date(r.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }), nowrap: true },

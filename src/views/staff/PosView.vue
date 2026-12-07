@@ -12,9 +12,25 @@ import ScanModal from "../../components/ScanModal.vue";
 import ProductSearch from "../../components/ProductSearch.vue";
 import { findByScan, parseScan } from "../../utils/productQr.js";
 import { useScanWedge } from "../../composables/useScanWedge.js";
+import { businessDay } from "../../utils/phTime.js";
+import { fmtBizDay } from "../../utils/tracking.js";
 
 const auth = useAuthStore();
 const settings = computed(() => auth.settings || {});
+
+// ===== Backdate (ADMIN lang; hanggang 31 araw pabalik) =====
+// Hindi nare-reset sa Clear para tuloy-tuloy ang pag-encode ng mga benta ng isang nakaraang araw.
+const MAX_BACKDATE_DAYS = 31;
+const todayDay = ref(businessDay());
+const minDay = computed(() => businessDay(new Date(Date.now() - MAX_BACKDATE_DAYS * 86400000)));
+const saleDay = ref(todayDay.value);
+const isBackdated = computed(() => auth.isAdmin && saleDay.value && saleDay.value !== todayDay.value);
+function setSaleDay(v) {
+  todayDay.value = businessDay();
+  if (!v || v > todayDay.value) v = todayDay.value;
+  if (v < minDay.value) v = minDay.value;
+  saleDay.value = v;
+}
 const products = ref([]);
 const loadErr = ref("");
 
@@ -240,6 +256,7 @@ const baseBody = () => ({
   discountReason: form.discountReason,
   deliveryFee: settings.value.enableDelivery && form.deliveryFee !== "" ? Number(form.deliveryFee) : 0,
   delivery: form.delivery.enabled ? { enabled: true } : undefined,
+  ...(isBackdated.value ? { saleDay: saleDay.value } : {}),
 });
 const ready = computed(() => {
   const filled = form.lines.filter((l) => l.productId);
@@ -248,7 +265,7 @@ const ready = computed(() => {
 });
 
 watch(
-  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled],
+  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled, saleDay.value],
   () => {
     clearTimeout(qTimer);
     if (!ready.value) { quote.value = null; quoteErr.value = ""; return; }
@@ -430,7 +447,12 @@ onMounted(async () => {
           <small class="text-muted">Refill · Swap · New Set · Borrow · Return · Accessories<template v-if="settings.enableInstallment"> · Hulugan</template></small>
         </div>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
+        <div v-if="auth.isAdmin" class="d-flex align-items-center gap-1" title="ADMIN: pwedeng i-backdate hanggang 31 araw">
+          <label for="pos-sale-day" class="small fw-semibold text-muted text-nowrap mb-0"><i class="bi bi-calendar-event me-1"></i>Petsa ng benta</label>
+          <input id="pos-sale-day" type="date" class="form-control form-control-sm" :class="{ 'border-warning bg-warning-subtle fw-semibold': isBackdated }"
+            style="width: 150px" :min="minDay" :max="todayDay" :value="saleDay" @change="setSaleDay($event.target.value)" />
+        </div>
         <button type="button" class="btn-3d btn-3d-light btn-sm px-3" @click="reset" title="I-clear ang form">
           <i class="bi bi-arrow-counterclockwise me-1"></i>Clear
         </button>
@@ -438,6 +460,12 @@ onMounted(async () => {
           <i class="bi bi-receipt me-1"></i>Sales Record
         </router-link>
       </div>
+    </div>
+
+    <!-- Backdate -->
+    <div v-if="isBackdated" class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
+      <span><i class="bi bi-calendar-event me-2"></i><b>Backdated:</b> itatala ang benta sa <b>{{ fmtBizDay(saleDay, true) }}</b> (presyo, kaha, at reports ng araw na iyon). May tatak itong "Backdated" sa Audit.</span>
+      <button type="button" class="btn btn-sm btn-outline-dark" @click="setSaleDay(todayDay)">Ibalik sa ngayon</button>
     </div>
 
     <!-- Alerts -->
