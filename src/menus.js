@@ -56,6 +56,7 @@ export const ADMIN_MENUS = [
   { key: "remittances", path: "/remittances", icon: "bi-cash-coin", label: "Rider Remittance", adminOnly: true, needsDelivery: true },
   { key: "users", path: "/users", icon: "bi-person-gear", label: "Manage Users", adminOnly: true },
   { key: "settings", path: "/settings", icon: "bi-gear", label: "Settings", adminOnly: true },
+  { key: "summary-calculations", path: "/summary-calculations", icon: "bi-calculator", label: "Summary Calculations", adminOnly: true },
   { key: "billing", path: "/billing", icon: "bi-credit-card", label: "Billing", adminOnly: true },
 ];
 

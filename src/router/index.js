@@ -51,6 +51,7 @@ const routes = [
       { path: "purchases", name: "purchases", component: () => import("../views/admin/PurchasesView.vue"), meta: { menu: "purchases" } },
       { path: "pricing", name: "pricing", component: () => import("../views/admin/PricingView.vue"), meta: { menu: "pricing" } },
       { path: "settings", name: "settings", component: () => import("../views/admin/SettingsView.vue"), meta: { menu: "settings" } },
+      { path: "summary-calculations", name: "summary-calculations", component: () => import("../views/admin/SummaryCalculationsView.vue"), meta: { menu: "summary-calculations" } },
       // Link na nasa QR label (<app>/scan?code=ACC-0007): Admin → Products & Pricing; iba → POS (idadagdag sa order)
       {
         path: "scan",

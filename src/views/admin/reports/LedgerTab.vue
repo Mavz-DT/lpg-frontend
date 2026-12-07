@@ -64,10 +64,11 @@ const META = {
       { key: "epc", label: "Expenses (kaha)", type: "money", get: (r) => r.expensePaid?.CASH },
       { key: "bpc", label: "Bills (kaha)", type: "money", get: (r) => r.billPaid?.CASH },
       { key: "ppc", label: "Sahod/bale (kaha)", type: "money", get: (r) => r.payrollPaid?.CASH },
+      { key: "ownerDeducted", label: "Bawas (Owner)", type: "money" },
       { key: "cashOnHand", label: "Cash sa kaha", type: "money" },
       { key: "newCredit", label: "Bagong utang", type: "money" },
     ],
-    note: "Cash sa kaha = cash na natanggap (benta, bayad, hulog, remit ng rider) − refund − ibinayad mula sa kaha (supplier, expenses, bills, sahod/bale). Hanggang 120 araw kada range.",
+    note: "Cash sa kaha = cash na natanggap (benta, bayad, hulog, remit ng rider) − refund − ibinayad mula sa kaha (supplier, expenses, bills, sahod/bale) − 'Bawas (Owner)' na naka-ON sa Summary Calculations. Hanggang 120 araw kada range.",
   },
   aging: {
     title: "Utang Aging", icon: "bi-hourglass-split",

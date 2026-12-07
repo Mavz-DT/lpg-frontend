@@ -98,7 +98,7 @@ const ch = computed(() => data.value?.channels);
         <div class="col-6 col-md-4 col-xl"><StatCard label="Unsettled (bagong utang)" icon="bi-hourglass-split" :value="peso(s.newCredit)" color="text-warning-emphasis" /></div>
         <div class="col-6 col-md-4 col-xl"><StatCard label="Current Unsettled" icon="bi-people" :value="peso(data.outstanding.debt)" color="text-danger" :sub="`${data.outstanding.debtors} customer`" /></div>
         <div class="col-6 col-md-4 col-xl"><StatCard label="Balance Settled" icon="bi-check2-circle" :value="peso(settled)" color="text-success" sub="bayad sa utang" /></div>
-        <div class="col-12 col-md-4 col-xl"><StatCard label="Cash on Hand" icon="bi-safe" :value="peso(s.cashOnHand)" :color="s.cashOnHand < 0 ? 'text-danger' : 'text-dark'" sub="kaha ngayong araw" /></div>
+        <div class="col-12 col-md-4 col-xl"><StatCard label="Cash on Hand" icon="bi-safe" :value="peso(s.cashOnHand)" :color="s.cashOnHand < 0 ? 'text-danger' : 'text-dark'" :sub="s.ownerDeducted ? `kasama ang −${peso(s.ownerDeducted)} na galing Owner` : 'kaha ngayong araw'" /></div>
       </div>
 
       <div class="section-label">Walk-in vs Delivery</div>

@@ -50,6 +50,7 @@ export const HELP = {
     sections: [
       { h: "Paano", items: [
         "I-tap ang benta para makita ang resibo at mag-print ulit (RawBT o USB).",
+        "Search: i-type ang pangalan ng customer, at piliin ang 'Recorded by' para sa benta ng isang cashier. Makikita ang bilang at kabuuan ng tugma; Clear para ibalik lahat.",
         "Void: kailangan ng dahilan. Ibinabalik ang stock, deposit, at utang. Hindi nabubura — nakatala na VOIDED.",
         "STAFF: ngayong araw lang ang pwedeng i-void. ADMIN: kahit kailan.",
       ] },
@@ -130,6 +131,7 @@ export const HELP = {
       "Monthly rate: ang daily rate = monthly ÷ bilang ng bukas na araw ng buwan (batay sa sarado na araw sa Settings).",
       "Ang sahod ay ibinabawas sa Net kita sa araw ng attendance (gaya ng WRS).",
       "STAFF: ngayong araw lang. ADMIN: kahit anong petsa. Naka-lock ang araw na kasama na sa payslip.",
+      "Pagka-mark, makikita ang sahod ng araw at ang kabuuang labor cost sa Salary Table.",
     ] }],
   },
   "/employees": {
@@ -138,20 +140,34 @@ export const HELP = {
       "Idagdag ang empleyado. Uri ng bayad: Araw-araw (makikita at babayaran sa Salary Table, walang payslip) o May payslip (weekly / kinsenas / buwanan).",
       "Rate: daily rate o monthly rate (para sa may payslip). Pwedeng lagyan ng default SSS / PhilHealth / Pag-IBIG — optional, ikaw ang bahala kung sino at kailan.",
       "Pwedeng i-link sa STAFF o RIDER account para makita niya ang sariling attendance, sahod/payslip at bale.",
-      "Pindutin ang pangalan para sa Attendance, Payslips at Bale ng empleyado.",
+      "Pindutin ang pangalan para sa Attendance, Payslips at Bale ng empleyado. Sa Salary Table makikita ang sahod ng lahat kada araw at ang labor cost.",
       "Payslip: Generate mula sa attendance (From–To) → i-Edit ang adjustments, allowance, bonus, cash advance, SSS/PhilHealth/Pag-IBIG at kaltas sa bale → Publish (para makita ng empleyado) → Mark as paid (Owner o Kaha).",
       "Bale / Cash Advance: pautang sa empleyado (hindi gastos). Kapag galing sa Kaha, bawas sa Cash sa kaha; ang bayad ay pwedeng ikaltas sa sahod o cash na ibalik. Lahat ay nasa Loans & Advances page.",
     ] }],
   },
   "/salary": {
     title: "Salary Table",
-    sections: [{ h: "Paano", items: [
-      "Para sa mga empleyadong Araw-araw ang bayad. Pumili ng araw — lalabas ang sahod mula sa attendance (kasama ang OT).",
-      "Pindutin ang Edit/Bayaran: ilagay ang Bonus, Allowance, Cash Advance, SSS/PhilHealth/Pag-IBIG (optional) at kaltas sa bale. Makikita agad ang Net.",
-      "I-save lang (draft) o Bayaran (Kaha o Owner). Ang Cash Advance ay awtomatikong nagiging bale sa Loans page.",
-      "Kailangang may attendance muna ang empleyado sa araw na iyon. Makikita ng empleyado ang sahod niya sa My Payslips.",
-      "Sa ibaba: ang sahod ng araw ng mga May payslip (read-only — babayaran sa payslip). Ang 'Labor cost ng araw' ay kabuuan ng lahat, gaya ng nasa Reports.",
-    ] }],
+    sections: [
+      { h: "Ano ito", items: [
+        "Sahod ng LAHAT ng empleyado sa isang araw, galing sa Attendance. Pumili ng araw sa itaas (gamit ang mga arrow o ang kalendaryo).",
+        "Labor cost ng araw (lahat): kabuuang gastos sa sahod ng araw — Araw-araw + May payslip. Kapareho ito ng 'Sahod' sa Reports at ibinabawas sa Net kita.",
+        "Kailangang naka-mark ang attendance. Kung wala pa, pindutin ang 'I-mark' para pumunta sa Attendance.",
+      ] },
+      { h: "Araw-araw ang bayad (unang table)", items: [
+        "Para sa mga empleyadong 'Araw-araw' ang uri ng bayad — dito sila binabayaran, walang payslip na kailangang gawin.",
+        "Pindutin ang Bayaran: ilagay ang Bonus, Allowance, Cash Advance, SSS/PhilHealth/Pag-IBIG (optional — may 'Gamitin ang default') at kaltas sa bale. Makikita agad ang Net na iaabot.",
+        "I-save lang (draft, hindi pa bayad) o Bayaran — piliin kung galing sa Kaha (bawas sa Cash sa kaha) o sa Owner.",
+        "Bayaran lahat: sabay-sabay na babayaran ang lahat ng 'Hindi pa bayad' sa araw na iyon.",
+        "Ang Cash Advance ay awtomatikong nagiging bale sa Loans & Advances. Ang bonus at allowance ay kasama sa labor cost; ang cash advance ay HINDI (pautang ito).",
+        "Bayad na: may Print at ↺ (ibalik sa hindi pa bayad). Hindi ma-unpaid kung may bayad na ang cash advance na galing dito.",
+        "Makikita ng empleyado ang sahod niya sa My Payslips.",
+      ] },
+      { h: "May payslip (ikalawang table)", items: [
+        "Para makita ang sahod ng araw ng mga empleyadong may payslip (weekly / kinsenas / buwanan) — read-only; babayaran sila sa payslip.",
+        "Monthly rate: sahod kada araw = monthly ÷ bilang ng bukas na araw ng buwan. Kasama ang OT.",
+        "Status: 'Wala pang payslip', 'Nasa payslip' o 'Bayad' — pindutin para buksan ang empleyado.",
+      ] },
+    ],
   },
   "/loans": {
     title: "Loans & Advances",
@@ -165,7 +181,7 @@ export const HELP = {
   "/my-payslips": {
     title: "My Payslips",
     sections: [{ h: "Ano ito", items: [
-      "Ang mga payslip mo na ipinadala ng admin. Pindutin ang printer para makita ang buong detalye o i-print.",
+      "Ang mga payslip mo na ipinadala ng admin. Kung araw-araw ang bayad mo, nandito rin ang 'Sahod' mo kada araw (kasama ang OT, bonus, allowance, cash advance at bawas). Pindutin ang printer para sa buong detalye o i-print.",
       "Nasa My Attendance ang mga araw mo, at nasa My Loans ang bale mo at mga bayad.",
     ] }],
   },
@@ -175,7 +191,7 @@ export const HELP = {
   },
   "/my-loans": {
     title: "My Loans",
-    sections: [{ h: "Ano ito", items: ["Ang mga bale mo, ang mga bayad (kinaltas sa payslip o cash), at ang natitirang balanse."] }],
+    sections: [{ h: "Ano ito", items: ["Ang mga bale at cash advance mo, ang mga bayad (kinaltas sa sahod/payslip o cash), at ang natitirang balanse."] }],
   },
   "/reminders": {
     title: "Admin Reminders",
@@ -205,7 +221,7 @@ export const HELP = {
     title: "Unsettled Sales (Utang)",
     sections: [{ h: "Paano", items: [
       "Lahat ng benta na hindi pa fully bayad — ang listahan ng utang, kada benta (gaya ng online WRS).",
-      "I-sort ayon sa petsa, customer, o balance; i-filter ayon sa customer o driver (Delivered By).",
+      "I-sort ayon sa petsa, customer, o balance; i-filter ayon sa customer (pangalan o numero) o driver (Delivered By). Sakop din ng customer search ang Partially Paid at Settled sa ibaba.",
       "Bayad: buo o partial. Ang bayad ay ibinabawas sa PINAKAMATANDANG utang muna, kaya ang luma ang unang mawawala sa listahan.",
       "Drivers Summary: kabuuang utang ng mga delivery kada rider. Pindutin para i-filter.",
       "Partially Paid / Settled: mga bayad sa napiling petsa — may balanse pa, o bayad na lahat.",
@@ -247,6 +263,7 @@ export const HELP = {
       "Tanggap ng Stock → Refiller exchange: ibinigay ang empties, tinanggap ang full (FULL +N, EMPTY −N).",
       "Tanggap ng Stock → Bagong tangke / accessories: FULL (o stock ng accessory) +N lang.",
       "Accessories: nasa ibaba ng listahan; stock kada piraso, hindi kasama sa bilang ng tangke.",
+      "Search sa Kasalukuyang Stock: i-type ang brand, size o code (hal. \"solane 11\").",
       "Adjust (ADMIN): para sa paunang bilang o recount — kailangan ng dahilan; nasa audit list lahat ng galaw.",
     ] }],
   },
@@ -275,6 +292,7 @@ export const HELP = {
       "Magdagdag muna ng brands at sizes sa Settings, saka gumawa ng product (brand × size). Ang accessories (hose, regulator…) ay sa Add Accessory — hindi kailangan ng brand sa Settings.",
       "Ang bagong account ay may mga default na produkto na ₱0 at naka-off: lagyan ng presyo sa Price Update, saka Edit → Active. Burahin ang hindi binebenta (pwede lang kung hindi pa nagamit).",
       "Price Update: pwedeng ngayon na, o naka-schedule (simula 3:00 AM ng araw na iyon). Hindi pwedeng mag-backdate.",
+      "Search: i-type ang brand, size o code ng product. Gumagana kasama ang 'Ipakita ang inactive'.",
       "Ilagay ang puhunan para makita ang tubo sa Dashboard at Reports (admin lang ang nakakakita).",
     ] }],
   },
@@ -308,14 +326,34 @@ export const HELP = {
         "YTD Items: buwan × item ng isang taon, Total o Daily Avg.",
         "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
         "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
-        "Drivers (kapag naka-ON ang Delivery): mga na-deliver kada rider — Daily, MTD o YTD; Buod o Detalye.",
+        "Drivers (kapag naka-ON ang Delivery): mga na-deliver kada rider — Daily, MTD o YTD; Buod o Detalye; may Total Remittance (itakda sa Summary Calculations).",
         "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo.",
       ] },
       { h: "Tips", items: [
         "Bawat table ay may Fullscreen, PDF at CSV (Excel) na button sa kanang itaas.",
-        "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills (hinati kada bukas na araw).",
+        "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills. Kung paano hinahati ang Bills at Sahod at kung ano ang ibinabawas sa Cash on Hand ay nasa Summary Calculations.",
         "Ang Qty ng tangke ay Refill + Swap + New Set + Hiram + Hulugan; ang accessories ay bilang ng piraso.",
         "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang. I-click ang customer para buksan.",
+      ] },
+    ],
+  },
+  "/summary-calculations": {
+    title: "Summary Calculations",
+    sections: [
+      { h: "Ano ito", items: [
+        "Kontrol kung paano kinukuwenta ang mga total sa Dashboard, Reports, Salary Table at Drivers (gaya ng online WRS). Pindutin ang Save Settings pagkatapos.",
+      ] },
+      { h: "Cash on Hand", items: [
+        "Laging bawas ang binayaran mula sa Kaha (aktwal na pera). Hindi kasama ang GCash/Bank at utang dahil hindi ito cash.",
+        "I-ON ang Labor, Operations, Bills o Maintenance para ibawas DIN ang binayaran ng Owner. Makikita ito bilang 'Bawas (Owner)' sa Reports → Cash.",
+      ] },
+      { h: "Monthly Bills at Payslip Labor", items: [
+        "Bills: Spread (hinati sa bukas na araw — default) o On paid date only (buong halaga sa araw ng bayad).",
+        "Payslip: Per covered date (sahod sa bawat araw ng attendance — default) o On paid date only (buong payslip sa araw na naging paid).",
+        "Pareho ang kabuuan sa buong buwan — nag-iiba lang kung saang araw lumalabas ang gastos sa Net kita.",
+      ] },
+      { h: "Driver's Summary", items: [
+        "Total Remittance ng bawat driver = kabuuan ng mga naka-check: Settled Remittance, Settled Balance, Unsettled Remittance, Partial Payments. Makikita sa Reports → Drivers.",
       ] },
     ],
   },
@@ -345,7 +383,7 @@ export const TOUR = {
     { icon: "bi-graph-up-arrow", title: "6. Customer Tracking", text: "Tingnan kung sino ang overdue sa pag-order at kailan ang susunod, base sa huling 3 order.", to: "/tracking" },
     { icon: "bi-cash-stack", title: "7. Gastos", text: "Itala ang Daily Expenses, Maintenance at Monthly Bills (Owner o Kaha) — ibinabawas sa Net kita gaya ng WRS.", to: "/expenses" },
     { icon: "bi-person-gear", title: "8. Staff at Reminders", text: "Gumawa ng account para sa cashier at rider sa Manage Users, at mag-post ng Staff Reminders.", to: "/users" },
-    { icon: "bi-people", title: "9. Employees", text: "Ilagay ang rate at uri ng bayad ng bawat tao, i-mark ang Attendance araw-araw, bayaran sa Salary Table o Payslip, at itala ang bale sa Loans.", to: "/employees" },
+    { icon: "bi-people", title: "9. Employees", text: "Ilagay ang rate at uri ng bayad (Araw-araw o May payslip), i-mark ang Attendance araw-araw, at tingnan sa Salary Table ang sahod at labor cost ng araw. Bayaran doon ang araw-araw; ang iba ay sa Payslip. Itala ang bale sa Loans.", to: "/employees" },
     { icon: "bi-cloud-download", title: "10. Data Backup", text: "Mag-download ng CSV/PDF ng records at reports, o Full Backup (JSON), para may sariling kopya.", to: "/backup" },
   ],
   STAFF: [

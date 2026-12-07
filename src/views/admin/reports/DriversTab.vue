@@ -41,8 +41,12 @@ const sumCols = [
   { key: "collected", label: "COD nakolekta", type: "money", get: (r) => r.totals?.collected ?? r.collected },
   { key: "remitted", label: "Remitted", type: "money", get: (r) => r.totals?.remitted ?? r.remitted },
   { key: "shortage", label: "Kulang", type: "money", get: (r) => r.totals?.shortage ?? r.shortage },
+  { key: "totalRemittance", label: "Total Remittance", type: "money", get: (r) => r.totals?.totalRemittance ?? r.totalRemittance },
   { key: "failed", label: "Failed", type: "int" },
 ];
+// Mga bahagi ng Total Remittance (mula sa Summary Calculations)
+const PART_LABEL = { settledRemittance: "Settled Remittance", settledBalance: "Settled Balance", unsettledRemittance: "Unsettled Remittance", partialPayments: "Partial Payments" };
+const parts = computed(() => Object.entries(data.value?.totalRemittanceParts || {}).filter(([, on]) => on).map(([k]) => PART_LABEL[k]));
 const riders = computed(() => data.value?.riders || []);
 const sumFoot = computed(() => (data.value && riders.value.length ? [{ label: "TOTAL", values: flat(data.value.total, sumCols) }] : []));
 
@@ -59,9 +63,12 @@ const delCols = [
   { key: "sales", label: "Sales", type: "money" },
   { key: "collected", label: "Nakolekta", type: "money" },
   { key: "method", label: "Paraan", type: "text", get: (r) => (r.collected ? r.method || "CASH" : "—") },
+  { key: "unsettledRemittance", label: "Kulang (utang)", type: "money" },
+  { key: "totalRemittance", label: "Total Remittance", type: "money" },
 ];
 const detailFoot = (r, cols) => [{ label: "TOTAL", values: flat(r.totals, cols) }];
-const cellClass = (c, r) => (c.key === "shortage" && (r.totals?.shortage ?? r.shortage) > 0 ? "text-danger" : c.key === "failed" && r.failed > 0 ? "text-warning-emphasis" : null);
+const cellClass = (c, r) => (c.key === "shortage" && (r.totals?.shortage ?? r.shortage) > 0 ? "text-danger" : c.key === "failed" && r.failed > 0 ? "text-warning-emphasis"
+  : c.key === "totalRemittance" ? "fw-semibold text-primary" : null);
 const years = computed(() => Array.from({ length: 6 }, (_, i) => thisYear - i));
 </script>
 
@@ -101,7 +108,7 @@ const years = computed(() => Array.from({ length: 6 }, (_, i) => thisYear - i));
         <div class="col-6 col-md-3"><StatCard label="Deliveries" icon="bi-truck" :value="int(data.total.deliveries)" color="text-primary" :sub="data.total.failed ? `${data.total.failed} failed` : ''" /></div>
         <div class="col-6 col-md-3"><StatCard label="Tangke na na-deliver" icon="bi-fire" :value="int(data.total.tanks)" color="text-info" /></div>
         <div class="col-6 col-md-3"><StatCard label="Sales (delivery)" icon="bi-cash-coin" :value="peso(data.total.sales)" color="text-success" /></div>
-        <div class="col-6 col-md-3"><StatCard label="COD / Remitted" icon="bi-safe" :value="`${peso(data.total.collected)}`" color="text-dark" :sub="`${peso(data.total.remitted)} naiabot`" /></div>
+        <div class="col-6 col-md-3"><StatCard label="Total Remittance" icon="bi-safe" :value="peso(data.total.totalRemittance)" color="text-dark" :sub="`COD ${peso(data.total.collected)} · ${peso(data.total.remitted)} naiabot`" /></div>
       </div>
 
       <ReportTable v-if="view === 'summary'" :title="`Per Driver — ${label}`" icon="bi-person-badge" :columns="sumCols" :rows="riders" :foot="sumFoot"
@@ -117,7 +124,8 @@ const years = computed(() => Array.from({ length: 6 }, (_, i) => thisYear - i));
           :filename="`lpg-driver-${r.riderName}-${range.from}_${range.to}`" :subtitle="`${r.riderName} · ${range.from} hanggang ${range.to}`"
           empty="Walang na-deliver (remittance lang)." />
       </template>
-      <p class="small text-muted mt-3 mb-0">Binibilang ang delivery sa araw na na-deliver ito. Ang "Remitted" ay cash na naiabot ng rider sa araw na iyon; "Kulang" kapag mas mababa ang naiabot kaysa inaasahan.</p>
+      <p class="small text-muted mt-3 mb-0">Binibilang ang delivery sa araw na na-deliver ito. Ang "Remitted" ay cash na naiabot ng rider sa araw na iyon; "Kulang" kapag mas mababa ang naiabot kaysa inaasahan.
+        <strong>Total Remittance</strong> = {{ parts.length ? parts.join(" + ") : "(walang naka-ON)" }} — baguhin sa <router-link to="/summary-calculations">Summary Calculations</router-link>.</p>
     </template>
   </div>
 </template>
