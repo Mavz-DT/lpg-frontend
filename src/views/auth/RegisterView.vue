@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, watch } from "vue";
 import api, { errMsg } from "../../services/api.js";
+import { BRAND } from "../../config/brand.js";
 
 // Self-registration (✅ Phase 6a): PENDING hanggang i-approve ng SuperAdmin; walang auto-login.
 const form = reactive({ businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "", password: "", confirm: "" });
@@ -46,7 +47,7 @@ async function submit() {
     <div class="w-100" style="max-width: 520px;">
       <div class="glass-card">
         <div class="glass-head text-center py-3">
-          <img src="/images/logo-256.webp" alt="" width="48" height="48" style="border-radius: 12px;" />
+          <img :src="BRAND.logo" alt="" width="48" height="48" style="border-radius: 12px;" />
           <h5 class="fw-bold mb-0 mt-1">Mag-register ng Negosyo</h5>
           <small class="opacity-75">LPG Management System</small>
         </div>

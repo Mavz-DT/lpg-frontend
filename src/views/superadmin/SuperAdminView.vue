@@ -4,6 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
+import { BRAND, HUB_LABELS } from "../../config/brand.js";
 
 // ============================================================================
 // SuperAdmin console — ayos at kilos ay gaya ng online WRS (Developer Dashboard):
@@ -46,13 +47,14 @@ const isOnline = (id) => getOnlineUsers(id).length > 0;
 const totalOnlineTenants = computed(() => Object.keys(online.value).length);
 
 // Filters (client-side, gaya ng WRS)
-const filters = reactive({ search: "", plan: "", status: "", online: "", lastLogin: "" });
+const filters = reactive({ search: "", hub: "", plan: "", status: "", online: "", lastLogin: "" });
 const hasActiveFilters = computed(() => Object.values(filters).some(Boolean));
-const clearFilters = () => Object.assign(filters, { search: "", plan: "", status: "", online: "", lastLogin: "" });
+const clearFilters = () => Object.assign(filters, { search: "", hub: "", plan: "", status: "", online: "", lastLogin: "" });
 const filteredTenants = computed(() => {
   const q = filters.search.trim().toLowerCase();
   return tenants.value.filter((t) => {
     if (q && !`${t.businessName} ${t.slug} ${t.ownerName || ""}`.toLowerCase().includes(q)) return false;
+    if (filters.hub && (t.hub || "rdt") !== filters.hub) return false;
     if (filters.plan && effective(t, "plan") !== filters.plan) return false;
     if (filters.status && effective(t, "status") !== filters.status) return false;
     if (filters.online === "online" && !isOnline(t._id)) return false;
@@ -191,7 +193,7 @@ async function viewDetails(t) {
     detail.value = data;
     loginHist.value = hist.data;
     const x = data.tenant;
-    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, email: x.email, compliance: { ...x.compliance } });
+    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, email: x.email, hub: x.hub || "rdt", compliance: { ...x.compliance } });
   } catch (e) { fail(e); }
 }
 async function saveDetails() {
@@ -217,7 +219,7 @@ const newOpen = ref(false);
 const nErr = ref("");
 const nf = reactive({});
 function openNew() {
-  Object.assign(nf, { businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "admin", password: "", status: "TRIAL" });
+  Object.assign(nf, { businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "admin", password: "", status: "TRIAL", hub: BRAND.hub });
   nErr.value = "";
   newOpen.value = true;
 }
@@ -269,7 +271,7 @@ async function delAnn(a) {
 }
 
 // ===================== Billing & Payments =====================
-const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "" });
+const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", defaultFees: { rdt: 0, fredren: 500 } });
 const billingSaving = ref(false);
 const feeForm = reactive({ tenantId: "", monthlyFee: "" });
 const payments = ref([]);
@@ -280,7 +282,7 @@ async function fetchBillingSettings() {
 }
 async function saveBillingSettings() {
   billingSaving.value = true;
-  try { await api.put("/superadmin/billing-settings", { ...billingSettings }); notify("Na-save ang GCash info."); } catch (e) { fail(e); } finally { billingSaving.value = false; }
+  try { await api.put("/superadmin/billing-settings", { ...billingSettings }); notify("Na-save ang billing settings."); } catch (e) { fail(e); } finally { billingSaving.value = false; }
 }
 function pickFeeTenant() {
   const t = tenants.value.find((x) => x._id === feeForm.tenantId);
@@ -488,6 +490,9 @@ onUnmounted(() => clearInterval(onlineTimer));
               <span class="input-group-text bg-secondary text-white border-0 py-0 px-2" style="font-size: 0.75rem;"><i class="bi bi-search"></i></span>
               <input v-model="filters.search" type="text" class="form-control form-control-sm bg-light border-0" placeholder="Search name/slug..." aria-label="Hanapin ang tenant" />
             </div>
+            <select v-model="filters.hub" class="form-select form-select-sm bg-light border-0" style="width: 150px;" aria-label="Hub">
+              <option value="">All Hubs</option><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option>
+            </select>
             <select v-model="filters.plan" class="form-select form-select-sm bg-light border-0" style="width: 105px;" aria-label="Plan">
               <option value="">All Plans</option><option value="BASIC">BASIC</option><option value="STANDARD">STANDARD</option><option value="TRIAL">TRIAL</option>
             </select>
@@ -545,7 +550,9 @@ onUnmounted(() => clearInterval(onlineTimer));
                     <span v-if="hasPending(t._id)" class="badge bg-warning text-dark ms-1" style="font-size: 0.55rem;" title="May hindi pa na-a-apply na pagbabago">●</span>
                     <div class="text-muted fw-normal text-truncate" style="font-size: 0.68rem;">{{ t.ownerName || "" }}</div>
                   </td>
-                  <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}</td>
+                  <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}
+                    <div><span class="badge" :class="(t.hub || 'rdt') === 'rdt' ? 'bg-light text-secondary border' : 'bg-info text-dark'" style="font-size: 0.6rem;">{{ HUB_LABELS[t.hub || "rdt"] }}</span></div>
+                  </td>
                   <td class="text-muted text-truncate" :title="`${t.email || ''} ${t.contactNumber || ''}`">{{ t.email || "—" }}<div style="font-size: 0.68rem;">{{ t.contactNumber }}</div></td>
                   <td class="text-center"><span class="badge bg-secondary">{{ t.users }}</span></td>
                   <td class="text-center"><span :class="['badge', planColors[effective(t, 'plan')] || 'bg-secondary']">{{ effective(t, "plan") }}</span></td>
@@ -648,6 +655,17 @@ onUnmounted(() => clearInterval(onlineTimer));
             <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gNum">GCash Number</label><input id="gNum" v-model="billingSettings.gcashNumber" type="text" class="form-control form-control-sm" placeholder="0917..." /></div>
             <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gName">Account Name</label><input id="gName" v-model="billingSettings.gcashName" type="text" class="form-control form-control-sm" placeholder="Juan D." /></div>
             <div class="col-12 col-md-4"><label class="form-label small mb-1" for="gQr">QR Image URL (optional)</label><input id="gQr" v-model="billingSettings.qrImageUrl" type="text" class="form-control form-control-sm" placeholder="https://..." /></div>
+            <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
+          </div>
+
+          <!-- Default na Monthly Fee ng bagong tenant kada hub -->
+          <div class="row g-2 align-items-end mb-4 border-top pt-3">
+            <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-diagram-3 me-1"></i>Default Monthly Fee ng bagong negosyo (kada hub)</div>
+              <div class="small text-muted">Ilalagay ito sa bagong register/gawang tenant. Puwede pa ring palitan kada tenant sa ibaba.</div></div>
+            <div v-for="(lbl, h) in HUB_LABELS" :key="h" class="col-6 col-md-3">
+              <label class="form-label small mb-1" :for="`dfee-${h}`">{{ lbl }} (₱)</label>
+              <input :id="`dfee-${h}`" v-model.number="billingSettings.defaultFees[h]" type="number" min="0" step="0.01" class="form-control form-control-sm" />
+            </div>
             <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
           </div>
 
@@ -909,6 +927,9 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Contact</label><input v-model="dEdit.contactNumber" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Email</label><input v-model="dEdit.email" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label fw-semibold mb-0">Address</label><input v-model="dEdit.address" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label fw-semibold mb-0" for="dHub">Hub (site)</label>
+          <select id="dHub" v-model="dEdit.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select>
+          <div class="form-text">Sa site lang ng hub na ito makaka-login ang negosyo.</div></div>
         <div class="col-12"><small class="text-muted">Compliance (reference lang)</small></div>
         <div class="col-6 col-md-3"><label class="form-label mb-0">DOE SCC No.</label><input v-model="dEdit.compliance.doeSccNumber" class="form-control form-control-sm" /></div>
         <div class="col-6 col-md-3"><label class="form-label mb-0">Dealer permit</label><input v-model="dEdit.compliance.dealerPermit" class="form-control form-control-sm" /></div>
@@ -956,6 +977,8 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-7"><label class="form-label fw-semibold mb-0">Business ID *</label><input v-model="nf.slug" autocapitalize="none" class="form-control form-control-sm" placeholder="hal. juan-lpg" /></div>
         <div class="col-5"><label class="form-label fw-semibold mb-0">Status</label>
           <select v-model="nf.status" class="form-select form-select-sm"><option>TRIAL</option><option>ACTIVE</option></select></div>
+        <div class="col-12"><label class="form-label mb-0" for="nHub">Hub (site)</label>
+          <select id="nHub" v-model="nf.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select></div>
         <div class="col-6"><label class="form-label mb-0">May-ari</label><input v-model="nf.ownerName" class="form-control form-control-sm" /></div>
         <div class="col-6"><label class="form-label mb-0">Contact</label><input v-model="nf.contactNumber" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label mb-0">Address</label><input v-model="nf.address" class="form-control form-control-sm" /></div>

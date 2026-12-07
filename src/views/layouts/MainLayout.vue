@@ -9,6 +9,7 @@ import InstallGuide from "../../components/InstallGuide.vue";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 import { useRiderTracking } from "../../composables/useRiderTracking.js";
+import { BRAND } from "../../config/brand.js";
 
 const pwOpen = ref(false);
 
@@ -49,7 +50,7 @@ const tracking = useRiderTracking();
         </button>
         <div class="min-w-0">
           <div class="text-white fw-bold lh-1 small text-truncate">
-            <img src="/images/logo-256.webp" alt="" width="18" height="18" class="app-logo me-1" />{{ auth.businessName || "LPG Store" }}
+            <img :src="BRAND.logo" alt="" width="18" height="18" class="app-logo me-1" />{{ auth.businessName || "LPG Store" }}
           </div>
           <div class="text-white lh-1" style="font-size: 0.65rem; opacity: 0.8;">{{ APP_TAGLINE }}</div>
         </div>
@@ -71,7 +72,7 @@ const tracking = useRiderTracking();
       <div class="p-3 border-bottom border-primary-subtle">
         <div class="d-flex align-items-start justify-content-between">
           <div>
-            <div class="fw-bold d-flex align-items-center"><img src="/images/logo-256.webp" alt="" width="24" height="24" class="app-logo me-2" />{{ auth.businessName || "LPG Store" }}</div>
+            <div class="fw-bold d-flex align-items-center"><img :src="BRAND.logo" alt="" width="24" height="24" class="app-logo me-2" />{{ auth.businessName || "LPG Store" }}</div>
             <div style="font-size: 0.7rem; opacity: 0.8;">{{ APP_TAGLINE }}</div>
           </div>
           <button class="btn btn-sm btn-outline-light d-lg-none" aria-label="Isara" @click="sidebarOpen = false">
@@ -103,7 +104,7 @@ const tracking = useRiderTracking();
       </div>
       <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
         <h6 class="mb-0 fw-bold text-primary">
-          <img src="/images/logo-256.webp" alt="" width="22" height="22" class="app-logo me-2" />{{ auth.businessName || "LPG Management System" }}
+          <img :src="BRAND.logo" alt="" width="22" height="22" class="app-logo me-2" />{{ auth.businessName || "LPG Management System" }}
         </h6>
         <div class="d-flex align-items-center gap-3">
           <button v-if="canInstall || manualInstall" class="btn btn-sm btn-outline-primary" @click="onInstallClick"><i class="bi bi-download me-1"></i>Install App</button>

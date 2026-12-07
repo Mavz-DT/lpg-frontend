@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import api, { errMsg } from "../../services/api.js";
+import { BRAND } from "../../config/brand.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -91,6 +92,18 @@ const isChristmas = (() => {
   return m === 12 || (m === 1 && d <= 6);
 })();
 
+// Background kada brand (config/brand.js): CSS variables na ginagamit ng .login-bg
+const bgVars = Object.fromEntries([
+  ["--bg-l1280", BRAND.bgDir, "bg-landscape-1280.webp"],
+  ["--bg-l1920", BRAND.bgDir, "bg-landscape-1920.webp"],
+  ["--bg-p720", BRAND.bgDir, "bg-portrait-720.webp"],
+  ["--bg-p1080", BRAND.bgDir, "bg-portrait-1080.webp"],
+  ["--xm-l1280", BRAND.xmasDir, "bg-xmas-landscape-1280.webp"],
+  ["--xm-l1920", BRAND.xmasDir, "bg-xmas-landscape-1920.webp"],
+  ["--xm-p720", BRAND.xmasDir, "bg-xmas-portrait-720.webp"],
+  ["--xm-p1080", BRAND.xmasDir, "bg-xmas-portrait-1080.webp"],
+].map(([k, dir, file]) => [k, `url("${dir}/${file}")`]));
+
 // ===== Server connection gate (Render free tier cold start) =====
 const connected = ref(false);
 const waking = ref(false);
@@ -168,7 +181,7 @@ onMounted(() => { startIntro(); connect(); });
 </script>
 
 <template>
-  <div class="login-bg" :class="{ xmas: isChristmas }">
+  <div class="login-bg" :class="{ xmas: isChristmas }" :style="bgVars">
     <!-- Connecting gate -->
     <div v-if="!ready" class="connect-box" role="status" aria-live="polite">
       <div class="spinner-border spinner-border-sm text-light me-2"></div>
@@ -190,7 +203,7 @@ onMounted(() => { startIntro(); connect(); });
 
       <div class="glass-card">
         <div class="glass-head text-center py-4">
-          <img src="/images/logo-256.webp" alt="" class="login-logo" width="64" height="64" />
+          <img :src="BRAND.logo" alt="" class="login-logo" width="64" height="64" />
           <h5 class="fw-bold mb-0 mt-2">LPG Management System</h5>
           <small class="opacity-75">Sign in to your account</small>
         </div>
@@ -270,7 +283,7 @@ onMounted(() => { startIntro(); connect(); });
           </div>
           <hr class="my-3 opacity-25">
           <div class="text-center">
-            <small class="text-muted">© 2026 Designed by: RDT Systems</small>
+            <small class="text-muted">© 2026 Designed by: {{ BRAND.designer }}</small>
           </div>
         </form>
       </div>
@@ -289,16 +302,21 @@ onMounted(() => { startIntro(); connect(); });
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: #0b1f2a url("/images/bg-landscape-1280.webp") center / cover no-repeat;
+  background-color: #0b1f2a;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* Mga larawan kada brand: CSS variables mula sa config/brand.js (tingnan ang bgVars) */
+  background-image: var(--bg-l1280);
 }
-@media (min-width: 1400px) { .login-bg { background-image: url("/images/bg-landscape-1920.webp"); } }
-@media (orientation: portrait) { .login-bg { background-image: url("/images/bg-portrait-720.webp"); } }
-@media (orientation: portrait) and (min-width: 600px) { .login-bg { background-image: url("/images/bg-portrait-1080.webp"); } }
+@media (min-width: 1400px) { .login-bg { background-image: var(--bg-l1920); } }
+@media (orientation: portrait) { .login-bg { background-image: var(--bg-p720); } }
+@media (orientation: portrait) and (min-width: 600px) { .login-bg { background-image: var(--bg-p1080); } }
 /* Christmas edition (Dec 1 – Jan 6) — parehong laki/orientation, ibang larawan */
-.login-bg.xmas { background-color: #0d1b3a; background-image: url("/christmas/bg-xmas-landscape-1280.webp"); }
-@media (min-width: 1400px) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-landscape-1920.webp"); } }
-@media (orientation: portrait) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-portrait-720.webp"); } }
-@media (orientation: portrait) and (min-width: 600px) { .login-bg.xmas { background-image: url("/christmas/bg-xmas-portrait-1080.webp"); } }
+.login-bg.xmas { background-color: #0d1b3a; background-image: var(--xm-l1280); }
+@media (min-width: 1400px) { .login-bg.xmas { background-image: var(--xm-l1920); } }
+@media (orientation: portrait) { .login-bg.xmas { background-image: var(--xm-p720); } }
+@media (orientation: portrait) and (min-width: 600px) { .login-bg.xmas { background-image: var(--xm-p1080); } }
 /* Bahagyang dilim para mabasa ang card sa makulay na larawan */
 .login-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(5, 15, 25, 0.15), rgba(5, 15, 25, 0.35)); pointer-events: none; }
 .login-bg > * { position: relative; }
