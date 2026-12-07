@@ -4,7 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
-import { BRAND, HUB_LABELS } from "../../config/brand.js";
+import { BRAND, HUB_LABELS, TENANT_HUB_LABELS } from "../../config/brand.js";
 
 // ============================================================================
 // SuperAdmin console — ayos at kilos ay gaya ng online WRS (Developer Dashboard):
@@ -54,7 +54,10 @@ const filteredTenants = computed(() => {
   const q = filters.search.trim().toLowerCase();
   return tenants.value.filter((t) => {
     if (q && !`${t.businessName} ${t.slug} ${t.ownerName || ""}`.toLowerCase().includes(q)) return false;
-    if (filters.hub && (t.hub || "rdt") !== filters.hub) return false;
+    if (filters.hub) {
+      const h = t.hub || "rdt"; // "both" ay kasama sa filter ng bawat site
+      if (filters.hub === "both" ? h !== "both" : h !== filters.hub && h !== "both") return false;
+    }
     if (filters.plan && effective(t, "plan") !== filters.plan) return false;
     if (filters.status && effective(t, "status") !== filters.status) return false;
     if (filters.online === "online" && !isOnline(t._id)) return false;
@@ -491,7 +494,7 @@ onUnmounted(() => clearInterval(onlineTimer));
               <input v-model="filters.search" type="text" class="form-control form-control-sm bg-light border-0" placeholder="Search name/slug..." aria-label="Hanapin ang tenant" />
             </div>
             <select v-model="filters.hub" class="form-select form-select-sm bg-light border-0" style="width: 150px;" aria-label="Hub">
-              <option value="">All Hubs</option><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option>
+              <option value="">All Hubs</option><option v-for="(lbl, h) in TENANT_HUB_LABELS" :key="h" :value="h">{{ h === "both" ? "Pareho lang" : lbl }}</option>
             </select>
             <select v-model="filters.plan" class="form-select form-select-sm bg-light border-0" style="width: 105px;" aria-label="Plan">
               <option value="">All Plans</option><option value="BASIC">BASIC</option><option value="STANDARD">STANDARD</option><option value="TRIAL">TRIAL</option>
@@ -551,7 +554,7 @@ onUnmounted(() => clearInterval(onlineTimer));
                     <div class="text-muted fw-normal text-truncate" style="font-size: 0.68rem;">{{ t.ownerName || "" }}</div>
                   </td>
                   <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}
-                    <div><span class="badge" :class="(t.hub || 'rdt') === 'rdt' ? 'bg-light text-secondary border' : 'bg-info text-dark'" style="font-size: 0.6rem;">{{ HUB_LABELS[t.hub || "rdt"] }}</span></div>
+                    <div><span class="badge" :class="{ rdt: 'bg-light text-secondary border', fredren: 'bg-info text-dark', both: 'bg-success' }[t.hub || 'rdt']" style="font-size: 0.6rem;">{{ TENANT_HUB_LABELS[t.hub || "rdt"] }}</span></div>
                   </td>
                   <td class="text-muted text-truncate" :title="`${t.email || ''} ${t.contactNumber || ''}`">{{ t.email || "—" }}<div style="font-size: 0.68rem;">{{ t.contactNumber }}</div></td>
                   <td class="text-center"><span class="badge bg-secondary">{{ t.users }}</span></td>
@@ -928,8 +931,8 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Email</label><input v-model="dEdit.email" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label fw-semibold mb-0">Address</label><input v-model="dEdit.address" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0" for="dHub">Hub (site)</label>
-          <select id="dHub" v-model="dEdit.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select>
-          <div class="form-text">Sa site lang ng hub na ito makaka-login ang negosyo.</div></div>
+          <select id="dHub" v-model="dEdit.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in TENANT_HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select>
+          <div class="form-text">Sa site lang ng hub na ito makaka-login ang negosyo ("Pareho" = sa lahat ng site).</div></div>
         <div class="col-12"><small class="text-muted">Compliance (reference lang)</small></div>
         <div class="col-6 col-md-3"><label class="form-label mb-0">DOE SCC No.</label><input v-model="dEdit.compliance.doeSccNumber" class="form-control form-control-sm" /></div>
         <div class="col-6 col-md-3"><label class="form-label mb-0">Dealer permit</label><input v-model="dEdit.compliance.dealerPermit" class="form-control form-control-sm" /></div>
@@ -978,7 +981,7 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-5"><label class="form-label fw-semibold mb-0">Status</label>
           <select v-model="nf.status" class="form-select form-select-sm"><option>TRIAL</option><option>ACTIVE</option></select></div>
         <div class="col-12"><label class="form-label mb-0" for="nHub">Hub (site)</label>
-          <select id="nHub" v-model="nf.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select></div>
+          <select id="nHub" v-model="nf.hub" class="form-select form-select-sm"><option v-for="(lbl, h) in TENANT_HUB_LABELS" :key="h" :value="h">{{ lbl }}</option></select></div>
         <div class="col-6"><label class="form-label mb-0">May-ari</label><input v-model="nf.ownerName" class="form-control form-control-sm" /></div>
         <div class="col-6"><label class="form-label mb-0">Contact</label><input v-model="nf.contactNumber" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label mb-0">Address</label><input v-model="nf.address" class="form-control form-control-sm" /></div>

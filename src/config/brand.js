@@ -31,3 +31,5 @@ const key = String(import.meta.env.VITE_BRAND || "rdt").toLowerCase().trim();
 export const BRAND = BRANDS[key] || BRANDS.rdt;
 export const DEFAULT_BRAND = BRANDS.rdt;
 export const HUB_LABELS = { rdt: "RDT Systems", fredren: "FredRen Marketing" };
+// Hub ng tenant (SuperAdmin): isang site, o "both" = makaka-login sa lahat ng site
+export const TENANT_HUB_LABELS = { ...HUB_LABELS, both: "Pareho (RDT + FredRen)" };
