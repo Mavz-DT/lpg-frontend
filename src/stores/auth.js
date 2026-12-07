@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import api, { API_URL } from "../services/api.js";
+import { DELIVERY_FEATURE } from "../config/features.js";
 
 const KEYS = ["token", "user", "expiresAt"];
 
@@ -27,7 +28,11 @@ export const useAuthStore = defineStore("auth", () => {
   const tenant = computed(() => user.value?.tenant || null);
   const slug = computed(() => tenant.value?.slug || "");
   const businessName = computed(() => tenant.value?.businessName || "");
-  const settings = computed(() => user.value?.settings || {});
+  // Naka-tagong feature (config/features.js) → laging OFF kahit naka-ON sa database
+  const settings = computed(() => {
+    const s = user.value?.settings || {};
+    return DELIVERY_FEATURE ? s : { ...s, enableDelivery: false, enableScheduledDelivery: false };
+  });
   // Expired na subscription → Billing page lang (hindi naka-lock ang SuperAdmin na nag-iimpersonate)
   const billingLocked = computed(() => !!tenant.value?.subscriptionLocked && !impersonating.value);
   const setBillingLocked = (on) => {
@@ -40,7 +45,7 @@ export const useAuthStore = defineStore("auth", () => {
   const canSeeMenu = (menu) => {
     if (!menu) return false;
     if (billingLocked.value) return menu.key === "billing" && isAdmin.value;
-    if (menu.needsDelivery && !user.value?.settings?.enableDelivery) return false;
+    if (menu.needsDelivery && !settings.value.enableDelivery) return false;
     if (menu.needsInstallment && !user.value?.settings?.enableInstallment) return false;
     if (menu.needsEmployee && !user.value?.hasEmployee) return false;
     // RIDER: ang mga menu na para sa rider lang

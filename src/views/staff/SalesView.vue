@@ -163,7 +163,7 @@ onMounted(load);
                   <span v-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
                   <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
                   <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
-                  <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="May stock correction"></i>
+                  <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
                 </td>
                 <td>{{ s.createdByName }}</td>
               </tr>

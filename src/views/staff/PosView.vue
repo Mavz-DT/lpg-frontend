@@ -293,10 +293,9 @@ function addCash(amount) {
 // ===== Save =====
 const saving = ref(false);
 const saveErr = ref("");
-const shortage = ref(null);
 const receipt = ref(null);
 
-async function save(confirmStockCorrection = false) {
+async function save() {
   saveErr.value = "";
   saving.value = true;
   try {
@@ -314,14 +313,11 @@ async function save(confirmStockCorrection = false) {
         riderId: form.delivery.riderId || undefined,
         scheduledAt: form.delivery.scheduledAt ? new Date(form.delivery.scheduledAt).toISOString() : undefined,
       } } : {}),
-      confirmStockCorrection,
     };
     const { data } = await api.post("/sales", body);
-    shortage.value = null;
     receipt.value = data;
   } catch (e) {
-    if (e.response?.data?.code === "STOCK_SHORT") shortage.value = e.response.data;
-    else saveErr.value = errMsg(e, "Hindi ma-save ang benta.");
+    saveErr.value = errMsg(e, "Hindi ma-save ang benta.");
   } finally {
     saving.value = false;
   }
@@ -849,10 +845,11 @@ onMounted(async () => {
             <!-- Breakdown -->
             <template v-if="quote">
               <div v-if="quote.shortages.length" class="alert alert-warning py-2 px-3 small mb-3">
-                <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Kulang ang FULL stock sa system:</div>
+                <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Wala nang sapat na stock na naka-record:</div>
                 <div v-for="s in quote.shortages" :key="s.product" class="mt-1">
-                  • {{ s.label }}: <strong>{{ s.available }}</strong> lang (kailangan: {{ s.needed }})
+                  • {{ s.label }}: <strong>{{ s.available }}</strong> sa system (ibebenta: {{ s.needed }}) → magiging <strong class="text-danger">{{ s.available - s.needed }}</strong>
                 </div>
+                <div class="mt-1 text-muted">Puwedeng ituloy ang benta. I-input ang Purchase Order / Tanggap ng Stock para maitama.</div>
               </div>
 
               <div class="small mb-3">
@@ -1013,7 +1010,7 @@ onMounted(async () => {
               type="button"
               class="btn-3d btn-3d-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
               :disabled="saving || !quote || (sukli !== null && sukli < 0)"
-              @click="save(false)"
+              @click="save()"
             >
               <span v-if="saving" class="spinner-border spinner-border-sm"></span>
               <i v-else class="bi bi-check-circle-fill"></i>
@@ -1025,24 +1022,6 @@ onMounted(async () => {
     </div>
 
     <!-- Modal: Kulang na Stock Verification -->
-    <AppModal v-if="shortage" title="I-verify ang Stock" icon="bi-exclamation-triangle" @close="shortage = null">
-      <p class="small mb-2">{{ shortage.message }}</p>
-      <ul class="small bg-light p-2 rounded border">
-        <li v-for="s in shortage.details" :key="s.product" class="mb-1">
-          <strong>{{ s.label }}</strong>: {{ s.available }} sa system, {{ s.needed }} ang ibebenta (kulang ng <span class="text-danger fw-bold">{{ s.shortfall }}</span>)
-        </li>
-      </ul>
-      <p class="small text-muted mb-0">
-        Kung <strong>may stock pa sa aktwal</strong>, ituloy — itatama ng system ang inventory (+{{ shortage.details.reduce((n, s) => n + s.shortfall, 0) }})
-        at makikita ito ng admin sa audit log.
-      </p>
-      <template #footer>
-        <button type="button" class="btn btn-light btn-sm" @click="shortage = null">Huwag muna</button>
-        <button type="button" class="btn btn-warning btn-sm fw-bold" :disabled="saving" @click="save(true)">
-          <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>May stock — Ituloy ang benta
-        </button>
-      </template>
-    </AppModal>
 
     <ReceiptModal v-if="receipt" :sale="receipt" primary-label="Bagong Benta" @primary="reset" @close="reset" />
     <ScanModal v-if="scanOpen" :title="scanLine ? 'Scan → piliin ang tangke' : 'Scan → idagdag sa order'" :status="scanStatus"

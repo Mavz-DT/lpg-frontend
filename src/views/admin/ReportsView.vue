@@ -27,7 +27,7 @@ const TABS = computed(() => [
   { key: "ytditems", label: "YTD Items", icon: "bi-grid-1x2" },
   { key: "ytd", label: "Year to Date", icon: "bi-calendar-range" },
   { key: "charts", label: "Charts", icon: "bi-graph-up" },
-  ...(auth.user?.settings?.enableDelivery ? [{ key: "drivers", label: "Drivers", icon: "bi-truck" }] : []),
+  ...(auth.settings.enableDelivery ? [{ key: "drivers", label: "Drivers", icon: "bi-truck" }] : []),
   { key: "cash", label: "Cash", icon: "bi-cash-stack", lpg: true },
   { key: "aging", label: "Utang Aging", icon: "bi-hourglass-split", lpg: true },
   { key: "cashiers", label: "Cashiers", icon: "bi-person-badge", lpg: true },

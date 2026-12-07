@@ -49,7 +49,7 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
       </div>
       <div class="mt-2 small">
         <span class="badge" :class="sale.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[sale.paymentStatus] }}</span>
-        <span v-if="sale.stockCorrected" class="badge text-bg-info ms-1">May stock correction</span>
+        <span v-if="sale.stockCorrected" class="badge text-bg-warning ms-1">Nabenta nang kulang ang stock</span>
         <span v-if="sale.lines.some((l) => l.priceOverridden)" class="badge text-bg-light border ms-1">May binagong presyo</span>
       </div>
       <div v-if="sale.status === 'VOIDED'" class="alert alert-danger py-1 px-2 small mt-2 mb-0">

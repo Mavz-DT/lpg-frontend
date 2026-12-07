@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
+import { DELIVERY_FEATURE } from "../../config/features.js";
 
 // ============================================================================
 // Summary Calculations (gaya ng online WRS) — kung paano kinukuwenta ang
@@ -64,7 +65,7 @@ onMounted(load);
 <template>
   <div>
     <h5 class="fw-bold text-primary mb-1"><i class="bi bi-calculator me-2"></i>Summary Calculations</h5>
-    <p class="small text-muted mb-3">Kung paano kinukuwenta ang mga total sa Reports, Dashboard, Salary Table at Drivers.</p>
+    <p class="small text-muted mb-3">Kung paano kinukuwenta ang mga total sa Reports, Dashboard at Salary Table.</p>
 
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="success" class="alert alert-success py-2 small">{{ success }}</div>
@@ -164,8 +165,8 @@ onMounted(load);
         </div>
       </div>
 
-      <!-- Driver's Summary -->
-      <div class="card shadow-sm border-0 rounded-4 mb-4">
+      <!-- Driver's Summary (naka-tago kasama ng delivery — config/features.js) -->
+      <div v-if="DELIVERY_FEATURE" class="card shadow-sm border-0 rounded-4 mb-4">
         <div class="card-header bg-primary text-white rounded-top-4 py-2 px-3"><i class="bi bi-truck-front me-2"></i>Driver's Summary</div>
         <div class="card-body">
           <p class="small text-muted mb-3">Aling bahagi ang isasama sa <strong>Total Remittance</strong> ng bawat driver (Reports → Drivers)? <strong>Total Remittance = kabuuan</strong> ng mga naka-check.</p>

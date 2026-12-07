@@ -17,7 +17,7 @@ export function useRiderTracking() {
   const denied = ref(false);   // tinanggihan ang location permission
   let checkTimer = null, pingTimer = null, watchId = null, last = null, intervalMs = 30_000;
 
-  const enabled = () => auth.isRider && !!auth.user?.settings?.enableDelivery && "geolocation" in navigator;
+  const enabled = () => auth.isRider && !!auth.settings.enableDelivery && "geolocation" in navigator;
 
   async function send() {
     if (!last) return;

@@ -4,12 +4,15 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { ASSIGNABLE_MENUS } from "../../menus.js";
+import { DELIVERY_FEATURE } from "../../config/features.js";
 
 const auth = useAuthStore();
 const users = ref([]);
 const loading = ref(true);
 const error = ref("");
 const flash = ref("");
+// RIDER: kasama lang kapag naka-ON ang delivery feature (o RIDER na ang user na ine-edit)
+const roleChoices = computed(() => (DELIVERY_FEATURE || form.role === "RIDER" ? ["STAFF", "ADMIN", "RIDER"] : ["STAFF", "ADMIN"]));
 const ROLE_INFO = {
   ADMIN: { cls: "text-bg-primary", note: "Buong access (lahat ng menu)" },
   STAFF: { cls: "text-bg-secondary", note: "Mga naka-check na menu lang" },
@@ -194,7 +197,7 @@ onMounted(() => { load(); loadReminders(); });
         <div class="col-12">
           <label class="form-label small fw-semibold">Role</label>
           <div class="btn-group btn-group-sm w-100">
-            <button v-for="r in ['STAFF', 'ADMIN', 'RIDER']" :key="r" type="button" class="btn"
+            <button v-for="r in roleChoices" :key="r" type="button" class="btn"
               :class="form.role === r ? 'btn-primary' : 'btn-outline-primary'" :disabled="!!form._id && isMe(form)" @click="form.role = r">{{ r }}</button>
           </div>
           <div class="form-text">{{ ROLE_INFO[form.role].note }}</div>

@@ -9,7 +9,7 @@ export const HELP = {
     sections: [
       { h: "Ano ang makikita dito", items: [
         "Benta ngayon at ngayong buwan — gas/set + accessories + hulugan (downpayment at hulog) + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
-        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog + naiabot ng rider − refund na cash − lahat ng binayaran mula sa kaha (supplier, expenses, maintenance, bills, sahod at bale).",
+        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog − refund na cash − lahat ng binayaran mula sa kaha (supplier, expenses, maintenance, bills, sahod at bale).",
         "Gastos = Daily Expenses + Maintenance + Sahod (attendance) + Monthly Bills na hinati sa operating days. Net kita = Tubo sa benta − Gastos.",
         "Kita kada tangke: hindi kasama ang accessories (iba ang presyo kada piraso).",
         "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
@@ -36,12 +36,11 @@ export const HELP = {
         "Gumagana rin ang scanner gun kahit hindi nakabukas ang Scan.",
       ] },
       { h: "Mga tip", items: [
-        "Piliin ang customer para awtomatikong lumabas ang huling order niya: items, presyo, bayad (Cash/GCash, Utang), discount, note, at delivery (address, rider, fee). I-edit na lang kung may pagbabago.",
+        "Piliin ang customer para awtomatikong lumabas ang huling order niya: items, presyo, bayad (Cash/GCash, Utang), discount at note. I-edit na lang kung may pagbabago.",
         "Ang huling hulugan ng customer ay lalabas bilang Refill sa susunod na bili (palit ng parehong tangke).",
         "Hindi kinokopya ang halagang inabot, ref no., at schedule — ilagay ito kada benta.",
         "Dilaw ang presyo kapag mas mababa sa kasalukuyang presyo — pindutin ang \"Gamitin ang bagong presyo\" kung kailangan.",
-        "Kapag 0 ang FULL sa system pero may stock pa sa aktwal: ituloy lang — itatama ng system at makikita ito ng admin.",
-        "Delivery: i-on ang Delivery, piliin ang rider (o mamaya na), at COD kung babayaran sa rider.",
+        "Kapag ubos na ang stock sa system (hal. late ang pag-input ng Purchase Order): ituloy lang ang benta — may babala, at magiging negative ang stock sa Inventory hanggang ma-input ang PO o Tanggap ng Stock.",
       ] },
     ],
   },
@@ -223,7 +222,6 @@ export const HELP = {
       "Lahat ng benta na hindi pa fully bayad — ang listahan ng utang, kada benta (gaya ng online WRS).",
       "I-sort ayon sa petsa, customer, o balance; i-filter ayon sa customer (pangalan o numero) o driver (Delivered By). Sakop din ng customer search ang Partially Paid at Settled sa ibaba.",
       "Bayad: buo o partial. Ang bayad ay ibinabawas sa PINAKAMATANDANG utang muna, kaya ang luma ang unang mawawala sa listahan.",
-      "Drivers Summary: kabuuang utang ng mga delivery kada rider. Pindutin para i-filter.",
       "Partially Paid / Settled: mga bayad sa napiling petsa — may balanse pa, o bayad na lahat.",
     ] }],
   },
@@ -265,6 +263,7 @@ export const HELP = {
       "Accessories: nasa ibaba ng listahan; stock kada piraso, hindi kasama sa bilang ng tangke.",
       "Search sa Kasalukuyang Stock: i-type ang brand, size o code (hal. \"solane 11\").",
       "Adjust (ADMIN): para sa paunang bilang o recount — kailangan ng dahilan; nasa audit list lahat ng galaw.",
+      "Pulang negative na bilang (hal. −2): mas marami ang nabenta kaysa naka-record — karaniwang late ang Purchase Order. Kusang maitatama pagka-input ng PO o Tanggap ng Stock.",
     ] }],
   },
   "/safety": {
@@ -300,7 +299,7 @@ export const HELP = {
     title: "Settings",
     sections: [{ h: "Paano", items: [
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
-      "Mga feature: utang, hulugang tangke (default na buwan), delivery (default fee, scheduled), QR code ng produkto. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
       "Schedule: piliin ang mga araw na sarado ang tindahan (default Linggo) — dito nakabase ang paghati ng Monthly Bills (hal. ÷26).",
@@ -310,7 +309,6 @@ export const HELP = {
     title: "Manage Users",
     sections: [{ h: "Paano", items: [
       "STAFF: piliin ang mga menu na makikita (POS, Customers, Inventory, Daily Expenses, Maintenance, Attendance).",
-      "RIDER: \"Delivery Details\", \"Delivery Map\" at \"Reminders\" lang ang makikita. Habang may delivery na naka-OUT, nakikita ang lokasyon niya sa Driver Locator.",
       "Kapag naka-link ang STAFF/RIDER sa isang empleyado (Employees), may \"My Attendance\", \"My Payslips\" at \"My Loans\" siya.",
       "Staff Reminders (ibaba ng page): mag-post ng paalala para sa lahat ng staff at rider; URGENT ay pula at nauuna.",
       "Reset password / i-deactivate: mala-logout agad ang user sa lahat ng device.",
@@ -326,7 +324,6 @@ export const HELP = {
         "YTD Items: buwan × item ng isang taon, Total o Daily Avg.",
         "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
         "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
-        "Drivers (kapag naka-ON ang Delivery): mga na-deliver kada rider — Daily, MTD o YTD; Buod o Detalye; may Total Remittance (itakda sa Summary Calculations).",
         "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo.",
       ] },
       { h: "Tips", items: [
@@ -341,7 +338,7 @@ export const HELP = {
     title: "Summary Calculations",
     sections: [
       { h: "Ano ito", items: [
-        "Kontrol kung paano kinukuwenta ang mga total sa Dashboard, Reports, Salary Table at Drivers (gaya ng online WRS). Pindutin ang Save Settings pagkatapos.",
+        "Kontrol kung paano kinukuwenta ang mga total sa Dashboard, Reports at Salary Table (gaya ng online WRS). Pindutin ang Save Settings pagkatapos.",
       ] },
       { h: "Cash on Hand", items: [
         "Laging bawas ang binayaran mula sa Kaha (aktwal na pera). Hindi kasama ang GCash/Bank at utang dahil hindi ito cash.",
@@ -351,9 +348,6 @@ export const HELP = {
         "Bills: Spread (hinati sa bukas na araw — default) o On paid date only (buong halaga sa araw ng bayad).",
         "Payslip: Per covered date (sahod sa bawat araw ng attendance — default) o On paid date only (buong payslip sa araw na naging paid).",
         "Pareho ang kabuuan sa buong buwan — nag-iiba lang kung saang araw lumalabas ang gastos sa Net kita.",
-      ] },
-      { h: "Driver's Summary", items: [
-        "Total Remittance ng bawat driver = kabuuan ng mga naka-check: Settled Remittance, Settled Balance, Unsettled Remittance, Partial Payments. Makikita sa Reports → Drivers.",
       ] },
     ],
   },
@@ -375,14 +369,14 @@ export const helpFor = (path) => {
 export const TOUR = {
   ADMIN: [
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button anumang oras." },
-    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan, delivery).", to: "/settings" },
+    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan).", to: "/settings" },
     { icon: "bi-tags", title: "2. Products at Presyo", text: "May mga default na produkto at accessories na ₱0 at naka-off: lagyan ng presyo sa Price Update, i-activate, at burahin ang hindi binebenta.", to: "/pricing" },
     { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty (at stock ng accessories).", to: "/inventory" },
     { icon: "bi-bag-check", title: "4. Pagbili sa supplier", text: "Itala ang invoice sa Purchase Orders: dagdag sa stock, auto average cost, at bayad sa supplier (Owner o Kaha).", to: "/purchases" },
     { icon: "bi-cart-plus", title: "5. Magbenta", text: "Sa Daily Sales: Refill (palit ng parehong brand), Swap (ibang brand ang empty), New Set, Borrow, Return, Accessories, at Hulugan — ang system ang bahala sa stock, deposit, at utang.", to: "/pos" },
     { icon: "bi-graph-up-arrow", title: "6. Customer Tracking", text: "Tingnan kung sino ang overdue sa pag-order at kailan ang susunod, base sa huling 3 order.", to: "/tracking" },
     { icon: "bi-cash-stack", title: "7. Gastos", text: "Itala ang Daily Expenses, Maintenance at Monthly Bills (Owner o Kaha) — ibinabawas sa Net kita gaya ng WRS.", to: "/expenses" },
-    { icon: "bi-person-gear", title: "8. Staff at Reminders", text: "Gumawa ng account para sa cashier at rider sa Manage Users, at mag-post ng Staff Reminders.", to: "/users" },
+    { icon: "bi-person-gear", title: "8. Staff at Reminders", text: "Gumawa ng account para sa cashier sa Manage Users, at mag-post ng Staff Reminders.", to: "/users" },
     { icon: "bi-people", title: "9. Employees", text: "Ilagay ang rate at uri ng bayad (Araw-araw o May payslip), i-mark ang Attendance araw-araw, at tingnan sa Salary Table ang sahod at labor cost ng araw. Bayaran doon ang araw-araw; ang iba ay sa Payslip. Itala ang bale sa Loans.", to: "/employees" },
     { icon: "bi-cloud-download", title: "10. Data Backup", text: "Mag-download ng CSV/PDF ng records at reports, o Full Backup (JSON), para may sariling kopya.", to: "/backup" },
   ],

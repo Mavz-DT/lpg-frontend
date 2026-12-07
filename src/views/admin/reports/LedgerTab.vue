@@ -39,7 +39,7 @@ async function load() {
 watch(() => [range.from, range.to], load);
 onMounted(load);
 
-const FLAG = { VOIDED: "Voided", DISCOUNT: "Discount", PRICE_OVERRIDE: "Binagong presyo", STOCK_CORRECTION: "Stock correction" };
+const FLAG = { VOIDED: "Voided", DISCOUNT: "Discount", PRICE_OVERRIDE: "Binagong presyo", STOCK_CORRECTION: "Kulang ang stock" };
 const detail = (r) => [
   r.status === "VOIDED" ? `Void ni ${r.voidedByName}: ${r.voidReason}` : "",
   r.discount > 0 ? `Discount ${formatPeso(r.discount)} (${r.discountReason})` : "",

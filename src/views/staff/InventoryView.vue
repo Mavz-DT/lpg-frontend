@@ -338,10 +338,12 @@ onMounted(load);
                   <td class="text-center py-2">
                     <span
                       class="badge rounded-pill px-2 py-1 fw-bold fs-6-sm"
-                      :class="r.lowStock ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'"
+                      :class="r.fullQty < 0 ? 'bg-danger text-white' : r.lowStock ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'"
+                      :title="r.fullQty < 0 ? 'Negative: mas marami ang nabenta kaysa naka-record. I-input ang Purchase Order / Tanggap ng Stock.' : undefined"
                     >
                       {{ r.fullQty }}<span v-if="isAcc(r)" class="fw-normal small ms-1">pcs</span>
                     </span>
+                    <div v-if="r.fullQty < 0" class="text-danger text-nowrap" style="font-size: 0.65rem;">I-input ang PO</div>
                   </td>
                   <td class="text-center py-2 text-secondary fw-medium">{{ isAcc(r) ? "—" : r.emptyQty }}</td>
                   <td class="text-center py-2 text-info-emphasis fw-medium">{{ isAcc(r) ? "—" : r.customerHeldQty }}</td>

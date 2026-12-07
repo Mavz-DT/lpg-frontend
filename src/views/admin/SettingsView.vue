@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import ChipListInput from "../../components/ChipListInput.vue";
+import { DELIVERY_FEATURE } from "../../config/features.js";
 
 const auth = useAuthStore();
 const loading = ref(true);
@@ -185,6 +186,8 @@ onMounted(load);
               <label class="form-label small fw-semibold mb-1" for="instMonths">Default na bilang ng buwan</label>
               <input id="instMonths" v-model.number="form.installmentMonths" type="number" min="1" max="24" class="form-control form-control-sm" style="max-width: 120px;" />
             </div>
+            <!-- Delivery: naka-tago (config/features.js) — pang-WRS -->
+            <template v-if="DELIVERY_FEATURE">
             <div class="form-check form-switch mb-2">
               <input id="tgDelivery" v-model="form.enableDelivery" class="form-check-input" type="checkbox" />
               <label class="form-check-label small" for="tgDelivery">Delivery <span class="text-muted">(riders, COD, remittance)</span></label>
@@ -201,6 +204,8 @@ onMounted(load);
                 <label class="form-check-label small" for="tgSched">Scheduled delivery ("Para kailan")</label>
               </div>
             </div>
+
+            </template>
 
             <hr class="my-3">
             <div class="small mb-2">
