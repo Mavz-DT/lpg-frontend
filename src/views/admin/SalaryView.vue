@@ -134,6 +134,18 @@ async function payAll() {
   } catch (e) { bulkErr.value = `${ok ? `${ok} ang nabayaran. ` : ""}${errMsg(e)}`; } finally { busy.value = false; await load(); }
 }
 const rateText = (e) => `${formatPeso(e.dailyRate)}/araw`;
+
+// ---------- May payslip (periodic): sahod ng araw para sa buong labor cost ----------
+const periodic = computed(() => data.value?.periodic || []);
+const FREQ = { WEEKLY: "Weekly", SEMI_MONTHLY: "Kinsenas", MONTHLY: "Buwanan" };
+const pRate = (e) => (e.rateType === "MONTHLY" ? `${formatPeso(e.monthlyRate)}/buwan` : `${formatPeso(e.dailyRate)}/araw`);
+const pTotals = computed(() => {
+  const t = { base: 0, ot: 0, pay: 0 };
+  for (const r of periodic.value) if (r.attendance) { t.base += c(r.attendance.pay) - c(r.attendance.otPay); t.ot += c(r.attendance.otPay); t.pay += c(r.attendance.pay); }
+  for (const k in t) t[k] /= 100;
+  return t;
+});
+const labor = computed(() => data.value?.totals.labor || 0);
 </script>
 
 <template>
@@ -141,7 +153,7 @@ const rateText = (e) => `${formatPeso(e.dailyRate)}/araw`;
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h5 class="fw-bold text-primary mb-0"><i class="bi bi-table me-2"></i>Salary Table</h5>
-        <small class="text-muted">Sahod ng mga empleyadong binabayaran araw-araw</small>
+        <small class="text-muted">Sahod ng araw — bayaran ang araw-araw, at tingnan ang labor cost ng lahat</small>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <router-link to="/attendance" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-check me-1"></i>Attendance</router-link>
@@ -164,14 +176,17 @@ const rateText = (e) => `${formatPeso(e.dailyRate)}/araw`;
     <div v-if="flash" class="alert alert-success py-2 small">{{ flash }}</div>
 
     <div v-if="data" class="row g-3 mb-3">
-      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100"><div class="text-muted small">Empleyado (araw-araw)</div><div class="fw-bold fs-5 text-primary">{{ rows.length }}</div></div></div>
-      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100"><div class="text-muted small">Kabuuang Net</div><div class="fw-bold fs-5 text-dark">{{ formatPeso(totals.net) }}</div></div></div>
+      <div class="col-12 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100 border-start border-4 border-primary">
+        <div class="text-muted small">Labor cost ng araw (lahat)</div><div class="fw-bold fs-5 text-primary">{{ formatPeso(labor) }}</div>
+        <div class="text-muted" style="font-size: 0.7rem;">Araw-araw {{ formatPeso(Math.max(0, labor - pTotals.pay)) }} · May payslip {{ formatPeso(pTotals.pay) }}</div>
+      </div></div>
+      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100"><div class="text-muted small">Net (araw-araw)</div><div class="fw-bold fs-5 text-dark">{{ formatPeso(totals.net) }}</div></div></div>
       <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100"><div class="text-muted small">Bayad na</div><div class="fw-bold fs-5 text-success">{{ formatPeso(paidTotal) }}</div></div></div>
       <div class="col-6 col-md-3"><div class="card border-0 shadow-sm rounded-4 text-center p-3 h-100"><div class="text-muted small">Hindi pa bayad</div><div class="fw-bold fs-5" :class="openRows.length ? 'text-warning-emphasis' : 'text-muted'">{{ openRows.length }} tao</div></div></div>
     </div>
 
     <div class="card shadow-sm border-0 rounded-4">
-      <div class="card-header bg-white py-2 px-3 fw-semibold text-primary rounded-top-4"><i class="bi bi-calendar-day me-2"></i>Sahod — {{ day }}</div>
+      <div class="card-header bg-white py-2 px-3 fw-semibold text-primary rounded-top-4"><i class="bi bi-calendar-day me-2"></i>Araw-araw ang bayad — {{ day }}</div>
       <div class="card-body p-0">
         <div v-if="loading && !data" class="text-center py-5"><span class="spinner-border text-primary"></span></div>
         <div v-else-if="!rows.length" class="text-center text-muted py-5 small">
@@ -233,7 +248,50 @@ const rateText = (e) => `${formatPeso(e.dailyRate)}/araw`;
         </div>
       </div>
     </div>
-    <p class="small text-muted mt-2 mb-0">Ang Cash Advance ay idinadagdag sa iniabot na pera ngayon at itatala bilang bale sa <router-link to="/loans">Loans</router-link> (babayaran kapag handa na ang empleyado — cash o kaltas sa sahod). Optional ang SSS, PhilHealth at Pag-IBIG.</p>
+    <!-- May payslip (periodic): read-only, babayaran sa payslip -->
+    <div class="card shadow-sm border-0 rounded-4 mt-3">
+      <div class="card-header bg-white py-2 px-3 fw-semibold text-secondary rounded-top-4 d-flex flex-wrap align-items-center gap-2">
+        <span><i class="bi bi-receipt me-2"></i>May payslip — sahod sa araw na ito</span>
+        <small class="text-muted fw-normal">(babayaran sa payslip; para makita ang labor cost)</small>
+      </div>
+      <div class="card-body p-0">
+        <div v-if="!periodic.length" class="text-center text-muted py-4 small">Walang empleyadong may payslip.</div>
+        <div v-else class="table-responsive">
+          <table class="table table-hover table-sm mb-0 small align-middle">
+            <thead class="table-light">
+              <tr><th class="ps-3">Empleyado</th><th>Cutoff</th><th>Attendance</th><th class="text-end">Sahod</th><th class="text-end">OT</th><th class="text-end">Kabuuan</th><th class="pe-3">Payslip</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in periodic" :key="r.employee._id">
+                <td class="ps-3 text-nowrap"><router-link :to="`/employees/${r.employee._id}`" class="fw-semibold text-decoration-none">{{ r.employee.name }}</router-link><div class="text-muted" style="font-size: 0.7rem;">{{ pRate(r.employee) }}</div></td>
+                <td class="text-nowrap">{{ FREQ[r.employee.payFrequency] || "—" }}</td>
+                <td>
+                  <span v-if="r.attendance" class="badge" :class="`text-bg-${STATUS[r.attendance.status][1]}`">{{ STATUS[r.attendance.status][0] }}{{ r.attendance.otHours ? ` ${r.attendance.otHours}h` : "" }}</span>
+                  <router-link v-else to="/attendance" class="small">I-mark</router-link>
+                </td>
+                <template v-if="r.attendance">
+                  <td class="text-end">{{ formatPeso(r.attendance.pay - r.attendance.otPay) }}</td>
+                  <td class="text-end" :class="{ 'text-muted': !r.attendance.otPay }">{{ r.attendance.otPay ? formatPeso(r.attendance.otPay) : "–" }}</td>
+                  <td class="text-end fw-bold">{{ formatPeso(r.attendance.pay) }}</td>
+                </template>
+                <td v-else colspan="3" class="text-muted small">Walang attendance</td>
+                <td class="pe-3 text-nowrap">
+                  <router-link v-if="r.payslip" :to="`/employees/${r.employee._id}`" class="badge text-decoration-none" :class="r.payslip.paid ? 'text-bg-success' : 'text-bg-secondary'">{{ r.payslip.paid ? "Bayad" : "Nasa payslip" }} · {{ r.payslip.from }}–{{ r.payslip.to }}</router-link>
+                  <span v-else-if="r.attendance" class="text-muted">Wala pang payslip</span>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot class="fw-bold">
+              <tr class="table-secondary">
+                <td class="ps-3" colspan="3">TOTAL</td>
+                <td class="text-end">{{ formatPeso(pTotals.base) }}</td><td class="text-end">{{ formatPeso(pTotals.ot) }}</td><td class="text-end">{{ formatPeso(pTotals.pay) }}</td><td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+    <p class="small text-muted mt-2 mb-0">Ang Labor cost ng araw ay kapareho ng nasa Reports: lahat ng sahod sa attendance + bonus/allowance. Ang Cash Advance ay idinadagdag sa iniabot na pera ngayon at itatala bilang bale sa <router-link to="/loans">Loans</router-link> (babayaran kapag handa na ang empleyado — cash o kaltas sa sahod). Optional ang SSS, PhilHealth at Pag-IBIG.</p>
 
     <!-- Edit / Bayaran -->
     <AppModal v-if="editing" :title="`Sahod ni ${editing.employee.name} · ${day}`" icon="bi-cash" @close="editing = null">

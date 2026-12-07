@@ -150,6 +150,7 @@ export const HELP = {
       "Pindutin ang Edit/Bayaran: ilagay ang Bonus, Allowance, Cash Advance, SSS/PhilHealth/Pag-IBIG (optional) at kaltas sa bale. Makikita agad ang Net.",
       "I-save lang (draft) o Bayaran (Kaha o Owner). Ang Cash Advance ay awtomatikong nagiging bale sa Loans page.",
       "Kailangang may attendance muna ang empleyado sa araw na iyon. Makikita ng empleyado ang sahod niya sa My Payslips.",
+      "Sa ibaba: ang sahod ng araw ng mga May payslip (read-only — babayaran sa payslip). Ang 'Labor cost ng araw' ay kabuuan ng lahat, gaya ng nasa Reports.",
     ] }],
   },
   "/loans": {
