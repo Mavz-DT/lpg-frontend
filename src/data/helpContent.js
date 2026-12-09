@@ -29,6 +29,12 @@ export const HELP = {
         "ACCESSORIES — hose, regulator, burner, atbp.: i-type sa search box ng \"Accessories\" (o pindutin ang ▼) at piliin. Kapag pinili ulit, +1 ang dami. Bawas sa stock; hiwalay sa gas sa buod.",
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
+      { h: "\"Hawak\" sa customer", items: [
+        "Ang \"Hawak\" sa ilalim ng pangalan ng customer (hal. \"Hawak: Petron 11kg ×8\") = mga tangkeng HINIRAM niya na hindi pa naisasauli. Pareho ito ng tab na Hiniram sa detalye ng customer.",
+        "Kasama rito ang mga Borrow sa POS at ang mga in-encode sa Admin → Opening na hawak na cylinder (pahiram bago ang system).",
+        "Kapag isinauli na, gamitin ang RETURN para mabawasan ang Hawak at ma-refund ang deposit (kung meron).",
+        "Hindi kasama ang tangkeng hinuhulugan — nasa menu na Hulugan iyon at sa card na \"Hulugang tangke\" ng customer.",
+      ] },
       { h: "Paano pumili ng produkto", items: [
         "Tangke: i-type sa field na \"Tangke\" (hal. \"petron 11\") o pindutin ang ▼, saka piliin. Para sa isa pang tangke, pindutin ang \"Magdagdag ng Tangke\".",
         "Pwedeng tangke lang, accessories lang, o pareho sa iisang benta — hindi kasama ang tangke na walang napili.",
@@ -76,7 +82,7 @@ export const HELP = {
       { h: "Paano", items: [
         "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
         "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
-        "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad.",
+        "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad. Ito rin ang \"Hawak\" na makikita sa POS at sa listahan ng customers (hindi kasama ang hinuhulugan).",
         "ADMIN → Opening / adjust ng utang: utang na galing sa kuwaderno (bago ang system). + = dagdag, − = bawas.",
         "ADMIN → Opening na hawak na cylinder: pahiram na tangke bago ang system — ilagay ang dami at deposit na naibayad (0 kung libre).",
         "ADMIN → Opening na hulugan: hulugan na nasimulan bago ang system — ilagay ang tangke, kabuuang presyo, nabayaran na, natitirang buwan at susunod na due date. Hindi ito papasok sa benta o kaha ngayon; ang mga susunod na hulog lang.",
