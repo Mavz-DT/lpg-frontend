@@ -14,6 +14,8 @@ import { findByScan, parseScan } from "../../utils/productQr.js";
 import { useScanWedge } from "../../composables/useScanWedge.js";
 import { businessDay } from "../../utils/phTime.js";
 import { fmtBizDay } from "../../utils/tracking.js";
+import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
+import { dueError, duePayload, fmtDueDay, dueWhen } from "../../utils/utangDue.js";
 
 const auth = useAuthStore();
 const settings = computed(() => auth.settings || {});
@@ -176,6 +178,27 @@ function addAccessory(p) {
   form.lines.push({ ...blankLine(), lineType: "ACCESSORY", productId: p._id });
   return form.lines[form.lines.length - 1];
 }
+// ===== Due dates ng utang (customer) =====
+const custDue = ref(null); // { summary, items }
+watch(() => form.customer?._id, async (id) => {
+  custDue.value = null;
+  if (!id) return;
+  try {
+    const { data } = await api.get("/customers/utang-due", { params: { customerId: id } });
+    if (form.customer?._id === id) custDue.value = data;
+  } catch { /* hindi hinaharang ang benta */ }
+});
+const custDueOpen = computed(() => (custDue.value?.items || []).filter((i) => i.status !== "PAID"));
+const custDueAlert = computed(() => {
+  const s = custDue.value?.summary;
+  if (!s) return null;
+  const first = custDueOpen.value[0];
+  if (s.overdueCount) return { cls: "alert-danger", icon: "bi-exclamation-triangle-fill", text: `May overdue na utang: ${formatPeso(s.overdueAmount)}`, first };
+  if (s.todayCount) return { cls: "alert-warning", icon: "bi-alarm", text: `May utang na due ngayon: ${formatPeso(s.todayAmount)}`, first };
+  if (s.soonCount) return { cls: "alert-info", icon: "bi-calendar2-week", text: `May utang na due sa loob ng 7 araw: ${formatPeso(s.soonAmount)}`, first };
+  return null;
+});
+
 // ===== Last-order prefill =====
 const pristine = () => form.lines.every((l) => !l.productId);
 watch(() => form.customer?._id, async (id) => {
@@ -296,6 +319,10 @@ const paidNow = computed(() => {
 const utangNow = computed(() => (quote.value && form.paymentMode !== "COD" ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
 const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || ["CREDIT", "COD"].includes(form.paymentMode) ? null : (cents(form.cashTendered) - paidNow.value) / 100));
 const canCredit = computed(() => settings.value.enableCredit && !!form.customer && !hasInstallment.value);
+// Due dates: kapag Utang/Partial at may magiging utang
+const dueRows = ref([]);
+const showDue = computed(() => canCredit.value && ["CREDIT", "PARTIAL"].includes(form.paymentMode) && utangNow.value > 0);
+const dueErr = computed(() => (showDue.value && dueRows.value.length ? dueError(dueRows.value, utangNow.value, saleDay.value) : ""));
 watch(hasInstallment, (on) => { if (on) form.paymentMode = "PAID"; });
 watch(canCredit, (ok) => { if (!ok && form.paymentMode !== "COD") form.paymentMode = "PAID"; });
 
@@ -325,6 +352,7 @@ async function save() {
       paymentRefNo: form.paymentMethod === "CASH" ? "" : form.paymentRefNo,
       ...(form.cashTendered !== "" && !["CREDIT", "COD"].includes(form.paymentMode) && form.paymentMethod === "CASH" ? { cashTendered: Number(form.cashTendered) } : {}),
       notes: form.notes,
+      ...(showDue.value && dueRows.value.length ? { dueSchedule: duePayload(dueRows.value) } : {}),
       ...(form.delivery.enabled ? { delivery: {
         enabled: true, address: form.delivery.address, contact: form.delivery.contact, notes: form.delivery.notes,
         riderId: form.delivery.riderId || undefined,
@@ -348,6 +376,7 @@ function reset() {
     delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
   });
   prefillInfo.value = null;
+  dueRows.value = [];
   autoFee = null;
   pendingRiderId = null;
   quote.value = null;
@@ -496,6 +525,14 @@ onMounted(async () => {
             </div>
 
             <CustomerPicker v-model="form.customer" />
+
+            <div v-if="custDueAlert" class="alert d-flex align-items-start gap-2 py-2 px-3 mt-2 mb-0 small rounded-3" :class="custDueAlert.cls" role="status">
+              <i :class="['bi', custDueAlert.icon, 'mt-1']"></i>
+              <div>
+                <b>{{ custDueAlert.text }}</b>
+                <div v-if="custDueAlert.first">Susunod: {{ fmtDueDay(custDueAlert.first.dueDay) }} ({{ dueWhen(custDueAlert.first) }}) · {{ formatPeso(custDueAlert.first.remaining) }} · Benta #{{ String(custDueAlert.first.saleNo).padStart(6, "0") }}</div>
+              </div>
+            </div>
 
             <div v-if="prefillInfo" class="alert alert-primary d-flex align-items-start gap-2 py-2 px-3 mt-2 mb-0 small rounded-3">
               <i class="bi bi-magic mt-1"></i>
@@ -1016,6 +1053,8 @@ onMounted(async () => {
                     <span class="fs-5">{{ formatPeso(Math.abs(sukli)) }}</span>
                   </div>
                 </div>
+
+                <DueScheduleEditor v-if="showDue" v-model="dueRows" :total="utangNow" :start-day="saleDay" :error="dueErr" />
               </template>
             </template>
 
@@ -1037,7 +1076,7 @@ onMounted(async () => {
             <button
               type="button"
               class="btn-3d btn-3d-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
-              :disabled="saving || !quote || (sukli !== null && sukli < 0)"
+              :disabled="saving || !quote || (sukli !== null && sukli < 0) || !!dueErr"
               @click="save()"
             >
               <span v-if="saving" class="spinner-border spinner-border-sm"></span>

@@ -6,6 +6,8 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
+import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
+import { DUE_STATUS, fmtDueDay, dueWhen, dueError, duePayload } from "../../utils/utangDue.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { STATUS_META, fmtBizDay, dueText } from "../../utils/tracking.js";
 import { businessDay } from "../../utils/phTime.js";
@@ -56,11 +58,41 @@ async function loadPlans() {
   if (!auth.settings.enableInstallment) { plans.value = []; return; }
   try { plans.value = (await api.get("/installments", { params: { customer: id } })).data.rows.filter((p) => p.status !== "VOIDED"); } catch { plans.value = []; }
 }
+// ===== Due dates ng utang =====
+const dueItems = ref([]);
+async function loadDue() {
+  try { dueItems.value = (await api.get("/customers/utang-due", { params: { customerId: id } })).data.items; } catch { dueItems.value = []; }
+}
+const dueGroups = computed(() => {
+  const m = new Map();
+  for (const i of dueItems.value) {
+    const k = String(i.sale);
+    if (!m.has(k)) m.set(k, { sale: i.sale, saleNo: i.saleNo, saleDay: i.saleDay, items: [] });
+    m.get(k).items.push(i);
+  }
+  return [...m.values()];
+});
+const de = reactive({ open: false, group: null, rows: [], err: "", saving: false });
+const deTotal = computed(() => (de.group ? Math.round(de.group.items.reduce((s, i) => s + i.amount * 100, 0)) / 100 : 0));
+const deValidation = computed(() => (de.open && de.rows.length ? dueError(de.rows, deTotal.value, de.group?.saleDay) : ""));
+function openDueEdit(g) {
+  Object.assign(de, { open: true, group: g, err: "", saving: false, rows: g.items.map((i) => ({ dueDay: i.dueDay, amount: i.amount.toFixed(2) })) });
+}
+async function saveDueEdit() {
+  de.err = ""; de.saving = true;
+  try {
+    await api.put(`/sales/${de.group.sale}/due-schedule`, { schedule: duePayload(de.rows) });
+    de.open = false;
+    notify(de.rows.length ? `Na-update ang due dates ng benta #${saleNoLabel(de.group.saleNo)}.` : `Tinanggal ang due dates ng benta #${saleNoLabel(de.group.saleNo)}.`);
+    await loadDue();
+  } catch (e) { de.err = errMsg(e); } finally { de.saving = false; }
+}
+
 async function loadConsumption() { try { cons.value = (await api.get(`/customers/${id}/consumption`)).data; } catch { cons.value = null; } }
 async function reloadAll() {
   error.value = "";
   try {
-    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans()]);
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans(), loadDue()]);
   } catch (e) {
     error.value = errMsg(e);
   }
@@ -273,6 +305,25 @@ onMounted(reloadAll);
             <div v-if="!heldGroups.length" class="small text-muted">Wala</div>
             <div v-for="h in heldGroups" :key="String(h.product)" class="small"><strong>{{ h.qty }}×</strong> {{ h.brand }} {{ h.size }}</div>
           </div></div>
+        </div>
+      </div>
+
+      <div v-if="dueGroups.length" class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <h6 class="fw-bold mb-1 small"><i class="bi bi-calendar2-week me-1 text-primary"></i>Due dates ng utang</h6>
+          <div v-for="g in dueGroups" :key="g.sale" class="border-top py-1 small">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <span class="fw-semibold">Benta {{ saleNoLabel(g.saleNo) }} <span class="text-muted fw-normal">· {{ fmtDueDay(g.saleDay) }}</span></span>
+              <button v-if="auth.isAdmin" type="button" class="btn btn-link btn-sm p-0" @click="openDueEdit(g)"><i class="bi bi-pencil me-1"></i>I-edit</button>
+            </div>
+            <div v-for="i in g.items" :key="i.index" class="d-flex flex-wrap justify-content-between align-items-center gap-2 ps-2">
+              <span>#{{ i.index }} · {{ fmtDueDay(i.dueDay) }} <span v-if="dueWhen(i)" class="text-muted">({{ dueWhen(i) }})</span></span>
+              <span>
+                <span class="me-2">{{ formatPeso(i.remaining) }}<span v-if="i.paid > 0 && i.remaining > 0" class="text-muted"> / {{ formatPeso(i.amount) }}</span></span>
+                <span class="badge" :class="DUE_STATUS[i.status].cls">{{ DUE_STATUS[i.status].label }}</span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -542,6 +593,17 @@ onMounted(reloadAll);
     </AppModal>
 
     <!-- ADMIN: opening na hulugan -->
+    <!-- ADMIN: i-edit ang due dates ng utang -->
+    <AppModal v-if="de.open" :title="`Due dates · Benta ${saleNoLabel(de.group.saleNo)}`" icon="bi-calendar2-week" @close="de.open = false">
+      <p class="small text-muted mb-2">Utang ng benta: <b>{{ formatPeso(deTotal) }}</b>. Ang bayad ng customer ay pambayad muna sa pinakamatandang utang, saka sa unang due date. "Wala" = tanggalin ang due dates.</p>
+      <DueScheduleEditor v-model="de.rows" :total="deTotal" :start-day="de.group.saleDay" :error="deValidation" />
+      <div v-if="de.err" class="alert alert-danger py-2 small mb-0">{{ de.err }}</div>
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="de.open = false">Cancel</button>
+        <button class="btn btn-warning btn-sm fw-semibold" :disabled="de.saving || !!deValidation" @click="saveDueEdit">Save</button>
+      </template>
+    </AppModal>
+
     <AppModal v-if="oiOpen" title="Opening: Hulugan" icon="bi-calendar2-check" @close="oiOpen = false">
       <div v-if="oiErr" class="alert alert-danger py-2 small">{{ oiErr }}</div>
       <p class="small text-muted">Hulugan na nasimulan bago pa ang system (galing sa kuwaderno). Hindi ito papasok sa benta o kaha ngayon —

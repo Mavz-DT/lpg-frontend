@@ -14,6 +14,7 @@ export const HELP = {
         "Kita kada tangke: hindi kasama ang accessories (iba ang presyo kada piraso).",
         "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
         "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
+        "Due ng utang (banner sa itaas): bilang at halaga ng overdue, due ngayon, at sa loob ng 7 araw. I-click para buksan ang Follow-up → Due ng utang.",
       ] },
     ],
   },
@@ -28,6 +29,12 @@ export const HELP = {
         "HULUGAN — tangkeng hinuhulugan (kung naka-on sa Settings): gas + downpayment ngayon; ang natitira ay buwanang hulog sa menu na Hulugan.",
         "ACCESSORIES — hose, regulator, burner, atbp.: i-type sa search box ng \"Accessories\" (o pindutin ang ▼) at piliin. Kapag pinili ulit, +1 ang dami. Bawas sa stock; hiwalay sa gas sa buod.",
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
+      ] },
+      { h: "Due dates ng utang", items: [
+        "Kapag Utang o Partial, may \"Due dates ng utang (optional)\" sa Buod. Piliin kung ilan (1–5) — hal. 1 = buong utang sa isang petsa; 2 = 50% kada due date.",
+        "Pantay ang hati bilang default (ang sobrang sentimo ay sa huli). Pwedeng palitan ang petsa at halaga, basta tugma ang kabuuan sa magiging utang. \"Pantay ulit\" para ibalik.",
+        "Lalabas ang due dates sa resibo. Kapag may overdue o malapit nang due ang customer, may pula/dilaw na babala sa ilalim ng pangalan niya.",
+        "Walang bagong paraan ng pagbayad: Customers → Tanggap ng Bayad pa rin. Ang bayad ay pambayad muna sa pinakamatandang utang, saka sa unang due date.",
       ] },
       { h: "\"Hawak\" sa customer", items: [
         "Ang \"Hawak\" sa ilalim ng pangalan ng customer (hal. \"Hawak: Petron 11kg ×8\") = mga tangkeng HINIRAM niya na hindi pa naisasauli. Pareho ito ng tab na Hiniram sa detalye ng customer.",
@@ -88,6 +95,8 @@ export const HELP = {
         "ADMIN → Opening na hulugan: hulugan na nasimulan bago ang system — ilagay ang tangke, kabuuang presyo, nabayaran na, natitirang buwan at susunod na due date. Hindi ito papasok sa benta o kaha ngayon; ang mga susunod na hulog lang.",
         "Uri ng customer (Residential, Restaurant, Bakery…): ilagay sa Edit. Ang listahan ng uri ay nasa Settings.",
         "Konsumo: gaano kadalas umorder, ilang tangke, at kailan ang susunod (huling 3 order). May card din ng hulugang tangke kung mayroon.",
+        "Due dates ng utang: card kada benta na may due dates — natitira, Overdue / Due ngayon / Paparating / Bayad na. Ang bayad ay FIFO (pinakamatandang utang muna, saka unang due date).",
+        "ADMIN → I-edit sa card: palitan ang petsa o halaga, o \"Wala\" para tanggalin. Nakatala kung sino at kailan nag-edit.",
       ] },
     ],
   },
@@ -97,6 +106,8 @@ export const HELP = {
       "May utang — pinakamalaki muna. I-tap ang tawag para tawagan.",
       "Malapit nang umorder — base sa huling 3 order nila (pareho sa Customer Tracking).",
       "Hulugan — mga hulugang tangke na overdue o malapit na ang due (kapag naka-on ang hulugan).",
+      "Due ng utang — mga due date ng utang na overdue, due ngayon, o sa loob ng 7 araw (\"Ipakita lahat\" para sa lahat). Ang natitira ay pagkatapos ibawas ang mga bayad.",
+      "ADMIN: \"I-on ang notifications\" sa tab na ito para makatanggap ng paalala sa phone tuwing umaga (8 AM) kapag may overdue o due ngayon. Sa iPhone, i-install muna ang app (Add to Home Screen).",
     ] }],
   },
   "/deposits": {

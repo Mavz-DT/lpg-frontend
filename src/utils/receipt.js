@@ -103,6 +103,10 @@ const twoCol = (l, r, W) => {
 const whenShort = (d) =>
   new Date(d).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).replace(",", "");
 
+// Due dates ng utang (kung meron) — [["Dec 15, 2026", "500.00"], ...]
+const dueDayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+export const dueReceiptRows = (sale) => (sale.dueSchedule || []).map((d, i) => [`${i + 1}. ${dueDayLabel(d.dueDay)}`, money(d.amount)]);
+
 export function buildEscPos(sale, tenant, width = getPrinterWidth()) {
   const W = width === "58" ? 32 : 48;
   const hr = "-".repeat(W);
@@ -118,6 +122,11 @@ export function buildEscPos(sale, tenant, width = getPrinterWidth()) {
   for (const row of receiptRows(sale)) s += twoCol(row.left, row.right, W) + "\n";
   s += hr + "\n";
   for (const [l, r, bold] of totalRows(sale)) s += (bold ? CMD.BOLD_ON : "") + twoCol(l, r, W) + "\n" + (bold ? CMD.BOLD_OFF : "");
+  const due = dueReceiptRows(sale);
+  if (due.length) {
+    s += hr + "\n" + CMD.BOLD_ON + "Due dates ng utang:\n" + CMD.BOLD_OFF;
+    for (const [l, r] of due) s += twoCol(l, r, W) + "\n";
+  }
   s += hr + "\n" + CMD.CENTER + "Salamat po!\n\n\n" + CMD.CUT;
   return s;
 }
@@ -138,6 +147,10 @@ export function buildReceiptHtml(sale, tenant, width = getPrinterWidth()) {
     .map((r) => `<tr class="${r.sub ? "sub" : ""}"><td>${esc(r.left)}</td><td class="r">${esc(r.right)}</td></tr>`).join("");
   const tots = totalRows(sale)
     .map(([l, r, b]) => `<tr class="${b ? "b" : ""}"><td>${esc(l)}</td><td class="r">${esc(r)}</td></tr>`).join("");
+  const dueList = dueReceiptRows(sale);
+  const due = dueList.length
+    ? `<hr><b>Due dates ng utang:</b><table>${dueList.map(([l, r]) => `<tr><td>${esc(l)}</td><td class="r">${esc(r)}</td></tr>`).join("")}</table>`
+    : "";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(saleNoLabel(sale.saleNo))}</title>
 <style>
   @page { size: ${mm}mm auto; margin: 0; }
@@ -154,7 +167,7 @@ ${sale.status === "VOIDED" ? '<div class="c void">VOIDED</div>' : ""}
 <tr><td>Sale ${esc(saleNoLabel(sale.saleNo))}</td><td class="r">${esc(when(sale.saleDate))}</td></tr>
 <tr><td>Customer</td><td class="r">${esc(sale.customerName)}</td></tr>
 <tr><td>Cashier</td><td class="r">${esc(sale.createdByName)}</td></tr>
-</table><hr><table>${rows}</table><hr><table>${tots}</table><hr>
+</table><hr><table>${rows}</table><hr><table>${tots}</table>${due}<hr>
 <div class="c">Salamat po!</div>
 <script>window.onload=function(){window.focus();window.print();}<\/script>
 </body></html>`;

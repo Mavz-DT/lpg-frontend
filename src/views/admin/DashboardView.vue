@@ -40,7 +40,15 @@ const ue = computed(() => {
   return { price, cost, margin, marginPct: price ? Math.round((margin / price) * 100) : 0, costShare: price ? Math.min(100, (cost / price) * 100) : 0, qty: m.costedQty, profit: m.profit };
 });
 
+// Due ng utang (overdue / ngayon / sa loob ng 7 araw)
+const udue = ref(null);
+const dueAlert = computed(() => {
+  const s = udue.value?.summary;
+  return s && (s.overdueCount || s.todayCount || s.soonCount) ? s : null;
+});
+
 onMounted(async () => {
+  api.get("/customers/utang-due", { params: { within: 7 } }).then((r) => { udue.value = r.data; }).catch(() => {});
   try {
     data.value = (await api.get("/dashboard")).data;
     if (data.value.role === "ADMIN") trends.value = (await api.get("/dashboard/trends", { params: { months: 12 } })).data;
@@ -61,6 +69,16 @@ onMounted(async () => {
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="!data && !error" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
+
+    <router-link v-if="dueAlert" to="/follow-up?tab=utang" class="alert d-flex flex-wrap align-items-center gap-2 py-2 small text-decoration-none"
+      :class="dueAlert.overdueCount ? 'alert-danger' : dueAlert.todayCount ? 'alert-warning' : 'alert-info'">
+      <i class="bi bi-calendar2-week fs-5"></i>
+      <b>Due ng utang:</b>
+      <span v-if="dueAlert.overdueCount" class="badge text-bg-danger">{{ dueAlert.overdueCount }} overdue · {{ formatPeso(dueAlert.overdueAmount) }}</span>
+      <span v-if="dueAlert.todayCount" class="badge text-bg-warning">{{ dueAlert.todayCount }} due ngayon · {{ formatPeso(dueAlert.todayAmount) }}</span>
+      <span v-if="dueAlert.soonCount" class="badge text-bg-light border">{{ dueAlert.soonCount }} sa loob ng 7 araw · {{ formatPeso(dueAlert.soonAmount) }}</span>
+      <span class="ms-auto">Tingnan <i class="bi bi-chevron-right"></i></span>
+    </router-link>
 
     <!-- ===================== STAFF ===================== -->
     <template v-if="data && data.role === 'STAFF'">

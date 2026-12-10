@@ -3,7 +3,7 @@ import { ref, computed } from "vue";
 import AppModal from "./AppModal.vue";
 import { useAuthStore } from "../stores/auth.js";
 import {
-  receiptRows, totalRows, saleNoLabel, PAY_LABEL, isAndroid,
+  receiptRows, totalRows, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
   getPrinterWidth, setPrinterWidth, printViaRawBT, printViaSystem,
 } from "../utils/receipt.js";
 
@@ -19,6 +19,7 @@ const width = ref(getPrinterWidth());
 const android = isAndroid();
 const rows = computed(() => receiptRows(props.sale));
 const totals = computed(() => totalRows(props.sale));
+const dueList = computed(() => dueReceiptRows(props.sale));
 const when = computed(() =>
   new Date(props.sale.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })
 );
@@ -47,6 +48,13 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
       <div v-for="([l, r, b], i) in totals" :key="'t' + i" class="d-flex justify-content-between small" :class="{ 'fw-bold': b }">
         <span>{{ l }}</span><span class="text-nowrap ms-2">{{ r }}</span>
       </div>
+      <template v-if="dueList.length">
+        <hr class="my-1">
+        <div class="small fw-semibold"><i class="bi bi-calendar2-week me-1"></i>Due dates ng utang</div>
+        <div v-for="([l, r], i) in dueList" :key="'d' + i" class="d-flex justify-content-between small">
+          <span>{{ l }}</span><span class="text-nowrap ms-2">{{ r }}</span>
+        </div>
+      </template>
       <div class="mt-2 small">
         <span class="badge" :class="sale.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[sale.paymentStatus] }}</span>
         <span v-if="sale.stockCorrected" class="badge text-bg-warning ms-1">Nabenta nang kulang ang stock</span>
