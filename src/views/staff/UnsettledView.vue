@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
 import SearchBox from "../../components/SearchBox.vue";
@@ -315,6 +316,7 @@ onMounted(load);
         <div class="d-flex justify-content-between fw-bold border-top mt-1 pt-1"><span>Natitirang utang</span><span>{{ formatPeso(payReceipt.balanceAfter) }}</span></div>
       </div>
       <template #footer>
+        <CashDrawerButton class="me-auto" up :reason="`Bayad ${paymentNoLabel(payReceipt.paymentNo)}`" :btn-class="payReceipt.method === 'CASH' ? 'btn-dark' : 'btn-outline-dark'" />
         <button class="btn btn-outline-primary btn-sm" @click="printPaymentRawBT(payReceipt, auth.tenant, printWidth)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
         <button class="btn btn-outline-primary btn-sm" @click="printPaymentSystem(payReceipt, auth.tenant, printWidth)"><i class="bi bi-printer me-1"></i>USB / System</button>
         <button class="btn btn-primary btn-sm" @click="payReceipt = null">Done</button>

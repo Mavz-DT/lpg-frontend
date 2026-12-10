@@ -30,6 +30,12 @@ export const HELP = {
         "ACCESSORIES — hose, regulator, burner, atbp.: i-type sa search box ng \"Accessories\" (o pindutin ang ▼) at piliin. Kapag pinili ulit, +1 ang dami. Bawas sa stock; hiwalay sa gas sa buod.",
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
+      { h: "Cash drawer", items: [
+        "Pagka-save ng benta, may \"Buksan ang drawer\" sa resibo — para maipasok ang bayad at makakuha ng panukli. Pwede rin sa resibo ng bayad sa utang at sa hulog.",
+        "Sa ▾ sa tabi ng button, piliin ang paraan (naka-save sa device na ito): RawBT (Bluetooth printer sa Android) o USB / System.",
+        "USB / System: sa Windows, i-on ang \"Open cash drawer\" (o \"Cash drawer: before/after printing\") sa Printer properties ng printer driver. Magpi-print ito ng maliit na slip para bumukas ang drawer.",
+        "Kailangang nakakabit ang drawer sa printer (RJ11 na kable sa likod ng printer).",
+      ] },
       { h: "Due dates ng utang", items: [
         "Kapag Utang o Partial, may \"Due dates ng utang (optional)\" sa Buod. Piliin kung ilan (1–5) — hal. 1 = buong utang sa isang petsa; 2 = 50% kada due date.",
         "Pantay ang hati bilang default (ang sobrang sentimo ay sa huli). Pwedeng palitan ang petsa at halaga, basta tugma ang kabuuan sa magiging utang. \"Pantay ulit\" para ibalik.",
@@ -124,6 +130,7 @@ export const HELP = {
       "Ilagay ang item, Total Price, at kung saan galing ang pambayad: OWNER (sariling pera) o KAHA (ibabawas sa Cash sa kaha).",
       "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
       "Ibinabawas ang lahat ng expenses sa Net kita sa Dashboard at Reports.",
+      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/maintenance": {
@@ -133,6 +140,7 @@ export const HELP = {
       "Ang 'Last Changed' ay nagpapakita kung ilang araw na mula sa huling pagpapagawa ng parehong item — pula kapag 90 araw pataas.",
       "Kapag may Total Price, piliin kung OWNER o KAHA (ibabawas sa Cash sa kaha). Kasama ito sa gastos at ibinabawas sa Net kita.",
       "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
+      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/driver-locator": {
@@ -236,6 +244,7 @@ export const HELP = {
       "Mga buwanang gastusin: kuryente, tubig, upa, internet, atbp.",
       "Piliin ang buwan na sinasaklaw ng bill. Kapag bayad na, ilagay ang Date Paid at kung Owner o Kaha.",
       "Hinahati ang kabuuang bills sa operating days ng buwan (hal. ÷26 kapag sarado tuwing Linggo) at ibinabawas sa Net kita — gaya ng WRS. Ang mga araw na sarado ay nasa Settings → Schedule.",
+      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/unsettled": {

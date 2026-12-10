@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import { useAuthStore } from "../../stores/auth.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
@@ -75,7 +76,10 @@ onMounted(load);
 
 <template>
   <div>
-    <h5 class="fw-bold text-primary mb-4"><i class="bi bi-tools me-2"></i>Maintenance</h5>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <h5 class="fw-bold text-primary mb-0"><i class="bi bi-tools me-2"></i>Maintenance</h5>
+      <CashDrawerButton align="end" reason="Maintenance" />
+    </div>
 
     <div class="card shadow-sm border-0 rounded-4 mb-4">
       <div class="card-header bg-primary text-white rounded-top-4 py-2 px-3"><i class="bi bi-plus-circle me-2"></i>Record Maintenance</div>
@@ -116,6 +120,7 @@ onMounted(load);
               <div v-if="form.source === 'KAHA'" class="btn-group" role="group" aria-label="Paraan">
                 <button v-for="m in METHODS" :key="m[0]" type="button" class="btn btn-sm" :class="form.method === m[0] ? 'btn-secondary' : 'btn-outline-secondary'" @click="form.method = m[0]">{{ m[1] }}</button>
               </div>
+              <CashDrawerButton v-if="form.source === 'KAHA' && form.method === 'CASH'" label="Kumuha sa kaha" btn-class="btn-dark" reason="Maintenance" />
               <small class="text-muted">{{ form.source === "KAHA" ? "Ibabawas sa Cash sa kaha (o GCash/Bank) ngayong araw." : form.source === "OWNER" ? "Sariling pera ng may-ari — hindi apektado ang kaha." : "" }}</small>
             </div>
           </div>

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from "vue";
 import AppModal from "./AppModal.vue";
+import CashDrawerButton from "./CashDrawerButton.vue";
 import { useAuthStore } from "../stores/auth.js";
 import {
   receiptRows, totalRows, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
@@ -20,6 +21,8 @@ const android = isAndroid();
 const rows = computed(() => receiptRows(props.sale));
 const totals = computed(() => totalRows(props.sale));
 const dueList = computed(() => dueReceiptRows(props.sale));
+// May cash na papasok/lalabas sa kaha → naka-highlight ang drawer button
+const cashy = computed(() => props.sale.status === "ACTIVE" && (props.sale.paymentMethod || "CASH") === "CASH" && (props.sale.amountPaid > 0 || props.sale.cashRefund > 0));
 const when = computed(() =>
   new Date(props.sale.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })
 );
@@ -75,9 +78,12 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
     </div>
 
     <template #footer>
-      <button v-if="canVoid && sale.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm me-auto" @click="emit('void', sale)">
-        <i class="bi bi-x-octagon me-1"></i>Void
-      </button>
+      <div class="me-auto d-flex flex-wrap gap-2">
+        <button v-if="canVoid && sale.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm" @click="emit('void', sale)">
+          <i class="bi bi-x-octagon me-1"></i>Void
+        </button>
+        <CashDrawerButton up :reason="`Benta ${saleNoLabel(sale.saleNo)}`" :btn-class="cashy ? 'btn-dark' : 'btn-outline-dark'" />
+      </div>
       <button class="btn btn-outline-primary btn-sm" :class="{ 'order-first': android }" @click="printRawBT">
         <i class="bi bi-bluetooth me-1"></i>RawBT
       </button>

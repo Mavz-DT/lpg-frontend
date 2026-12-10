@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { fmtBizDay, dueText } from "../../utils/tracking.js";
 
@@ -220,6 +221,7 @@ onMounted(load);
           <button class="btn btn-success btn-sm w-100 fw-semibold" :disabled="!(Number(pay.amount) > 0)" @click="addPay">Itala ang hulog</button>
         </div>
         <div class="col-12 small">
+          <CashDrawerButton v-if="pay.method === 'CASH'" class="float-end" align="end" up :reason="`Hulog #${detail.planNo}`" />
           <button v-if="detail.state.next" class="btn btn-link btn-sm p-0 me-3" @click="pay.amount = detail.state.next.left">Susunod na hulog ({{ formatPeso(detail.state.next.left) }})</button>
           <button v-if="detail.state.overdue" class="btn btn-link btn-sm p-0 me-3" @click="pay.amount = detail.state.overdue">Lahat ng overdue ({{ formatPeso(detail.state.overdue) }})</button>
           <button class="btn btn-link btn-sm p-0" @click="pay.amount = detail.balance">Bayaran lahat ({{ formatPeso(detail.balance) }})</button>
