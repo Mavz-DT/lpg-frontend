@@ -31,6 +31,7 @@ export const HELP = {
         "RETURN — isasauli ang hiniram. Ibabalik ang AKTWAL na deposit na ibinayad noon — uunahin munang ibawas sa utang.",
       ] },
       { h: "Cash drawer", items: [
+        "Giveaways (kapag naka-on): may \"+ Giveaway\" sa resibo kapag may customer — para maitala agad ang libreng regalo kasabay ng benta.",
         "Pagka-save ng benta, may \"Buksan ang drawer\" sa resibo — para maipasok ang bayad at makakuha ng panukli. Pwede rin sa resibo ng bayad sa utang at sa hulog.",
         "Sa ▾ sa tabi ng button, piliin ang paraan (naka-save sa device na ito): RawBT (Bluetooth printer sa Android) o USB / System.",
         "USB / System: sa Windows, i-on ang \"Open cash drawer\" (o \"Cash drawer: before/after printing\") sa Printer properties ng printer driver. Magpi-print ito ng maliit na slip para bumukas ang drawer.",
@@ -103,6 +104,7 @@ export const HELP = {
         "Konsumo: gaano kadalas umorder, ilang tangke, at kailan ang susunod (huling 3 order). May card din ng hulugang tangke kung mayroon.",
         "Due dates ng utang: card kada benta na may due dates — natitira, Overdue / Due ngayon / Paparating / Bayad na. Ang bayad ay FIFO (pinakamatandang utang muna, saka unang due date).",
         "ADMIN → I-edit sa card: palitan ang petsa o halaga, o \"Wala\" para tanggalin. Nakatala kung sino at kailan nag-edit.",
+        "Giveaways (kapag naka-on sa Settings): button na Giveaway para magtala ng libreng regalo, at tab na Giveaways kung ano at kailan natanggap.",
       ] },
     ],
   },
@@ -115,6 +117,22 @@ export const HELP = {
       "Due ng utang — mga due date ng utang na overdue, due ngayon, o sa loob ng 7 araw (\"Ipakita lahat\" para sa lahat). Ang natitira ay pagkatapos ibawas ang mga bayad.",
       "ADMIN: \"I-on ang notifications\" sa tab na ito para makatanggap ng paalala sa phone tuwing umaga (8 AM) kapag may overdue o due ngayon. Sa iPhone, i-install muna ang app (Add to Home Screen).",
     ] }],
+  },
+  "/giveaways": {
+    title: "Giveaways",
+    sections: [
+      { h: "Ano ito", items: [
+        "Libreng regalo sa customer (calendar, payong, tasa…). May stock pero walang presyo at walang cost, kaya hindi kasama sa benta, kita, kaha o reports.",
+        "Lumalabas lang kapag naka-on sa Settings → Mga Feature → Giveaways (naka-off bilang default).",
+      ] },
+      { h: "Paano", items: [
+        "Items at stock: idagdag ang item at paunang stock. \"Stock\" para sa dumating (+) o adjust (+/−, may dahilan). May low-stock alert kung gusto. Kailangan ng ADMIN o Inventory menu.",
+        "Magbigay: sa detalye ng customer (button na Giveaway), sa resibo ng benta (+ Giveaway), o sa tab na \"Hindi pa nabibigyan\" (Bigyan). Piliin ang item at dami; ibabawas sa stock.",
+        "Kapag nakatanggap na ang customer ngayong taon, may dilaw na paalala (hindi harang) para walang madoble.",
+        "Ibinigay: lahat ng naibigay sa napiling taon, at ilan kada item. Hindi pa nabibigyan: mga customer na wala pang natanggap ngayong taon.",
+        "ADMIN: pwedeng maglagay ng nakaraang petsa, at mag-void (ibinabalik sa stock, may dahilan).",
+      ] },
+    ],
   },
   "/deposits": {
     title: "Deposits",
@@ -331,7 +349,7 @@ export const HELP = {
     title: "Settings",
     sections: [{ h: "Paano", items: [
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
-      "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
       "Schedule: piliin ang mga araw na sarado ang tindahan (default Linggo) — dito nakabase ang paghati ng Monthly Bills (hal. ÷26).",

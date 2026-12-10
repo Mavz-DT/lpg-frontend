@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
+import GiveawayModal from "../../components/GiveawayModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
 import { DUE_STATUS, fmtDueDay, dueWhen, dueError, duePayload } from "../../utils/utangDue.js";
@@ -90,10 +91,20 @@ async function saveDueEdit() {
 }
 
 async function loadConsumption() { try { cons.value = (await api.get(`/customers/${id}/consumption`)).data; } catch { cons.value = null; } }
+// ---- Giveaways (Settings → enableGiveaways)
+const gifts = ref([]);
+const giveOpen = ref(false);
+async function loadGifts() {
+  if (!auth.settings.enableGiveaways) { gifts.value = []; return; }
+  try { gifts.value = (await api.get("/giveaways", { params: { customer: route.params.id, status: "ALL" } })).data.rows; } catch { gifts.value = []; }
+}
+const giftsThisYear = computed(() => gifts.value.filter((g) => g.status === "ACTIVE" && g.year === new Date().getFullYear()));
+function onGiven() { giveOpen.value = false; notify("Naitala ang giveaway."); loadGifts(); tab.value = "gifts"; }
+
 async function reloadAll() {
   error.value = "";
   try {
-    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans(), loadDue()]);
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans(), loadDue(), loadGifts()]);
   } catch (e) {
     error.value = errMsg(e);
   }
@@ -271,6 +282,7 @@ onMounted(reloadAll);
           <div v-if="c.notes" class="small text-muted"><i class="bi bi-sticky me-1"></i>{{ c.notes }}</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
+          <button v-if="auth.settings.enableGiveaways" class="btn btn-outline-success btn-sm" @click="giveOpen = true"><i class="bi bi-gift me-1"></i>Giveaway</button>
           <button class="btn btn-outline-secondary btn-sm" @click="openEdit"><i class="bi bi-pencil me-1"></i>Edit</button>
           <div v-if="auth.isAdmin" class="dropdown">
             <button class="btn btn-outline-warning btn-sm dropdown-toggle" data-bs-toggle="dropdown">Admin</button>
@@ -366,8 +378,8 @@ onMounted(reloadAll);
       </div>
 
       <ul class="nav nav-tabs small mb-0">
-        <li v-for="t in [['ledger', 'Ledger'], ['sales', 'Mga Benta'], ['payments', 'Mga Bayad'], ['loans', 'Hiniram']]" :key="t[0]" class="nav-item">
-          <button class="nav-link" :class="{ active: tab === t[0] }" @click="tab = t[0]">{{ t[1] }}</button>
+        <li v-for="t in [['ledger', 'Ledger'], ['sales', 'Mga Benta'], ['payments', 'Mga Bayad'], ['loans', 'Hiniram'], ...(auth.settings.enableGiveaways ? [['gifts', 'Giveaways']] : [])]" :key="t[0]" class="nav-item">
+          <button class="nav-link" :class="{ active: tab === t[0] }" @click="tab = t[0]">{{ t[1] }}<span v-if="t[0] === 'gifts' && giftsThisYear.length" class="badge text-bg-success ms-1">{{ giftsThisYear.length }}</span></button>
         </li>
       </ul>
       <div class="card border-0 shadow-sm border-top-0 rounded-top-0">
@@ -438,6 +450,25 @@ onMounted(reloadAll);
                       <button v-else class="btn btn-sm btn-outline-secondary me-1" title="Print" @click="payReceipt = p"><i class="bi bi-printer"></i></button>
                       <button v-if="canVoidPay(p)" class="btn btn-sm btn-outline-danger" title="Void" @click="voidPay = p; voidReason = ''; voidErr = ''"><i class="bi bi-x-octagon"></i></button>
                     </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- Giveaways -->
+          <template v-if="tab === 'gifts'">
+            <div v-if="!gifts.length" class="text-center text-muted small py-4">Wala pang natanggap na giveaway.</div>
+            <div v-else class="table-responsive">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Petsa</th><th>Item</th><th class="text-end">Dami</th><th>Note</th><th>Nagtala</th></tr></thead>
+                <tbody>
+                  <tr v-for="g in gifts" :key="g._id" :class="{ 'text-decoration-line-through text-muted': g.status === 'VOIDED' }">
+                    <td class="text-nowrap">{{ fmtBizDay(g.day, true) }}</td>
+                    <td>{{ g.itemName }}</td>
+                    <td class="text-end">{{ g.qty }}</td>
+                    <td class="text-muted">{{ g.note }}<template v-if="g.saleNo"> <span class="badge text-bg-light border">Benta #{{ String(g.saleNo).padStart(6, "0") }}</span></template><template v-if="g.status === 'VOIDED'"> · Void: {{ g.voidReason }}</template></td>
+                    <td class="text-muted">{{ g.byName }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -556,6 +587,7 @@ onMounted(reloadAll);
 
     <!-- Resibo ng benta -->
     <ReceiptModal v-if="saleOpen" :sale="saleOpen" @close="saleOpen = null" />
+    <GiveawayModal v-if="giveOpen && c" :customer-id="String(c._id)" :customer-name="c.name" @close="giveOpen = false" @done="onGiven" />
 
     <!-- ADMIN: opening / adjust utang -->
     <AppModal v-if="adjOpen" title="Opening / Adjust ng Utang" icon="bi-journal-plus" @close="adjOpen = false">

@@ -23,6 +23,7 @@ export const STAFF_MENUS = [
   { key: "customers", path: "/follow-up", icon: "bi-telephone-outbound", label: "Follow-up" },
   { key: "customers", path: "/deposits", icon: "bi-safe", label: "Deposits" },
   { key: "customers", path: "/installments", icon: "bi-calendar2-check", label: "Hulugan", needsInstallment: true },
+  { key: "customers", path: "/giveaways", icon: "bi-gift", label: "Giveaways", needsGiveaway: true },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory" },
   { key: "inventory", path: "/safety", icon: "bi-shield-check", label: "Safety Log" },
   { key: "customers", path: "/delivery-map", icon: "bi-map", label: "Delivery Map", rider: true },

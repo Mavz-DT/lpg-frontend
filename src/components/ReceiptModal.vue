@@ -2,6 +2,7 @@
 import { ref, computed } from "vue";
 import AppModal from "./AppModal.vue";
 import CashDrawerButton from "./CashDrawerButton.vue";
+import GiveawayModal from "./GiveawayModal.vue";
 import { useAuthStore } from "../stores/auth.js";
 import {
   receiptRows, totalRows, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
@@ -26,6 +27,13 @@ const cashy = computed(() => props.sale.status === "ACTIVE" && (props.sale.payme
 const when = computed(() =>
   new Date(props.sale.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })
 );
+
+// Giveaway kasabay ng benta (Settings → Giveaways; may customer lang)
+const customerId = computed(() => (props.sale.customer && typeof props.sale.customer === "object" ? props.sale.customer._id : props.sale.customer) || "");
+const canGive = computed(() => !!auth.settings.enableGiveaways && !!customerId.value && props.sale.status === "ACTIVE");
+const giveOpen = ref(false);
+const givenNow = ref([]);
+function onGiven(g) { giveOpen.value = false; givenNow.value.push(`${g.itemName}${g.qty > 1 ? ` ×${g.qty}` : ""}`); }
 
 function setWidth(w) { width.value = w; setPrinterWidth(w); }
 const printRawBT = () => printViaRawBT(props.sale, auth.tenant, width.value);
@@ -82,6 +90,7 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
         <button v-if="canVoid && sale.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm" @click="emit('void', sale)">
           <i class="bi bi-x-octagon me-1"></i>Void
         </button>
+        <button v-if="canGive" class="btn btn-outline-success btn-sm" @click="giveOpen = true"><i class="bi bi-gift me-1"></i>+ Giveaway</button>
         <CashDrawerButton up :reason="`Benta ${saleNoLabel(sale.saleNo)}`" :btn-class="cashy ? 'btn-dark' : 'btn-outline-dark'" />
       </div>
       <button class="btn btn-outline-primary btn-sm" :class="{ 'order-first': android }" @click="printRawBT">
@@ -90,7 +99,9 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
       <button class="btn btn-outline-primary btn-sm" @click="printUsb"><i class="bi bi-printer me-1"></i>USB / System</button>
       <button v-if="primaryLabel" class="btn btn-primary btn-sm fw-semibold" @click="emit('primary')">{{ primaryLabel }}</button>
     </template>
+    <div v-if="givenNow.length" class="alert alert-success py-1 px-2 small mt-2 mb-0"><i class="bi bi-gift me-1"></i>Naibigay: {{ givenNow.join(", ") }}</div>
   </AppModal>
+  <GiveawayModal v-if="giveOpen" :customer-id="String(customerId)" :customer-name="sale.customerName" :sale-id="sale._id" :sale-no="sale.saleNo" @close="giveOpen = false" @done="onGiven" />
 </template>
 
 <style scoped>

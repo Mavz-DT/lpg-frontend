@@ -47,6 +47,7 @@ export const useAuthStore = defineStore("auth", () => {
     if (billingLocked.value) return menu.key === "billing" && isAdmin.value;
     if (menu.needsDelivery && !settings.value.enableDelivery) return false;
     if (menu.needsInstallment && !user.value?.settings?.enableInstallment) return false;
+    if (menu.needsGiveaway && !user.value?.settings?.enableGiveaways) return false;
     if (menu.needsEmployee && !user.value?.hasEmployee) return false;
     // RIDER: ang mga menu na para sa rider lang
     if (isRider.value) return !!menu.rider;
