@@ -16,6 +16,8 @@ import { businessDay } from "../../utils/phTime.js";
 import { fmtBizDay } from "../../utils/tracking.js";
 import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
 import { dueError, duePayload, fmtDueDay, dueWhen } from "../../utils/utangDue.js";
+import { offline, cachedProducts, queueSale, push as pushOffline, isNetworkError } from "../../offline/sync.js";
+import { offlineQuote, offlinePayment, OfflineError } from "../../offline/quote.js";
 
 const auth = useAuthStore();
 const settings = computed(() => auth.settings || {});
@@ -35,6 +37,8 @@ function setSaleDay(v) {
 }
 const products = ref([]);
 const loadErr = ref("");
+// ===== Offline mode: walang internet → kuwenta sa device, benta sa outbox (ipapadala mamaya) =====
+const isOffline = computed(() => !offline.online);
 
 const LINE_META = {
   // Refill = empty ng customer → full namin, PAREHONG brand. Swap = IBANG brand ang empty ng customer.
@@ -136,6 +140,7 @@ function typesFor(l) {
   if (!p || emptyOptions(l).length) t.push("SWAP"); // kailangan may ibang brand na parehong size
   if (!p || p.newSetPrice > 0) t.push("NEW_SET");
   if (form.customer) t.push("BORROW");
+  if (isOffline.value) return t; // Return at Hulugan: kailangan ng internet
   if (settings.value.enableInstallment && form.customer && (!p || p.newSetPrice > 0)) t.push("INSTALLMENT");
   if (form.customer && (!p || heldOf(p._id) > 0)) t.push("RETURN");
   return t;
@@ -287,23 +292,38 @@ const ready = computed(() => {
   return filled.length > 0 && filled.every((l) => Number(l.qty) >= 1 && (l.lineType !== "SWAP" || l.emptyProductId));
 });
 
+// Offline: hindi pwede ang delivery at backdate
+watch(isOffline, (off) => {
+  if (!off) return;
+  if (form.delivery.enabled) toggleDelivery();
+  setSaleDay(todayDay.value);
+  form.lines.forEach((l) => { if (["RETURN", "INSTALLMENT"].includes(l.lineType)) onProductOrType(l); });
+});
+const localQuote = () => offlineQuote(baseBody(), { products: products.value, settings: settings.value, customer: form.customer });
+
 watch(
-  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled, saleDay.value],
+  () => [form.lines, form.customer?._id, form.discount, form.discountReason, form.deliveryFee, form.delivery.enabled, saleDay.value, isOffline.value],
   () => {
     clearTimeout(qTimer);
     if (!ready.value) { quote.value = null; quoteErr.value = ""; return; }
     qTimer = setTimeout(async () => {
       const my = ++qSeq;
       quoting.value = true;
+      const local = () => {
+        try { quote.value = localQuote(); quoteErr.value = ""; } catch (e) { quote.value = null; quoteErr.value = e.message; }
+      };
       try {
+        if (isOffline.value) { local(); return; }
         const { data } = await api.post("/sales/quote", { ...baseBody(), paymentMode: "PAID" });
-        if (my === qSeq) { quote.value = data; quoteErr.value = ""; }
+        if (my === qSeq) { quote.value = data; quoteErr.value = ""; offline.online = true; }
       } catch (e) {
-        if (my === qSeq) { quote.value = null; quoteErr.value = errMsg(e); }
+        if (my !== qSeq) return;
+        if (isNetworkError(e)) { offline.online = false; local(); }
+        else { quote.value = null; quoteErr.value = errMsg(e); }
       } finally {
         if (my === qSeq) quoting.value = false;
       }
-    }, 350);
+    }, isOffline.value ? 50 : 350);
   },
   { deep: true }
 );
@@ -321,7 +341,7 @@ const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !==
 const canCredit = computed(() => settings.value.enableCredit && !!form.customer && !hasInstallment.value);
 // Due dates: kapag Utang/Partial at may magiging utang
 const dueRows = ref([]);
-const showDue = computed(() => canCredit.value && ["CREDIT", "PARTIAL"].includes(form.paymentMode) && utangNow.value > 0);
+const showDue = computed(() => !isOffline.value && canCredit.value && ["CREDIT", "PARTIAL"].includes(form.paymentMode) && utangNow.value > 0);
 const dueErr = computed(() => (showDue.value && dueRows.value.length ? dueError(dueRows.value, utangNow.value, saleDay.value) : ""));
 watch(hasInstallment, (on) => { if (on) form.paymentMode = "PAID"; });
 watch(canCredit, (ok) => { if (!ok && form.paymentMode !== "COD") form.paymentMode = "PAID"; });
@@ -359,13 +379,45 @@ async function save() {
         scheduledAt: form.delivery.scheduledAt ? new Date(form.delivery.scheduledAt).toISOString() : undefined,
       } } : {}),
     };
-    const { data } = await api.post("/sales", body);
-    receipt.value = data;
+    if (isOffline.value) { await saveOffline(body); return; }
+    try {
+      const { data } = await api.post("/sales", body);
+      receipt.value = data;
+      offline.online = true;
+    } catch (e) {
+      // Walang sagot (nawala ang internet) → sa outbox; ligtas kahit umabot pala sa server (clientId)
+      if (isNetworkError(e)) { offline.online = false; await saveOffline(body); return; }
+      throw e;
+    }
   } catch (e) {
-    saveErr.value = errMsg(e, "Hindi ma-save ang benta.");
+    saveErr.value = e instanceof OfflineError ? e.message : errMsg(e, "Hindi ma-save ang benta.");
   } finally {
     saving.value = false;
   }
+}
+
+// Offline: kuwenta sa device → outbox → resibong may tatak na OFFLINE (wala pang numero)
+async function saveOffline(body) {
+  const at = new Date();
+  const q = offlineQuote(body, { products: products.value, settings: settings.value, customer: form.customer, at });
+  const pay = offlinePayment(q, {
+    paymentMode: body.paymentMode, amountPaid: body.amountPaid, cashTendered: body.cashTendered,
+    settings: settings.value, customer: form.customer,
+  });
+  const sendBody = { ...body, offlineAt: at.toISOString() };
+  delete sendBody.saleDay;
+  delete sendBody.dueSchedule;
+  delete sendBody.delivery;
+  await queueSale(auth, { clientId: body.clientId, body: sendBody, summary: {
+    at: at.toISOString(), customerName: form.customer?.name || "Walk-in", amountDue: q.amountDue,
+    items: q.lines.map((l) => `${l.qty}× ${l.brand} ${l.size}`).join(", "),
+  } });
+  receipt.value = {
+    ...q, ...pay, saleNo: null, offline: true, status: "ACTIVE", saleDate: at.toISOString(),
+    createdByName: auth.username, customer: form.customer?._id || null, customerName: form.customer?.name || "Walk-in",
+    paymentMethod: body.paymentMethod, paymentRefNo: body.paymentRefNo, dueSchedule: [],
+  };
+  pushOffline(auth).catch(() => {}); // baka may internet na pala
 }
 
 function reset() {
@@ -385,9 +437,18 @@ function reset() {
 }
 
 async function loadProducts() {
+  loadErr.value = "";
   try {
+    if (isOffline.value) throw Object.assign(new Error("offline"), { offline: true });
     products.value = (await api.get("/products")).data;
   } catch (e) {
+    if (e.offline || isNetworkError(e)) {
+      offline.online = false;
+      const cached = await cachedProducts(auth).catch(() => null);
+      if (cached) { products.value = cached.filter((p) => p.active !== false); return; }
+      loadErr.value = "Walang internet at wala pang kopya ng mga produkto sa device na ito. Buksan muna ang POS habang may internet.";
+      return;
+    }
     loadErr.value = errMsg(e);
   }
 }
@@ -477,7 +538,7 @@ onMounted(async () => {
         </div>
       </div>
       <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-        <div v-if="auth.isAdmin" class="d-flex align-items-center gap-1" title="ADMIN: pwedeng i-backdate hanggang 31 araw">
+        <div v-if="auth.isAdmin && !isOffline" class="d-flex align-items-center gap-1" title="ADMIN: pwedeng i-backdate hanggang 31 araw">
           <label for="pos-sale-day" class="small fw-semibold text-muted text-nowrap mb-0"><i class="bi bi-calendar-event me-1"></i>Petsa ng benta</label>
           <input id="pos-sale-day" type="date" class="form-control form-control-sm" :class="{ 'border-warning bg-warning-subtle fw-semibold': isBackdated }"
             style="width: 150px" :min="minDay" :max="todayDay" :value="saleDay" @change="setSaleDay($event.target.value)" />
@@ -495,6 +556,13 @@ onMounted(async () => {
     <div v-if="isBackdated" class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
       <span><i class="bi bi-calendar-event me-2"></i><b>Backdated:</b> itatala ang benta sa <b>{{ fmtBizDay(saleDay, true) }}</b> (presyo, kaha, at reports ng araw na iyon). May tatak itong "Backdated" sa Audit.</span>
       <button type="button" class="btn btn-sm btn-outline-dark" @click="setSaleDay(todayDay)">Ibalik sa ngayon</button>
+    </div>
+
+    <!-- Offline -->
+    <div v-if="isOffline" class="alert alert-warning d-flex align-items-start py-2 small shadow-sm" role="status">
+      <i class="bi bi-wifi-off me-2 fs-5"></i>
+      <div><b>Offline.</b> Gumagana pa rin ang POS: ise-save sa device ang benta at kusang ipapadala pagbalik ng internet<span v-if="offline.pending"> ({{ offline.pending }} naghihintay)</span>.
+        Refill, Swap, New Set, Borrow at Accessories lang muna; hindi pa pwede ang Return, Hulugan, Delivery at bagong customer.</div>
     </div>
 
     <!-- Alerts -->
@@ -545,7 +613,7 @@ onMounted(async () => {
         </div>
 
         <!-- Delivery Card -->
-        <div v-if="settings.enableDelivery" class="card border shadow-sm mb-3 rounded-3" :class="form.delivery.enabled ? 'border-primary' : ''">
+        <div v-if="settings.enableDelivery && !isOffline" class="card border shadow-sm mb-3 rounded-3" :class="form.delivery.enabled ? 'border-primary' : ''">
           <div class="card-body p-3">
             <div class="d-flex align-items-center justify-content-between">
               <div class="form-check form-switch mb-0">

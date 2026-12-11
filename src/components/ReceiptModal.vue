@@ -30,7 +30,7 @@ const when = computed(() =>
 
 // Giveaway kasabay ng benta (Settings → Giveaways; may customer lang)
 const customerId = computed(() => (props.sale.customer && typeof props.sale.customer === "object" ? props.sale.customer._id : props.sale.customer) || "");
-const canGive = computed(() => !!auth.settings.enableGiveaways && !!customerId.value && props.sale.status === "ACTIVE");
+const canGive = computed(() => !!auth.settings.enableGiveaways && !!customerId.value && props.sale.status === "ACTIVE" && !props.sale.offline);
 const giveOpen = ref(false);
 const givenNow = ref([]);
 function onGiven(g) { giveOpen.value = false; givenNow.value.push(`${g.itemName}${g.qty > 1 ? ` ×${g.qty}` : ""}`); }
@@ -68,6 +68,8 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
       </template>
       <div class="mt-2 small">
         <span class="badge" :class="sale.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[sale.paymentStatus] }}</span>
+        <span v-if="sale.offline && !sale.saleNo" class="badge text-bg-secondary ms-1" title="Naka-save sa device; ipapadala pagbalik ng internet"><i class="bi bi-wifi-off me-1"></i>Offline — ipapadala pa</span>
+        <span v-else-if="sale.offline" class="badge text-bg-light border ms-1"><i class="bi bi-wifi-off me-1"></i>Ginawa offline</span>
         <span v-if="sale.stockCorrected" class="badge text-bg-warning ms-1">Nabenta nang kulang ang stock</span>
         <span v-if="sale.backdated" class="badge text-bg-warning ms-1" :title="sale.encodedAt ? `In-encode noong ${new Date(sale.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''"><i class="bi bi-calendar-event me-1"></i>Backdated</span>
         <span v-if="sale.lines.some((l) => l.priceOverridden)" class="badge text-bg-light border ms-1">May binagong presyo</span>

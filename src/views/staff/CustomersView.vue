@@ -10,6 +10,7 @@ import { formatPeso } from "../../composables/useMoney.js";
 const router = useRouter();
 const q = ref("");
 const filter = ref("all");
+const type = ref(""); // uri ng customer ("" = lahat, "__none__" = walang uri)
 const sort = ref("name");
 const page = ref(1);
 const data = ref(null);
@@ -21,7 +22,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    data.value = (await api.get("/customers", { params: { q: q.value, filter: filter.value, sort: sort.value, page: page.value } })).data;
+    data.value = (await api.get("/customers", { params: { q: q.value, filter: filter.value, type: type.value || undefined, sort: sort.value, page: page.value } })).data;
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -29,7 +30,7 @@ async function load() {
   }
 }
 watch(q, () => { clearTimeout(timer); timer = setTimeout(() => { page.value = 1; load(); }, 300); });
-watch([filter, sort], () => { page.value = 1; load(); });
+watch([filter, type, sort], () => { page.value = 1; load(); });
 const go = (p) => { page.value = p; load(); };
 
 const heldText = (c) => (c.cylindersHeld || []).map((h) => `${h.brand} ${h.size} ×${h.qty}`).join(", ");
@@ -122,6 +123,11 @@ onMounted(load);
             <option value="held">May hawak na cylinder</option>
             <option value="inactive">Inactive</option>
           </select>
+          <select v-model="type" class="form-select form-select-sm" style="width: auto;" aria-label="Uri ng customer">
+            <option value="">Lahat ng uri</option>
+            <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
+            <option value="__none__">Walang uri</option>
+          </select>
           <select v-model="sort" class="form-select form-select-sm" style="width: auto;">
             <option value="name">A–Z</option>
             <option value="balance">Pinakamalaking utang</option>
@@ -134,7 +140,7 @@ onMounted(load);
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
             <thead class="table-light">
-              <tr><th>Customer</th><th class="text-end">Utang</th><th class="text-end">Deposit</th><th>Hawak</th><th>Huling benta</th></tr>
+              <tr><th>Customer</th><th>Uri</th><th class="text-end">Utang</th><th class="text-end">Deposit</th><th>Hawak</th><th>Huling benta</th></tr>
             </thead>
             <tbody>
               <tr v-for="c in data.rows" :key="c._id" role="button" @click="router.push(`/customers/${c._id}`)">
@@ -142,6 +148,7 @@ onMounted(load);
                   <div class="fw-semibold">{{ c.name }}</div>
                   <div class="text-muted" style="font-size: 0.7rem;">{{ c.contactNumber || "—" }}</div>
                 </td>
+                <td><span v-if="c.customerType" class="badge text-bg-info-subtle text-info-emphasis border border-info-subtle">{{ c.customerType }}</span><span v-else class="text-muted">—</span></td>
                 <td class="text-end fw-semibold" :class="c.balance > 0 ? 'text-danger' : 'text-muted'">{{ formatPeso(c.balance) }}</td>
                 <td class="text-end">{{ c.depositHeld > 0 ? formatPeso(c.depositHeld) : "—" }}</td>
                 <td>{{ heldText(c) || "—" }}</td>

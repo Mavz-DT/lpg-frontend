@@ -21,7 +21,8 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent || "");
 const money = (n) => Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = (d) =>
   new Date(d).toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
-export const saleNoLabel = (n) => `#${String(n).padStart(6, "0")}`;
+// Offline na benta: wala pang numero hanggang maipadala sa server
+export const saleNoLabel = (n) => (n ? `#${String(n).padStart(6, "0")}` : "OFFLINE");
 
 // Mga row ng resibo (iisang pinagkukunan para sa ESC/POS at HTML)
 export function receiptRows(sale) {

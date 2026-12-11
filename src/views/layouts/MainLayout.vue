@@ -7,6 +7,8 @@ import BranchSwitcher from "../../components/BranchSwitcher.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import HelpCenter from "../../components/HelpCenter.vue";
 import { helpOpen, toggleHelp } from "../../composables/useHelp.js";
+import OfflineStatus from "../../components/OfflineStatus.vue";
+import { offline, startOfflineSync } from "../../offline/sync.js";
 import InstallGuide from "../../components/InstallGuide.vue";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
@@ -31,12 +33,17 @@ function backToSuperAdmin() {
 
 async function logout() {
   if (auth.impersonating) return backToSuperAdmin();
+  if (offline.pending && !confirm(`May ${offline.pending} offline na benta na hindi pa naipapadala. Mananatili ito sa device at ipapadala kapag nag-login ulit ka rito. Mag-logout pa rin?`)) return;
   await auth.logout("LOGOUT");
   window.location.href = "/login";
 }
 
 // I-refresh ang user/tenant/settings (hal. binago ng admin ang enabledMenus)
-onMounted(() => { auth.refreshMe().catch(() => {}); });
+onMounted(() => {
+  auth.refreshMe().catch(() => {});
+  // Offline mode ng POS: kopya ng products/customers + pagpapadala ng offline na benta
+  if (!auth.impersonating && auth.canSeeMenu({ key: "pos" })) startOfflineSync(auth);
+});
 
 // Driver Locator: ang rider ay nagbabahagi ng lokasyon habang may delivery na naka-OUT lang
 const tracking = useRiderTracking();
@@ -59,6 +66,7 @@ const tracking = useRiderTracking();
       </div>
       <div class="ms-auto d-flex align-items-center gap-2">
         <button v-if="canInstall || manualInstall" class="btn btn-sm btn-light" aria-label="Install App" title="Install App" @click="onInstallClick"><i class="bi bi-download"></i></button>
+        <OfflineStatus dark />
         <span class="badge bg-light text-primary d-none d-sm-inline" style="font-size: 0.65rem;">{{ auth.username }} · {{ auth.role }}</span>
         <button class="btn btn-sm" :class="helpOpen ? 'btn-light' : 'btn-outline-light'" aria-label="Tulong" title="Tulong" @click="toggleHelp">
           <i class="bi bi-question-lg"></i>
@@ -114,6 +122,7 @@ const tracking = useRiderTracking();
         </h6>
         <div class="d-flex align-items-center gap-3">
           <button v-if="canInstall || manualInstall" class="btn btn-sm btn-outline-primary" @click="onInstallClick"><i class="bi bi-download me-1"></i>Install App</button>
+          <OfflineStatus />
           <small class="text-muted">{{ today }}</small>
           <button class="btn btn-sm rounded-circle help-btn" :class="helpOpen ? 'btn-primary' : 'btn-outline-primary'" aria-label="Tulong" title="Tulong" @click="toggleHelp">
             <i class="bi bi-question-lg"></i>

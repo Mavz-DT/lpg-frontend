@@ -26,6 +26,15 @@ export const HELP = {
   "/pos": {
     title: "Daily Sales (POS)",
     sections: [
+      { h: "Offline (walang internet)", items: [
+        "Kapag nawala ang internet, may dilaw na \"Offline\" sa itaas at tuloy pa rin ang POS: kinukuwenta sa device ang total at sine-save sa device ang benta.",
+        "Ang resibo ay may tatak na \"Offline — ipapadala pa\" (wala pang numero). Pwedeng i-print.",
+        "Pagbalik ng internet, kusang ipinapadala ang mga benta (makikita ang bilang sa itaas, hal. \"Offline 2\"). Pindutin iyon para makita ang listahan o \"Ipadala ngayon\".",
+        "Ang server ang huling magkukuwenta (presyo sa oras ng benta). Sa Sales Record, may tatak na \"Ginawa offline\".",
+        "Offline: Refill, Swap, New Set, Borrow at Accessories lang; Bayad, Utang o Partial. Hindi pa pwede ang Return, Hulugan, Delivery, backdate, due dates at bagong customer.",
+        "Kailangang mabuksan muna ang app habang may internet (para may kopya ng products at customers sa device). Hanggang 7 araw ang offline na benta.",
+        "Kapag tinanggihan ng server ang isang benta (hal. na-deactivate ang produkto), pula ang bilang sa itaas: buksan para makita ang dahilan.",
+      ] },
       { h: "Mga uri ng benta", items: [
         "REFILL — may dalang empty ang customer at papalitan ng full namin na PAREHONG brand at size (hal. empty Petron 11kg → full Petron 11kg). Gas ang bayad. FULL −1, EMPTY +1.",
         "SWAP — IBANG brand ang empty ng customer (parehong size), at kukuha siya ng full namin na ibang brand (hal. empty Solane 11kg → full Petron 11kg). Piliin ang brand ng empty. Gas + swap fee (default sa Settings; pwedeng palitan). FULL −1 sa ibinigay, EMPTY +1 sa brand ng empty.",
@@ -106,7 +115,8 @@ export const HELP = {
         "ADMIN → Opening / adjust ng utang: utang na galing sa kuwaderno (bago ang system). + = dagdag, − = bawas.",
         "ADMIN → Opening na hawak na cylinder: pahiram na tangke bago ang system — ilagay ang dami at deposit na naibayad (0 kung libre).",
         "ADMIN → Opening na hulugan: hulugan na nasimulan bago ang system — ilagay ang tangke, kabuuang presyo, nabayaran na, natitirang buwan at susunod na due date. Hindi ito papasok sa benta o kaha ngayon; ang mga susunod na hulog lang.",
-        "Uri ng customer (Residential, Restaurant, Bakery…): ilagay sa Edit. Ang listahan ng uri ay nasa Settings.",
+        "Uri ng customer (Residential, Restaurant, Bakery…): ilagay sa Edit. Ang listahan ng uri ay nasa Settings. Makikita ito sa column na \"Uri\" ng listahan at sa POS pagkapili ng customer.",
+        "I-filter ayon sa uri: piliin sa \"Lahat ng uri\" (hal. Restaurant), o \"Walang uri\" para makita ang mga wala pang nakalagay.",
         "Konsumo: gaano kadalas umorder, ilang tangke, at kailan ang susunod (huling 3 order). May card din ng hulugang tangke kung mayroon.",
         "Due dates ng utang: card kada benta na may due dates — natitira, Overdue / Due ngayon / Paparating / Bayad na. Ang bayad ay FIFO (pinakamatandang utang muna, saka unang due date).",
         "ADMIN → I-edit sa card: palitan ang petsa o halaga, o \"Wala\" para tanggalin. Nakatala kung sino at kailan nag-edit.",

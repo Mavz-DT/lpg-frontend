@@ -4,6 +4,7 @@ import { useAuthStore } from "../stores/auth.js";
 import api, { errMsg } from "../services/api.js";
 import AppModal from "./AppModal.vue";
 import { formatPeso } from "../composables/useMoney.js";
+import { offline, searchCachedCustomers, isNetworkError } from "../offline/sync.js";
 
 // Customer autocomplete + mabilisang pagdagdag. v-model = customer object o null (walk-in)
 const props = defineProps({ modelValue: { type: Object, default: null } });
@@ -22,10 +23,18 @@ watch(q, (v) => {
   timer = setTimeout(async () => {
     const my = ++seq;
     searching.value = true;
+    // Offline: hanap sa kopya ng customers sa device
+    const local = async () => {
+      const data = await searchCachedCustomers(auth, v.trim()).catch(() => []);
+      if (my === seq) { results.value = data; open.value = true; }
+    };
     try {
+      if (!offline.online) { await local(); return; }
       const { data } = await api.get("/customers/search", { params: { q: v.trim() } });
       if (my === seq) { results.value = data; open.value = true; }
-    } catch { /* ok */ } finally {
+    } catch (e) {
+      if (isNetworkError(e)) { offline.online = false; await local(); }
+    } finally {
       if (my === seq) searching.value = false;
     }
   }, 250);
@@ -85,7 +94,9 @@ async function useExisting() {
     <div v-if="modelValue" class="border rounded-3 p-2 bg-white d-flex align-items-start gap-2">
       <i class="bi bi-person-circle fs-4 text-primary"></i>
       <div class="flex-grow-1 min-w-0">
-        <div class="fw-semibold text-truncate">{{ modelValue.name }}</div>
+        <div class="fw-semibold text-truncate">{{ modelValue.name }}
+          <span v-if="modelValue.customerType" class="badge text-bg-info-subtle text-info-emphasis border border-info-subtle fw-normal ms-1"><i class="bi bi-tag me-1"></i>{{ modelValue.customerType }}</span>
+        </div>
         <div class="small text-muted">{{ modelValue.contactNumber || "—" }}</div>
         <div class="d-flex flex-wrap gap-1 mt-1">
           <span class="badge" :class="modelValue.balance > 0 ? 'text-bg-danger' : 'text-bg-light border'">
@@ -104,18 +115,19 @@ async function useExisting() {
         <span class="input-group-text"><i class="bi bi-search"></i></span>
         <input v-model="q" type="text" class="form-control" placeholder="Customer (pangalan o numero) — blangko = Walk-in"
           autocomplete="off" @focus="open = !!results.length" @blur="hide" />
-        <button class="btn btn-outline-primary" type="button" aria-label="Bagong customer" title="Bagong customer" @click="openAdd"><i class="bi bi-person-plus"></i></button>
+        <button class="btn btn-outline-primary" type="button" aria-label="Bagong customer" :title="offline.online ? 'Bagong customer' : 'Kailangan ng internet para magdagdag ng customer'" :disabled="!offline.online" @click="openAdd"><i class="bi bi-person-plus"></i></button>
       </div>
       <div v-if="open && q.trim()" class="position-absolute w-100 bg-white border rounded-3 shadow-sm mt-1 overflow-hidden" style="z-index: 20;">
         <div v-if="searching && !results.length" class="px-3 py-2 small text-muted">Hinahanap…</div>
         <button v-for="c in results" :key="c._id" type="button" class="dropdown-item px-3 py-2 border-bottom" @mousedown.prevent="pick(c)">
-          <div class="fw-semibold small">{{ c.name }} <span class="text-muted fw-normal">{{ c.contactNumber }}</span></div>
+          <div class="fw-semibold small">{{ c.name }} <span class="text-muted fw-normal">{{ c.contactNumber }}</span>
+            <span v-if="c.customerType" class="badge text-bg-info-subtle text-info-emphasis border border-info-subtle fw-normal ms-1">{{ c.customerType }}</span></div>
           <div class="text-muted" style="font-size: 0.7rem;">
             <span v-if="c.balance > 0" class="text-danger">Utang {{ formatPeso(c.balance) }} · </span>
             <span v-if="heldText(c)">Hawak: {{ heldText(c) }}</span>
           </div>
         </button>
-        <button type="button" class="dropdown-item px-3 py-2 small text-primary" @mousedown.prevent="openAdd">
+        <button v-if="offline.online" type="button" class="dropdown-item px-3 py-2 small text-primary" @mousedown.prevent="openAdd">
           <i class="bi bi-person-plus me-1"></i>Bagong customer “{{ q.trim() }}”
         </button>
       </div>
