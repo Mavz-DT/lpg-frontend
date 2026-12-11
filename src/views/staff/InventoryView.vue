@@ -34,6 +34,9 @@ const MOVE_LABEL = {
   INSTALLMENT_REOPEN: { label: "Hulugan: binuksan ulit", cls: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" },
   INSTALLMENT_REPOSSESS: { label: "Hulugan: binawi", cls: "bg-dark text-white" },
   OPENING_LOAN: { label: "Opening (hiniram)", cls: "bg-light text-dark border" },
+  TRANSFER_OUT: { label: "Lipat palabas (branch)", cls: "bg-info-subtle text-info-emphasis border border-info-subtle" },
+  TRANSFER_IN: { label: "Lipat papasok (branch)", cls: "bg-success-subtle text-success border border-success-subtle" },
+  TRANSFER_VOID: { label: "Void ng lipat", cls: "bg-danger-subtle text-danger border border-danger-subtle" },
 };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const isAcc = (r) => r?.kind === "ACCESSORY";

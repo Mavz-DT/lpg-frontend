@@ -37,7 +37,8 @@ async function load() {
   error.value = "";
   try {
     info.value = (await api.get("/billing")).data;
-    if (!form.amount && info.value.monthlyFee) form.amount = info.value.monthlyFee;
+    const due = info.value.branchBilling?.amountDue ?? info.value.monthlyFee;
+    if (!form.amount && due) form.amount = due;
     // Na-verify na ang bayad habang nakabukas ang page → buksan ulit ang app
     if (!info.value.locked && auth.billingLocked) auth.setBillingLocked(false);
   } catch (e) {
@@ -115,8 +116,18 @@ onMounted(load);
             </div>
             <div class="col-6 col-md-3">
               <div class="text-muted small">Buwanang bayad</div>
-              <div class="fw-bold fs-5 text-primary">{{ info.monthlyFee ? formatPeso(info.monthlyFee) : "—" }}</div>
+              <div class="fw-bold fs-5 text-primary">{{ (info.branchBilling?.amountDue ?? info.monthlyFee) ? formatPeso(info.branchBilling?.amountDue ?? info.monthlyFee) : "—" }}</div>
             </div>
+          </div>
+          <!-- Multi-branch: hati ng bayad -->
+          <div v-if="info.branchBilling" class="border-top mt-3 pt-2 small">
+            <div v-if="info.isBranch" class="text-muted mb-1"><i class="bi bi-diagram-3 me-1"></i>Iisang bayarin ito ng <b>{{ info.mainName }}</b> at lahat ng branch nito.</div>
+            <div class="d-flex justify-content-between" style="max-width: 28rem;"><span>Monthly fee (main)</span><span>{{ formatPeso(info.branchBilling.monthlyFee) }}</span></div>
+            <div class="d-flex justify-content-between" style="max-width: 28rem;">
+              <span>Branch fee × {{ info.branchBilling.billedCount }}<template v-if="info.branchBilling.branchFee !== null"> ({{ formatPeso(info.branchBilling.branchFee) }} kada branch)</template></span>
+              <span>{{ formatPeso(info.branchBilling.branchTotal) }}</span>
+            </div>
+            <div v-for="b in info.branchBilling.branches.filter((x) => x.inTrial)" :key="b.id" class="text-muted">{{ b.businessName }}: libre pa (trial hanggang {{ b.trialEndDate }})</div>
           </div>
         </div>
       </div>

@@ -274,9 +274,9 @@ async function delAnn(a) {
 }
 
 // ===================== Billing & Payments =====================
-const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", defaultFees: { rdt: 0, fredren: 500 } });
+const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", defaultFees: { rdt: 0, fredren: 500 }, defaultBranchFees: { rdt: 150, fredren: null } });
 const billingSaving = ref(false);
-const feeForm = reactive({ tenantId: "", monthlyFee: "" });
+const feeForm = reactive({ tenantId: "", monthlyFee: "", branchFee: "" });
 const payments = ref([]);
 const paymentsPending = ref(0);
 const paymentFilter = ref("");
@@ -290,11 +290,12 @@ async function saveBillingSettings() {
 function pickFeeTenant() {
   const t = tenants.value.find((x) => x._id === feeForm.tenantId);
   feeForm.monthlyFee = t ? t.monthlyFee || "" : "";
+  feeForm.branchFee = t && t.branchFee !== null && t.branchFee !== undefined ? t.branchFee : "";
 }
 async function saveMonthlyFee() {
   if (!feeForm.tenantId) return;
   try {
-    await api.patch(`/superadmin/tenants/${feeForm.tenantId}`, { monthlyFee: feeForm.monthlyFee || 0 });
+    await api.patch(`/superadmin/tenants/${feeForm.tenantId}`, { monthlyFee: feeForm.monthlyFee || 0, branchFee: feeForm.branchFee === "" ? null : feeForm.branchFee });
     notify("Na-save ang monthly fee.");
     await fetchTenants();
   } catch (e) { fail(e); }
@@ -391,6 +392,36 @@ async function enablePushNotifications() {
   } catch (e) { error.value = e.response ? errMsg(e) : e.message; }
 }
 
+// ===================== Multi-branch: mga hiling na branch =====================
+const branchReqs = ref([]);
+const branchPending = ref(0);
+const branchFilter = ref("PENDING");
+const branchTrialDefault = ref(30);
+const trialDays = reactive({});
+async function fetchBranchRequests() {
+  try {
+    const { data } = await api.get("/superadmin/branch-requests", { params: { status: branchFilter.value || undefined } });
+    branchReqs.value = data.rows;
+    branchPending.value = data.pending;
+    branchTrialDefault.value = data.defaultTrialDays;
+    for (const r of data.rows) if (trialDays[r._id] === undefined) trialDays[r._id] = data.defaultTrialDays;
+  } catch (e) { fail(e); }
+}
+async function approveBranch(r) {
+  const days = Number(trialDays[r._id] ?? branchTrialDefault.value);
+  if (!confirm(`I-approve ang branch na "${r.businessName}" (${r.slug}) ng ${r.mainName}?\n\nTrial: ${days} araw. Pagkatapos, may branch fee na idadagdag sa bayarin ng main.`)) return;
+  try {
+    await api.post(`/superadmin/branch-requests/${r._id}/approve`, { trialDays: days });
+    notify(`Naaprubahan ang ${r.businessName}.`);
+    await Promise.all([fetchBranchRequests(), fetchTenants()]);
+  } catch (e) { fail(e); }
+}
+async function rejectBranch(r) {
+  const reason = prompt(`Dahilan ng hindi pag-apruba sa "${r.businessName}"? (makikita ng tenant)`, "");
+  if (!reason) return;
+  try { await api.post(`/superadmin/branch-requests/${r._id}/reject`, { reason }); notify("Na-reject ang hiling."); await fetchBranchRequests(); } catch (e) { fail(e); }
+}
+
 // ===================== Init =====================
 let onlineTimer = null;
 onMounted(async () => {
@@ -399,6 +430,7 @@ onMounted(async () => {
   loadAnns();
   fetchBillingSettings();
   fetchPayments();
+  fetchBranchRequests();
   fetchActivityLogs();
   loadMon();
   checkPush();
@@ -427,6 +459,8 @@ onUnmounted(() => clearInterval(onlineTimer));
           <a href="#announcements-section" class="nav-link-jump" @click.prevent="jump('announcements-section')"><i class="bi bi-megaphone me-1"></i>Announcements</a>
           <span class="nav-divider">|</span>
           <a href="#billing-section" class="nav-link-jump" @click.prevent="jump('billing-section')"><i class="bi bi-cash-coin me-1"></i>Billing</a>
+          <span class="nav-divider">|</span>
+          <a href="#branches-section" class="nav-link-jump" @click.prevent="jump('branches-section')"><i class="bi bi-diagram-3 me-1"></i>Branches<span v-if="branchPending" class="badge bg-warning text-dark ms-1">{{ branchPending }}</span></a>
           <span class="nav-divider">|</span>
           <a href="#activity-logs-section" class="nav-link-jump" @click.prevent="jump('activity-logs-section')"><i class="bi bi-journal-text me-1"></i>Logs</a>
           <span class="nav-divider">|</span>
@@ -552,6 +586,8 @@ onUnmounted(() => clearInterval(onlineTimer));
                     {{ t.businessName }}
                     <span v-if="hasPending(t._id)" class="badge bg-warning text-dark ms-1" style="font-size: 0.55rem;" title="May hindi pa na-a-apply na pagbabago">●</span>
                     <div class="text-muted fw-normal text-truncate" style="font-size: 0.68rem;">{{ t.ownerName || "" }}</div>
+                    <div v-if="t.parentName" class="fw-normal" style="font-size: 0.65rem;"><span class="badge bg-primary-subtle text-primary-emphasis">Branch ng {{ t.parentName }}</span></div>
+                    <div v-else-if="t.branchCount" class="fw-normal" style="font-size: 0.65rem;"><span class="badge bg-primary">{{ t.branchCount }} branch</span></div>
                   </td>
                   <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}
                     <div><span class="badge" :class="{ rdt: 'bg-light text-secondary border', fredren: 'bg-info text-dark', both: 'bg-success' }[t.hub || 'rdt']" style="font-size: 0.6rem;">{{ TENANT_HUB_LABELS[t.hub || "rdt"] }}</span></div>
@@ -645,6 +681,57 @@ onUnmounted(() => clearInterval(onlineTimer));
         </div>
       </div>
 
+      <!-- Multi-branch: mga hiling na branch -->
+      <div id="branches-section" class="card shadow-sm border-0 rounded-4 mt-4">
+        <div class="card-header bg-dark text-white rounded-top-4 py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <span><i class="bi bi-diagram-3 me-2"></i>Mga hiling na branch</span>
+          <div class="d-flex align-items-center gap-2">
+            <span v-if="branchPending" class="badge bg-warning text-dark">{{ branchPending }} naghihintay</span>
+            <select v-model="branchFilter" class="form-select form-select-sm" style="width: auto;" aria-label="Status ng hiling" @change="fetchBranchRequests">
+              <option value="PENDING">Naghihintay</option><option value="APPROVED">Naaprubahan</option><option value="REJECTED">Na-reject</option><option value="CANCELLED">Kinansela</option><option value="">Lahat</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div v-if="!branchReqs.length" class="text-muted small text-center py-3">Walang hiling.</div>
+          <div v-else class="table-responsive">
+            <table class="table table-sm align-middle small mb-0">
+              <thead class="table-light"><tr><th>Main</th><th>Bagong branch</th><th>Address / Contact</th><th>Bayad pagkatapos ng trial</th><th>Petsa</th><th class="text-end">Aksyon</th></tr></thead>
+              <tbody>
+                <tr v-for="r in branchReqs" :key="r._id">
+                  <td class="fw-semibold">{{ r.mainName }}<div class="text-muted fw-normal">{{ r.mainSlug }} · {{ HUB_LABELS[r.hub] || r.hub }}</div></td>
+                  <td>{{ r.businessName }}<div><code>{{ r.slug }}</code></div><div v-if="r.note" class="text-muted">"{{ r.note }}"</div></td>
+                  <td>{{ r.address || "—" }}<div class="text-muted">{{ r.contactNumber }}</div></td>
+                  <td>
+                    <template v-if="r.billing">
+                      {{ formatPeso(r.billing.monthlyFee) }} + {{ r.billing.branchFee === null ? "(walang branch fee)" : formatPeso(r.billing.branchFee) + " × branch" }}
+                      <div class="text-muted">{{ r.billing.branches.length }} branch na ngayon</div>
+                    </template>
+                  </td>
+                  <td class="text-nowrap">{{ new Date(r.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) }}<div class="text-muted">{{ r.requestedByName }}</div></td>
+                  <td class="text-end">
+                    <template v-if="r.status === 'PENDING'">
+                      <div class="input-group input-group-sm justify-content-end mb-1" style="max-width: 11rem; margin-left: auto;">
+                        <span class="input-group-text">Trial</span>
+                        <input v-model.number="trialDays[r._id]" type="number" min="0" max="365" class="form-control" aria-label="Araw ng trial" />
+                        <span class="input-group-text">araw</span>
+                      </div>
+                      <button class="btn btn-success btn-sm py-0 me-1" @click="approveBranch(r)"><i class="bi bi-check-circle me-1"></i>Approve</button>
+                      <button class="btn btn-outline-danger btn-sm py-0" @click="rejectBranch(r)">Reject</button>
+                    </template>
+                    <template v-else>
+                      <span class="badge" :class="{ APPROVED: 'bg-success', REJECTED: 'bg-danger', CANCELLED: 'bg-secondary' }[r.status]">{{ r.status }}</span>
+                      <div v-if="r.reason" class="text-danger">{{ r.reason }}</div>
+                      <div v-if="r.trialDays !== null && r.status === 'APPROVED'" class="text-muted">{{ r.trialDays }} araw na trial</div>
+                    </template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- Billing & Payments Section -->
       <div id="billing-section" class="card shadow-sm border-0 rounded-4 mt-4">
         <div class="card-header bg-dark text-white rounded-top-4 py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -672,6 +759,17 @@ onUnmounted(() => clearInterval(onlineTimer));
             <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
           </div>
 
+          <!-- Default na bayad kada branch (multi-branch) -->
+          <div class="row g-2 align-items-end mb-4 border-top pt-3">
+            <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-diagram-3 me-1"></i>Default na bayad kada branch kada buwan (kada hub)</div>
+              <div class="small text-muted">Idinadagdag sa bayarin ng main para sa bawat branch na tapos na ang trial. Blangko = hindi pa nakatakda (₱0). Pwedeng palitan kada main sa ibaba.</div></div>
+            <div v-for="(lbl, h) in HUB_LABELS" :key="h" class="col-6 col-md-3">
+              <label class="form-label small mb-1" :for="`bfee-${h}`">{{ lbl }} (₱)</label>
+              <input :id="`bfee-${h}`" v-model="billingSettings.defaultBranchFees[h]" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="blangko" />
+            </div>
+            <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
+          </div>
+
           <!-- Set Monthly Fee -->
           <div class="row g-2 align-items-end mb-4 border-top pt-3">
             <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-tag me-1"></i>Set Monthly Fee</div></div>
@@ -682,8 +780,9 @@ onUnmounted(() => clearInterval(onlineTimer));
                 <option v-for="t in tenants" :key="t._id" :value="t._id">{{ t.businessName }}</option>
               </select>
             </div>
-            <div class="col-8 col-md-4"><label class="form-label small mb-1" for="feeA">Monthly Fee (₱)</label><input id="feeA" v-model="feeForm.monthlyFee" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0.00" /></div>
-            <div class="col-4 col-md-3"><button class="btn btn-primary btn-sm w-100" :disabled="!feeForm.tenantId" @click="saveMonthlyFee"><i class="bi bi-save me-1"></i>Save Fee</button></div>
+            <div class="col-6 col-md-2"><label class="form-label small mb-1" for="feeA">Monthly Fee (₱)</label><input id="feeA" v-model="feeForm.monthlyFee" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0.00" /></div>
+            <div class="col-6 col-md-2"><label class="form-label small mb-1" for="feeB">Kada branch (₱)</label><input id="feeB" v-model="feeForm.branchFee" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="default" /></div>
+            <div class="col-12 col-md-3"><button class="btn btn-primary btn-sm w-100" :disabled="!feeForm.tenantId" @click="saveMonthlyFee"><i class="bi bi-save me-1"></i>Save Fee</button></div>
           </div>
 
           <!-- Payments List -->
@@ -1037,7 +1136,7 @@ onUnmounted(() => clearInterval(onlineTimer));
 .nav-link-jump:hover { color: #ffc107 !important; background-color: rgba(255, 193, 7, 0.1); }
 .nav-divider { color: rgba(255, 255, 255, 0.2); font-size: 0.8rem; pointer-events: none; }
 
-#all-accounts-section, #announcements-section, #billing-section, #activity-logs-section, #security-section, #usage-section {
+#all-accounts-section, #announcements-section, #branches-section, #billing-section, #activity-logs-section, #security-section, #usage-section {
   scroll-margin-top: 4.5rem;
 }
 

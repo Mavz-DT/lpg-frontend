@@ -3,6 +3,7 @@ import { ref, watch, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import SidebarNav from "../../components/SidebarNav.vue";
+import BranchSwitcher from "../../components/BranchSwitcher.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import HelpCenter from "../../components/HelpCenter.vue";
 import InstallGuide from "../../components/InstallGuide.vue";
@@ -88,6 +89,7 @@ const tracking = useRiderTracking();
           <i class="bi bi-key me-1"></i>Password
         </button>
       </div>
+      <BranchSwitcher />
       <SidebarNav />
       <div class="p-3 border-top border-primary-subtle">
         <button class="btn btn-outline-light btn-sm w-100" @click="logout">

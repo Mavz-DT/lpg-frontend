@@ -83,6 +83,19 @@ export const useAuthStore = defineStore("auth", () => {
     return data.user;
   };
 
+  // ===== Multi-branch =====
+  // { isBranch, mainName, canSwitch, current, list[] } — null kapag walang branch
+  const branches = computed(() => user.value?.branches || null);
+  // Lumipat sa main o branch: bagong token (iisang login ng ADMIN ng main)
+  const switchBranch = async (tenantId) => {
+    const { data } = await api.post("/branches/switch", { tenantId });
+    // Iisang tao ang main ADMIN at linked user ng branch — huwag nang ulitin ang welcome tour
+    const prev = user.value?.id;
+    if (prev && localStorage.getItem(`lpgTourDone:${prev}`)) localStorage.setItem(`lpgTourDone:${data.user.id}`, "1");
+    setSession(data);
+    return data.user;
+  };
+
   // I-refresh ang user/tenant/settings mula sa server
   const refreshMe = async () => {
     const { data } = await api.get("/auth/me");
@@ -150,7 +163,7 @@ export const useAuthStore = defineStore("auth", () => {
     isAuthenticated, isExpired, role, username, fullName,
     isSuperAdmin, isAdmin, isStaff, isRider,
     enabledMenus, tenant, slug, businessName, settings, billingLocked, setBillingLocked,
-    canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession,
+    canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession, branches, switchBranch,
     impersonating, startImpersonation, stopImpersonation,
   };
 });

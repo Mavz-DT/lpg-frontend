@@ -363,7 +363,45 @@ export const HELP = {
       "Kapag naka-link ang STAFF/RIDER sa isang empleyado (Employees), may \"My Attendance\", \"My Payslips\" at \"My Loans\" siya.",
       "Staff Reminders (ibaba ng page): mag-post ng paalala para sa lahat ng staff at rider; URGENT ay pula at nauuna.",
       "Reset password / i-deactivate: mala-logout agad ang user sa lahat ng device.",
+      "May branch? Hiwalay ang users ng bawat branch — gumawa ng staff habang nakabukas ang branch na iyon (Branch switcher sa sidebar).",
     ] }],
+  },
+  "/branches": {
+    title: "Mga Branch (multi-branch)",
+    sections: [
+      { h: "Paano magdagdag ng branch", items: [
+        "Tab na \"Humiling ng branch\": ilagay ang pangalan, Business ID (para sa login ng staff ng branch), address at contact, tapos \"Ipadala ang hiling\".",
+        "Ang admin ng system ang mag-aapruba. Makakatanggap ka ng notification kapag naaprubahan o hindi.",
+        "Pagka-approve: may libreng trial ang branch, at kinokopya ang Settings at mga produkto (may presyo) ng main. Walang stock — i-receive sa Inventory ng branch.",
+      ] },
+      { h: "Paglipat ng branch", items: [
+        "Gamitin ang \"Branch\" dropdown sa sidebar (o \"Buksan\" sa listahan). Iisang login lang — ang ADMIN ng main ang nakakalipat sa lahat ng branch.",
+        "Hiwalay ang customers, benta, stock, gastos at staff ng bawat branch.",
+        "Ang staff ng branch ay nagla-login gamit ang Business ID ng branch; hindi sila nakakakita ng ibang branch.",
+      ] },
+      { h: "Pinagsamang buod", items: [
+        "\"Lahat ng branch\": benta, tubo, gastos, net kita, cash sa kaha, utang ng customers at stock ng bawat branch, at ang kabuuan. Pumili ng Ngayon / Ngayong buwan / 30 araw o sariling petsa.",
+        "\"Stock kada branch\": Full / Empty ng bawat tangke sa bawat branch; pula kapag mababa na.",
+      ] },
+      { h: "Lipat ng stock", items: [
+        "Tab na \"Lipat ng stock\": piliin ang \"Mula sa\" at \"Papunta sa\", ilagay ang bilang ng Full at Empty na ililipat, tapos \"Ilipat\".",
+        "Agad na mababawas sa pinagmulan at madadagdag sa patutunguhan. Makikita sa Inventory history ng dalawa bilang \"Lipat palabas/papasok\".",
+        "Ang puhunan ng Full ay isinasama sa average na puhunan ng patutunguhan. Kapag wala pang ganoong produkto doon, gagawin ito gamit ang presyo ng pinagmulan.",
+        "Maling lipat? Pindutin ang \"Void\" (may dahilan) para ibalik. Hindi ito pwede kapag nagamit na ang stock sa patutunguhan.",
+      ] },
+      { h: "Hanap ng customer", items: [
+        "Hanapin ang pangalan o numero: lalabas ang suki sa bawat branch, kasama ang utang, hulugan, hawak na tangke at deposit, at ang kabuuan.",
+        "\"Buksan\": lilipat sa branch na iyon at bubuksan ang detalye ng customer.",
+      ] },
+      { h: "Kopya ng presyo", items: [
+        "Kinokopya ang presyo (Refill/Swap, New set, Deposit) ng branch na nakabukas papunta sa napiling mga branch. Pwedeng ngayon o sa susunod na petsa.",
+        "Hindi kasama ang puhunan — may sariling average ang bawat branch. Iniuulat kung may produktong wala pa sa isang branch.",
+      ] },
+      { h: "Bayad", items: [
+        "Isang bayarin lang: monthly fee ng main + branch fee × bilang ng branch na tapos na ang trial. Makikita sa \"Listahan at bayad\" at sa Billing.",
+        "Kapag hindi nakabayad, sabay na maka-lock ang main at lahat ng branch.",
+      ] },
+    ],
   },
   "/reports": {
     title: "Reports & Analytics",
