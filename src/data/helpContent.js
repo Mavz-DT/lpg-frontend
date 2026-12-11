@@ -102,7 +102,7 @@ export const HELP = {
       { h: "Paano", items: [
         "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
         "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
-        "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad. Ito rin ang \"Hawak\" na makikita sa POS at sa listahan ng customers (hindi kasama ang hinuhulugan).",
+        "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad. Ito rin ang \"Hawak\" na makikita sa POS at sa listahan ng customers (hindi kasama ang hinuhulugan). ADMIN: may \"I-edit ang deposit\" dito para itama ang deposit (hindi galaw ang kaha).",
         "ADMIN → Opening / adjust ng utang: utang na galing sa kuwaderno (bago ang system). + = dagdag, − = bawas.",
         "ADMIN → Opening na hawak na cylinder: pahiram na tangke bago ang system — ilagay ang dami at deposit na naibayad (0 kung libre).",
         "ADMIN → Opening na hulugan: hulugan na nasimulan bago ang system — ilagay ang tangke, kabuuang presyo, nabayaran na, natitirang buwan at susunod na due date. Hindi ito papasok sa benta o kaha ngayon; ang mga susunod na hulog lang.",
@@ -145,6 +145,11 @@ export const HELP = {
     sections: [{ h: "Ano ito", items: [
       "Ang deposit ay pera ng customer na hawak ng negosyo — ibabalik kapag isinauli ang tangke (POS → Return).",
       "Tingnan kung gaano na katagal hawak ang tangke — pula kapag higit 180 araw.",
+    ] }, { h: "I-edit ang deposit (ADMIN)", items: [
+      "Para sa tangkeng walang nailagay o mali ang deposit: lagyan ng check ang mga tangke (o pindutin ang \"Piliin ang walang deposit (₱0)\"), tapos \"I-edit ang deposit\". Pwede ring ang lapis sa dulo ng hilera para sa isang tangke.",
+      "Ilagay ang tamang deposit kada tangke at Save. Tataas o bababa ang Deposit liability at ang deposit na hawak ng customer. Ito ang ire-refund kapag isinauli.",
+      "Hindi nito ginagalaw ang Cash sa kaha — pagtatama lang ito ng rekord. Makikita sa Ledger ng customer, at may markang \"na-edit\" sa tab na Hiniram.",
+      "Pwede rin ito sa customer → tab na Hiniram. Hawak pa lang (hindi pa naisauli) ang pwedeng i-edit.",
     ] }],
   },
   "/expenses": {

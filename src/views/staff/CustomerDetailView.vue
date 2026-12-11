@@ -7,6 +7,7 @@ import AppModal from "../../components/AppModal.vue";
 import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import GiveawayModal from "../../components/GiveawayModal.vue";
+import EditDepositModal from "../../components/EditDepositModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
 import { DUE_STATUS, fmtDueDay, dueWhen, dueError, duePayload } from "../../utils/utangDue.js";
@@ -197,6 +198,17 @@ async function submitAdj() {
 const olOpen = ref(false);
 const olErr = ref("");
 const ol = reactive({ productId: "", qty: 1, depositPaid: "", note: "Hiniram bago ang system" });
+// ADMIN: i-edit ang deposit ng hawak na tangke
+const depEdit = ref(null);
+const depPicked = ref(new Set());
+function depToggle(lid) { const s = new Set(depPicked.value); s.has(lid) ? s.delete(lid) : s.add(lid); depPicked.value = s; }
+const depPickedRows = computed(() => loans.value.filter((l) => depPicked.value.has(l._id)));
+async function onDepSaved(r) {
+  depEdit.value = null;
+  depPicked.value = new Set();
+  notify(`Na-update ang deposit ng ${r.updated} tangke.`);
+  await reloadAll();
+}
 async function openOpeningLoan() {
   olErr.value = "";
   if (!products.value.length) products.value = (await api.get("/products")).data;
@@ -479,15 +491,24 @@ onMounted(reloadAll);
           <template v-if="tab === 'loans'">
             <div v-if="!loans.length" class="text-center text-muted small py-4">Walang hiniram na cylinder.</div>
             <div v-else class="table-responsive">
+              <div v-if="auth.isAdmin" class="d-flex flex-wrap gap-2 mb-2">
+                <button class="btn btn-outline-secondary btn-sm" @click="depPicked = new Set(loans.filter((l) => !l.depositPaid).map((l) => l._id))"><i class="bi bi-check2-square me-1"></i>Piliin ang walang deposit (₱0)</button>
+                <button class="btn btn-primary btn-sm" :disabled="!depPickedRows.length" @click="depEdit = depPickedRows">
+                  <i class="bi bi-pencil-square me-1"></i>I-edit ang deposit<span v-if="depPickedRows.length"> ({{ depPickedRows.length }})</span>
+                </button>
+              </div>
               <table class="table table-sm align-middle mb-0 small">
-                <thead class="table-light"><tr><th>Cylinder</th><th>Mula</th><th class="text-end">Araw</th><th class="text-end">Deposit na ibinayad</th><th>Pinagmulan</th></tr></thead>
+                <thead class="table-light"><tr><th v-if="auth.isAdmin" style="width: 2rem;"></th><th>Cylinder</th><th>Mula</th><th class="text-end">Araw</th><th class="text-end">Deposit na ibinayad</th><th>Pinagmulan</th><th v-if="auth.isAdmin"></th></tr></thead>
                 <tbody>
-                  <tr v-for="l in loans" :key="l._id">
+                  <tr v-for="l in loans" :key="l._id" :class="{ 'table-primary': depPicked.has(l._id) }">
+                    <td v-if="auth.isAdmin"><input type="checkbox" class="form-check-input" :checked="depPicked.has(l._id)" :aria-label="`Piliin ${l.brand} ${l.size}`" @change="depToggle(l._id)" /></td>
                     <td>{{ l.brand }} {{ l.size }}</td>
                     <td class="text-nowrap">{{ fmtDay(l.borrowedAt) }}</td>
                     <td class="text-end">{{ daysAgo(l.borrowedAt) }}</td>
-                    <td class="text-end fw-semibold">{{ formatPeso(l.depositPaid) }}</td>
-                    <td><span class="badge text-bg-light border">{{ l.source === "OPENING" ? "Opening" : "POS" }}</span> <span class="text-muted">{{ l.note }}</span></td>
+                    <td class="text-end fw-semibold" :class="{ 'text-danger': !l.depositPaid }">{{ formatPeso(l.depositPaid) }}</td>
+                    <td><span class="badge text-bg-light border">{{ l.source === "OPENING" ? "Opening" : "POS" }}</span> <span class="text-muted">{{ l.note }}</span>
+                      <span v-if="l.depositEdits?.length" class="badge text-bg-warning-subtle text-warning-emphasis border" :title="l.depositEdits.map((e) => `${new Date(e.at).toLocaleDateString('en-PH')} ${e.byName}: ${formatPeso(e.from)} → ${formatPeso(e.to)} ${e.note}`).join('\n')">na-edit</span></td>
+                    <td v-if="auth.isAdmin" class="text-end"><button class="btn btn-link btn-sm p-0" title="I-edit ang deposit" aria-label="I-edit ang deposit" @click="depEdit = [l]"><i class="bi bi-pencil"></i></button></td>
                   </tr>
                 </tbody>
               </table>
@@ -602,6 +623,8 @@ onMounted(reloadAll);
         <button class="btn btn-warning btn-sm fw-semibold" :disabled="!Number(adj.amount) || adj.note.trim().length < 3" @click="submitAdj">Save</button>
       </template>
     </AppModal>
+
+    <EditDepositModal v-if="depEdit" :loans="depEdit" @close="depEdit = null" @saved="onDepSaved" />
 
     <!-- ADMIN: opening loans -->
     <AppModal v-if="olOpen" title="Opening: Hawak na Cylinder" icon="bi-box-arrow-in-right" @close="olOpen = false">
