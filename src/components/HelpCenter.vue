@@ -1,19 +1,31 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
 import { helpFor, TOUR } from "../data/helpContent.js";
+import { helpOpen } from "../composables/useHelp.js";
+
+const closeHelp = () => { helpOpen.value = false; };
 
 // ============================================================================
 // In-app guide (✅ Phase 6c): Help (?) button kada screen + guided tour sa unang login.
+// Ang (?) button ay nasa header (MainLayout) para hindi matakpan ang datos sa mobile.
 // Ang "tapos na ang tour" ay naka-save kada user sa device (localStorage).
 // ============================================================================
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
-const helpOpen = ref(false);
 const help = computed(() => helpFor(route.path));
+// Isara kapag lumipat ng page (lalo na sa mobile, para hindi nakaharang)
+watch(() => route.path, closeHelp);
+// Laging sa ilalim ng nakikitang header bumukas (iba ang taas sa mobile at desktop)
+const panelTop = ref(60);
+watch(helpOpen, (v) => {
+  if (!v) return;
+  const h = [...document.querySelectorAll("[data-app-header]")].find((el) => el.offsetParent !== null);
+  panelTop.value = Math.max(8, Math.round((h ? h.getBoundingClientRect().bottom : 52) + 8));
+});
 
 const tourKey = computed(() => `lpgTourDone:${auth.user?.id || "x"}`);
 const steps = computed(() => TOUR[auth.role] || TOUR.STAFF);
@@ -39,17 +51,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <!-- Floating Help button -->
-  <button class="help-fab btn btn-primary rounded-circle shadow" :class="{ raised: auth.impersonating }"
-    aria-label="Tulong" title="Tulong" @click="helpOpen = !helpOpen">
-    <i class="bi bi-question-lg"></i>
-  </button>
-
-  <!-- Help panel para sa kasalukuyang screen -->
-  <div v-if="helpOpen" class="help-panel card border-0 shadow-lg" :class="{ raised: auth.impersonating }" role="dialog" aria-label="Tulong">
+  <!-- Help panel para sa kasalukuyang screen (bukas mula sa (?) sa header) -->
+  <div v-if="helpOpen" class="help-panel card border-0 shadow-lg" :style="{ top: `${panelTop}px`, maxHeight: `min(75vh, calc(100vh - ${panelTop + 12}px))` }" role="dialog" aria-label="Tulong">
     <div class="card-header bg-primary text-white d-flex align-items-center py-2">
       <i class="bi bi-life-preserver me-2"></i><strong class="small">{{ help?.title || "Tulong" }}</strong>
-      <button type="button" class="btn-close btn-close-white ms-auto small" aria-label="Isara" @click="helpOpen = false"></button>
+      <button type="button" class="btn-close btn-close-white ms-auto small" aria-label="Isara" @click="closeHelp"></button>
     </div>
     <div class="card-body small overflow-auto">
       <template v-if="help">
@@ -91,10 +97,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </template>
 
 <style scoped>
-.help-fab { position: fixed; right: 16px; bottom: 16px; width: 44px; height: 44px; z-index: 1075; padding: 0; }
-.help-fab.raised { bottom: 56px; }
-.help-panel { position: fixed; right: 16px; bottom: 70px; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 520px); z-index: 1076; display: flex; flex-direction: column; }
-.help-panel.raised { bottom: 110px; }
+/* Bumubukas sa ilalim ng header, kanan (katapat ng (?) button) */
+.help-panel { position: fixed; right: 12px; width: min(360px, calc(100vw - 24px)); z-index: 1076; display: flex; flex-direction: column; }
 .tour-icon { width: 56px; height: 56px; border-radius: 50%; background: #e7f1ff; color: #0d6efd; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #dee2e6; }
 .dot.on { background: #0d6efd; }

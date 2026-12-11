@@ -6,6 +6,7 @@ import SidebarNav from "../../components/SidebarNav.vue";
 import BranchSwitcher from "../../components/BranchSwitcher.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import HelpCenter from "../../components/HelpCenter.vue";
+import { helpOpen, toggleHelp } from "../../composables/useHelp.js";
 import InstallGuide from "../../components/InstallGuide.vue";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
@@ -44,7 +45,7 @@ const tracking = useRiderTracking();
 <template>
   <div class="d-lg-flex min-vh-100 bg-light">
     <!-- Mobile top bar -->
-    <nav class="navbar bg-primary px-3 py-2 sticky-top shadow-sm d-lg-none">
+    <nav class="navbar bg-primary px-3 py-2 sticky-top shadow-sm d-lg-none flex-nowrap" data-app-header>
       <div class="d-flex align-items-center gap-2 min-w-0">
         <button class="btn btn-sm btn-outline-light" aria-label="Menu" @click="sidebarOpen = !sidebarOpen">
           <i :class="sidebarOpen ? 'bi bi-x-lg' : 'bi bi-list'" style="font-size: 1.2rem;"></i>
@@ -58,7 +59,10 @@ const tracking = useRiderTracking();
       </div>
       <div class="ms-auto d-flex align-items-center gap-2">
         <button v-if="canInstall || manualInstall" class="btn btn-sm btn-light" aria-label="Install App" title="Install App" @click="onInstallClick"><i class="bi bi-download"></i></button>
-        <span class="badge bg-light text-primary" style="font-size: 0.65rem;">{{ auth.username }} · {{ auth.role }}</span>
+        <span class="badge bg-light text-primary d-none d-sm-inline" style="font-size: 0.65rem;">{{ auth.username }} · {{ auth.role }}</span>
+        <button class="btn btn-sm" :class="helpOpen ? 'btn-light' : 'btn-outline-light'" aria-label="Tulong" title="Tulong" @click="toggleHelp">
+          <i class="bi bi-question-lg"></i>
+        </button>
         <button class="btn btn-sm btn-outline-light" aria-label="Logout" @click="logout">
           <i class="bi bi-box-arrow-left"></i>
         </button>
@@ -104,13 +108,16 @@ const tracking = useRiderTracking();
         <template v-if="tracking.active.value"><i class="bi bi-geo-alt-fill me-1"></i>Ibinabahagi ang lokasyon mo sa admin habang may delivery na naka-OUT.</template>
         <template v-else><i class="bi bi-geo-alt me-1"></i>Naka-block ang location — hindi makikita ng admin kung nasaan ka habang nagde-deliver.</template>
       </div>
-      <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
+      <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex" data-app-header>
         <h6 class="mb-0 fw-bold text-primary">
           <img :src="BRAND.logo" alt="" width="22" height="22" class="app-logo me-2" />{{ auth.businessName || "LPG Management System" }}
         </h6>
         <div class="d-flex align-items-center gap-3">
           <button v-if="canInstall || manualInstall" class="btn btn-sm btn-outline-primary" @click="onInstallClick"><i class="bi bi-download me-1"></i>Install App</button>
           <small class="text-muted">{{ today }}</small>
+          <button class="btn btn-sm rounded-circle help-btn" :class="helpOpen ? 'btn-primary' : 'btn-outline-primary'" aria-label="Tulong" title="Tulong" @click="toggleHelp">
+            <i class="bi bi-question-lg"></i>
+          </button>
         </div>
       </div>
       <div class="p-3 p-lg-4">
@@ -133,6 +140,7 @@ const tracking = useRiderTracking();
 
 <style scoped>
 .min-w-0 { min-width: 0; }
+.help-btn { width: 32px; height: 32px; padding: 0; }
 .app-logo { border-radius: 5px; vertical-align: -4px; flex-shrink: 0; }
 .imp-banner {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080;

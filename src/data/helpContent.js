@@ -469,7 +469,7 @@ export const helpFor = (path) => {
 // Guided tour sa unang login — iba kada role
 export const TOUR = {
   ADMIN: [
-    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button anumang oras." },
+    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button sa itaas, kanan, anumang oras." },
     { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan).", to: "/settings" },
     { icon: "bi-tags", title: "2. Products at Presyo", text: "May mga default na produkto at accessories na ₱0 at naka-off: lagyan ng presyo sa Price Update, i-activate, at burahin ang hindi binebenta.", to: "/pricing" },
     { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty (at stock ng accessories).", to: "/inventory" },
@@ -482,7 +482,7 @@ export const TOUR = {
     { icon: "bi-cloud-download", title: "10. Data Backup", text: "Mag-download ng CSV/PDF ng records at reports, o Full Backup (JSON), para may sariling kopya.", to: "/backup" },
   ],
   STAFF: [
-    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nandito lagi ang Help (?) button kung may tanong." },
+    { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nasa itaas, kanan lagi ang Help (?) button kung may tanong." },
     { icon: "bi-cart-plus", title: "Daily Sales", text: "Piliin ang customer (o walk-in), ang uri — Refill kapag parehong brand ang empty ng customer, Swap kapag ibang brand — at ang tangke (i-type o ▼). Ang total ay galing sa system.", to: "/pos" },
     { icon: "bi-receipt-cutoff", title: "Sales Record", text: "Dito ang mga benta ngayong araw — pwedeng mag-print ulit o mag-void (may dahilan).", to: "/sales" },
     { icon: "bi-megaphone", title: "Reminders", text: "Basahin ang mga paalala ng admin — dito ka dadalhin pagka-login kapag may bago.", to: "/reminders" },
