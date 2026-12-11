@@ -22,6 +22,7 @@ export const offline = reactive({
   lastPull: null,
   lastPush: null,    // { at, sent } — huling matagumpay na pagpapadala
   error: "",
+  cashPending: [],   // Cash Count na hindi pa naipapadala: [{ day, at, failed? }]
 });
 
 let db = null;
@@ -52,6 +53,8 @@ async function refreshCounts() {
   const all = await getAll(db, "outbox");
   offline.pending = all.filter((s) => !s.failed).length;
   offline.failed = all.filter((s) => s.failed);
+  const cp = (await kvGet(db, "cashPending")) || {};
+  offline.cashPending = Object.entries(cp).map(([day, v]) => ({ day, at: v.at, failed: v.failed || null }));
 }
 
 // ---------------------------------------------------------------- pull ------
@@ -131,9 +134,32 @@ export async function push(auth) {
     }
   }
   if (sent) offline.lastPush = { at: Date.now(), sent };
+  await pushCashCounts();
   await refreshCounts();
   // Nagbago ang utang ng customer dahil sa mga benta → kunin ang delta
   if (sent) await pull(auth, { force: true });
+}
+
+// Cash Count na ginawa offline — ipinapadala PAGKATAPOS ng mga benta (para tama ang dapat na laman)
+async function pushCashCounts() {
+  const cp = (await kvGet(db, "cashPending")) || {};
+  let changed = false;
+  for (const [day, v] of Object.entries(cp)) {
+    if (v.failed) continue;
+    try {
+      const r = await api.put(`/cash-count/${day}`, v.body);
+      await kvSet(db, `cashDay:${day}`, { ...JSON.parse(JSON.stringify(r.data)), asOf: Date.now() });
+      delete cp[day];
+      changed = true;
+      markNet(true);
+    } catch (e) {
+      if (isNetErr(e)) { markNet(false); break; }
+      if ((e.response?.status || 0) >= 500) break;
+      cp[day] = { ...v, failed: { message: e.response?.data?.message || "Hindi tinanggap.", at: Date.now() } };
+      changed = true;
+    }
+  }
+  if (changed) await kvSet(db, "cashPending", cp);
 }
 
 export async function syncNow(auth) {
@@ -207,3 +233,49 @@ export async function outboxItems(auth) {
 }
 
 export const isNetworkError = isNetErr;
+
+// ------------------------------------------------------- para sa Cash Count ----
+// Kopya ng huling sagot ng server para sa isang araw (para sa offline na tantiya)
+export async function cacheCashDay(auth, data) {
+  if (!(await useDb(auth))) return;
+  await kvSet(db, `cashDay:${data.day}`, { ...JSON.parse(JSON.stringify(data)), asOf: Date.now() });
+}
+// Offline na tantiya: huling datos ng server + cash ng mga offline na benta sa device ngayong araw
+export async function offlineCashDay(auth, day) {
+  if (!(await useDb(auth))) return null;
+  const base = await kvGet(db, `cashDay:${day}`);
+  const settings = (await kvGet(db, "settings")) || {};
+  const pend = ((await kvGet(db, "cashPending")) || {})[day];
+  const sales = (await getAll(db, "outbox")).filter((s) => !s.failed && s.summary?.day === day);
+  const extra = Math.round(sales.reduce((t, s) => t + (Number(s.summary?.cash) || 0), 0) * 100) / 100;
+  const opening = pend?.body?.opening ?? base?.opening ?? Number(settings.defaultOpeningCash || 0);
+  const cashIn = Math.round(((base?.cashIn || 0) + extra) * 100) / 100;
+  const cashOut = base?.cashOut || 0;
+  return {
+    day, opening, openingSet: !!(pend?.body?.opening !== undefined || base?.openingSet),
+    cashIn, cashOut, cashOnHand: Math.round((cashIn - cashOut) * 100) / 100,
+    expected: Math.round((opening + cashIn - cashOut) * 100) / 100,
+    ...(pend && (pend.body.counted !== undefined || pend.body.denominations)
+      ? { counted: pend.body.counted ?? Math.round((pend.body.denominations || []).reduce((t, d) => t + d.v * d.n, 0) * 100) / 100, denominations: pend.body.denominations || [] }
+      : { counted: base?.counted ?? null, denominations: base?.denominations || [] }),
+    note: pend?.body?.note ?? base?.note ?? "",
+    countedByName: base?.countedByName || "", countedAt: base?.countedAt || null,
+    edits: base?.edits || [], denoms: base?.denoms || [1000, 500, 200, 100, 50, 20, 10, 5, 1, 0.25],
+    estimate: true, hasBase: !!base, baseAsOf: base?.asOf || null, offlineSales: sales.length, pending: !!pend,
+  };
+}
+export async function queueCashCount(auth, day, body) {
+  if (!(await useDb(auth))) throw new Error("Walang offline storage sa device na ito.");
+  const cp = (await kvGet(db, "cashPending")) || {};
+  const prev = cp[day]?.failed ? {} : cp[day]?.body || {};
+  cp[day] = { body: JSON.parse(JSON.stringify({ ...prev, ...body, offlineAt: new Date().toISOString() })), at: Date.now() };
+  await kvSet(db, "cashPending", cp);
+  await refreshCounts();
+}
+export async function dismissCashCount(auth, day) {
+  if (!(await useDb(auth))) return;
+  const cp = (await kvGet(db, "cashPending")) || {};
+  delete cp[day];
+  await kvSet(db, "cashPending", cp);
+  await refreshCounts();
+}

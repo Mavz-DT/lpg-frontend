@@ -410,6 +410,8 @@ async function saveOffline(body) {
   delete sendBody.delivery;
   await queueSale(auth, { clientId: body.clientId, body: sendBody, summary: {
     at: at.toISOString(), customerName: form.customer?.name || "Walk-in", amountDue: q.amountDue,
+    // Para sa offline na Cash Count: araw ng benta at cash na pumasok sa kaha
+    day: businessDay(at), cash: body.paymentMethod === "CASH" ? Number(pay.amountPaid) || 0 : 0,
     items: q.lines.map((l) => `${l.qty}× ${l.brand} ${l.size}`).join(", "),
   } });
   receipt.value = {

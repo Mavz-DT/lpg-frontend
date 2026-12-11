@@ -12,6 +12,7 @@ export const STAFF_MENUS = [
   { key: "dashboard", path: "/dashboard", icon: "bi-speedometer2", label: "Dashboard", always: true },
   { key: "pos", path: "/pos", icon: "bi-cart-check", label: "Daily Sales" },
   { key: "pos", path: "/sales", icon: "bi-receipt-cutoff", label: "Sales Record" },
+  { key: "pos", path: "/cash-count", icon: "bi-calculator", label: "Cash Count" },
   // rider: nakikita ng RIDER; needsDelivery: kapag naka-on ang delivery sa Settings
   { key: "pos", path: "/deliveries", icon: "bi-truck-flatbed", label: "Delivery Details", rider: true, needsDelivery: true },
   { key: "expenses", path: "/expenses", icon: "bi-cash-stack", label: "Daily Expenses" },

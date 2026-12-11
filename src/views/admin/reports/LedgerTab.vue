@@ -46,6 +46,9 @@ const detail = (r) => [
   r.backdated && r.encodedAt ? `In-encode noong ${new Date(r.encodedAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })} ni ${r.cashier}` : "",
   ...r.overrides.map((o) => `${o.label} ×${o.qty}: ${formatPeso(o.listPrice)} → ${formatPeso(o.unitPrice)}`),
 ].filter(Boolean).join(" · ");
+// −₱20.00 (kulang) / +₱50.00 (sobra) / ₱0.00; blangko kapag hindi nabilang
+const signedPeso = (n) => (n === null || n === undefined ? "" : n === 0 ? formatPeso(0) : `${n < 0 ? "−" : "+"}${formatPeso(Math.abs(n))}`);
+const CC_STATUS = { MATCH: "Tugma", SHORT: "Kulang", OVER: "Sobra", NOT_COUNTED: "Hindi nabilang" };
 const gb = (o) => (o ? Math.round(((o.GCASH || 0) + (o.BANK || 0)) * 100) / 100 : 0);
 
 const META = {
@@ -70,6 +73,22 @@ const META = {
       { key: "newCredit", label: "Bagong utang", type: "money" },
     ],
     note: "Cash sa kaha = cash na natanggap (benta, bayad, hulog, remit ng rider) − refund − ibinayad mula sa kaha (supplier, expenses, bills, sahod/bale) − 'Bawas (Owner)' na naka-ON sa Summary Calculations. Hanggang 120 araw kada range.",
+  },
+  "cash-count": {
+    title: "Cash Count (kulang / sobra sa kaha)", icon: "bi-calculator",
+    columns: [
+      { key: "day", label: "Petsa", type: "text", get: (r) => `${dayLabel(r.day)} (${weekday(r.day)})`, nowrap: true },
+      { key: "opening", label: "Panimulang pera", type: "money" },
+      { key: "cashIn", label: "+ Cash na pumasok", type: "money" },
+      { key: "cashOut", label: "− Cash na lumabas", type: "money" },
+      { key: "expected", label: "= Dapat na laman", type: "money" },
+      { key: "counted", label: "Nabilang", type: "money" },
+      { key: "diff", label: "Kulang / Sobra", type: "text", get: (r) => signedPeso(r.diff), nowrap: true },
+      { key: "status", label: "Resulta", type: "text", get: (r) => CC_STATUS[r.status], nowrap: true },
+      { key: "note", label: "Paliwanag", type: "text" },
+      { key: "countedByName", label: "Binilang ni", type: "text", get: (r) => r.countedByName + (r.offline ? " (offline)" : ""), nowrap: true },
+    ],
+    note: "Dapat na laman = panimulang pera + cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − cash na lumabas (refund, supplier, expenses, bills, sahod/bale mula sa kaha). Ang 'Bawas (Owner)' ay hindi kasama dahil hindi ito galing sa kaha. Negatibo = kulang. Live ang dapat na laman: kasama ang offline na benta o void na dumating pagkatapos ng bilang. Hanggang 120 araw kada range.",
   },
   aging: {
     title: "Utang Aging", icon: "bi-hourglass-split",
@@ -115,6 +134,7 @@ const rows = computed(() => data.value?.rows || []);
 const foot = computed(() => {
   if (!data.value || !rows.value.length) return [];
   if (props.kind === "cash") return [{ label: "TOTAL", values: flat(data.value.total, meta.value.columns) }];
+  if (props.kind === "cash-count") return [{ label: "TOTAL", values: { cashIn: data.value.total.cashIn, cashOut: data.value.total.cashOut, diff: `${signedPeso(data.value.total.net)} (net)` } }];
   if (props.kind === "aging") return [{ label: "TOTAL", values: flat({ balance: data.value.total, buckets: data.value.totals }, meta.value.columns) }];
   if (props.kind === "cashiers") {
     const s = (k) => Math.round(rows.value.reduce((t, r) => t + (r[k] || 0), 0) * 100) / 100;
@@ -122,7 +142,8 @@ const foot = computed(() => {
   }
   return [];
 });
-const cellClass = (c, r) => (c.key === "b4" && r.buckets?.["90+"] > 0 ? "text-danger fw-semibold" : c.key === "flags" ? "text-nowrap" : null);
+const CC_CLS = { MATCH: "text-success", SHORT: "text-danger", OVER: "text-warning-emphasis", NOT_COUNTED: "text-muted" };
+const cellClass = (c, r) => (props.kind === "cash-count" && ["diff", "status"].includes(c.key) ? `${CC_CLS[r.status]} fw-semibold${c.key === "diff" ? " text-end" : ""}` : c.key === "b4" && r.buckets?.["90+"] > 0 ? "text-danger fw-semibold" : c.key === "flags" ? "text-nowrap" : null);
 const isPreset = (p) => range.from === p.from && range.to === p.to;
 </script>
 
@@ -139,6 +160,26 @@ const isPreset = (p) => range.from === p.from && range.to === p.to;
       </div>
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+    <div v-if="kind === 'cash-count' && data?.total" class="row g-2 mb-3">
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+        <small class="text-muted fw-semibold">Kabuuang kulang</small>
+        <div class="fs-5 fw-bold text-danger">{{ formatPeso(data.total.shortage) }}</div>
+        <small class="text-muted">{{ data.total.shortDays }} araw</small>
+      </div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+        <small class="text-muted fw-semibold">Kabuuang sobra</small>
+        <div class="fs-5 fw-bold text-warning-emphasis">{{ formatPeso(data.total.overage) }}</div>
+        <small class="text-muted">{{ data.total.overDays }} araw</small>
+      </div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+        <small class="text-muted fw-semibold">Tugma</small>
+        <div class="fs-5 fw-bold text-success">{{ data.total.matchDays }} <small class="fs-6 fw-normal text-muted">/ {{ data.total.countedDays }} araw na nabilang</small></div>
+      </div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
+        <small class="text-muted fw-semibold">Hindi nabilang</small>
+        <div class="fs-5 fw-bold" :class="data.total.notCounted ? 'text-secondary' : 'text-success'">{{ data.total.notCounted }} araw</div>
+      </div></div></div>
+    </div>
     <ReportTable :title="meta.title" :icon="meta.icon" :columns="meta.columns" :rows="rows" :foot="foot" :loading="loading"
       :badge="rows.length ? `${rows.length}` : ''" :cell-class="cellClass" :clickable="kind === 'aging'" :empty="kind === 'aging' ? 'Walang customer na may utang ngayon.' : 'Walang datos sa napiling petsa.'"
       :filename="`lpg-${kind}-${needsRange ? `${range.from}_${range.to}` : today}`" :subtitle="needsRange ? `${range.from} hanggang ${range.to}` : `Hanggang ${today}`"

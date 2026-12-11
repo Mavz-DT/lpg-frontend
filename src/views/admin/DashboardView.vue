@@ -74,7 +74,18 @@ async function load() {
   }
 }
 watch(() => scope.active.value, load);
+// Cash Count ngayong araw (POS users): nabilang na ba ang kaha, at may kulang/sobra?
+const cc = ref(null);
+const ccAlert = computed(() => {
+  const c = cc.value;
+  if (!c) return null;
+  if (c.status === "SHORT") return { cls: "alert-danger", icon: "bi-exclamation-triangle-fill", text: `Kulang ${formatPeso(-c.diff)}` };
+  if (c.status === "OVER") return { cls: "alert-warning", icon: "bi-plus-circle-fill", text: `Sobra ${formatPeso(c.diff)}` };
+  if (c.status === "MATCH") return { cls: "alert-success", icon: "bi-check-circle-fill", text: "Tugma" };
+  return { cls: "alert-light border", icon: "bi-calculator", text: "Hindi pa nabibilang" };
+});
 onMounted(() => {
+  if (auth.canSeeMenu({ key: "pos" })) api.get("/cash-count").then((r) => { cc.value = r.data; }).catch(() => {});
   api.get("/customers/utang-due", { params: { within: 7 } }).then((r) => { udue.value = r.data; }).catch(() => {});
   load();
 });
@@ -107,6 +118,13 @@ onMounted(() => {
       <span v-if="dueAlert.todayCount" class="badge text-bg-warning">{{ dueAlert.todayCount }} due ngayon · {{ formatPeso(dueAlert.todayAmount) }}</span>
       <span v-if="dueAlert.soonCount" class="badge text-bg-light border">{{ dueAlert.soonCount }} sa loob ng 7 araw · {{ formatPeso(dueAlert.soonAmount) }}</span>
       <span class="ms-auto">Tingnan <i class="bi bi-chevron-right"></i></span>
+    </router-link>
+
+    <router-link v-if="ccAlert && !scope.active.value" to="/cash-count" class="alert d-flex flex-wrap align-items-center gap-2 py-2 small text-decoration-none" :class="ccAlert.cls">
+      <i :class="['bi', ccAlert.icon, 'fs-5']"></i>
+      <b>Cash Count ngayon:</b> {{ ccAlert.text }}
+      <span class="text-muted">· Dapat na laman {{ formatPeso(cc.expected) }}<template v-if="cc.counted !== null"> · Nabilang {{ formatPeso(cc.counted) }}</template></span>
+      <span class="ms-auto">{{ cc.counted === null ? "Bilangin" : "Tingnan" }} <i class="bi bi-chevron-right"></i></span>
     </router-link>
 
     <!-- ===================== STAFF ===================== -->

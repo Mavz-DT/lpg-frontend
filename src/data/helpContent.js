@@ -93,6 +93,25 @@ export const HELP = {
       ] },
     ],
   },
+  "/cash-count": {
+    title: "Cash Count (Daily Cash Reconciliation)",
+    sections: [
+      { h: "Paano", items: [
+        "1) Sa umaga: ilagay ang Panimulang pera, ang perang nasa kaha bago magbenta (panukli), tapos I-save. Hindi ito benta. Ang default ay nasa Settings.",
+        "2) Sa pagsara: bilangin ang pera sa kaha. Kada denomination (₱1,000 ×, ₱500 ×, … 25¢) para hindi na magkuwenta sa papel, o Kabuuan lang.",
+        "Lalabas agad kung Tugma, Kulang (pula) o Sobra (dilaw). Kapag may kulang o sobra, ilagay ang paliwanag (hal. kulang ng sukli, hindi na-encode na benta), tapos I-save ang bilang.",
+        "Dapat na laman = Panimulang pera + Cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − Cash na lumabas (refund, supplier, expenses, bills, sahod/bale na galing sa kaha).",
+        "Cash lang ang binibilang. Hindi kasama ang GCash at Bank (wala sa kaha).",
+      ] },
+      { h: "Tips", items: [
+        "Isang bilang kada araw. Puwedeng bilangin ulit; nakatala sa Kasaysayan kung sino at kailan.",
+        "Kapag may benta o void pagkatapos ng bilang, nagbabago ang Dapat na laman at ang resulta. May paalala kung ganoon.",
+        "Offline: puwede pa ring maglagay ng panimulang pera at bilang. Tantiya lang ang resulta habang offline (huling datos mula sa server + offline na benta sa device). Kusang ipinapadala pagbalik ng internet, pagkatapos ng mga benta.",
+        "STAFF: ngayong araw lang. ADMIN: puwedeng pumili ng lumang araw para tingnan o itama.",
+        "ADMIN: makikita ang lahat ng araw sa Reports → Cash Count (kabuuang kulang at sobra, PDF/CSV). Nasa Dashboard din kung nabilang na ang kaha ngayon.",
+      ] },
+    ],
+  },
   "/deliveries": {
     title: "Delivery Details",
     sections: [
@@ -373,6 +392,7 @@ export const HELP = {
       "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways, Cash drawer. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
+      "Default na panimulang pera sa kaha: panukli sa umaga, para sa Cash Count. Puwedeng baguhin kada araw.",
       "Schedule: piliin ang mga araw na sarado ang tindahan (default Linggo) — dito nakabase ang paghati ng Monthly Bills (hal. ÷26).",
     ] }],
   },
@@ -434,11 +454,12 @@ export const HELP = {
         "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
         "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
         "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo/kulang ang stock/backdated.",
+        "Cash Count: kada araw, ang panimulang pera, dapat na laman, nabilang, at kung Tugma, Kulang o Sobra (may paliwanag at kung sino ang nagbilang). Sa itaas ang kabuuang kulang at sobra ng range.",
       ] },
       { h: "Tips", items: [
         "Bawat table ay may Fullscreen, PDF at CSV (Excel) na button sa kanang itaas.",
         "May branch? Piliin ang \"Lahat ng branch\" sa kanang itaas para sa pinagsamang Daily Summary, Month to Date, Item Summary, YTD Items, Year to Date at Charts. Iisang hilera ang parehong brand × size. Ang PDF/CSV ay may tatak na \"Lahat ng branch\".",
-        "Kada branch lang ang Cash, Utang Aging, Cashiers, Audit at Drivers — piliin ang isang branch para makita ang mga ito.",
+        "Kada branch lang ang Cash, Cash Count, Utang Aging, Cashiers, Audit at Drivers — piliin ang isang branch para makita ang mga ito.",
         "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills. Kung paano hinahati ang Bills at Sahod at kung ano ang ibinabawas sa Cash on Hand ay nasa Summary Calculations.",
         "Ang Qty ng tangke ay Refill + Swap + New Set + Hiram + Hulugan; ang accessories ay bilang ng piraso.",
         "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang. I-click ang customer para buksan.",
@@ -495,6 +516,7 @@ export const TOUR = {
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Mabilis na gabay sa mga gagamitin mo. Nasa itaas, kanan lagi ang Help (?) button kung may tanong." },
     { icon: "bi-cart-plus", title: "Daily Sales", text: "Piliin ang customer (o walk-in), ang uri — Refill kapag parehong brand ang empty ng customer, Swap kapag ibang brand — at ang tangke (i-type o ▼). Ang total ay galing sa system.", to: "/pos" },
     { icon: "bi-receipt-cutoff", title: "Sales Record", text: "Dito ang mga benta ngayong araw — pwedeng mag-print ulit o mag-void (may dahilan).", to: "/sales" },
+    { icon: "bi-calculator", title: "Cash Count", text: "Sa umaga, ilagay ang panimulang pera sa kaha. Sa pagsara, bilangin ang pera — makikita kung Tugma, Kulang o Sobra.", to: "/cash-count" },
     { icon: "bi-megaphone", title: "Reminders", text: "Basahin ang mga paalala ng admin — dito ka dadalhin pagka-login kapag may bago.", to: "/reminders" },
   ],
   RIDER: [

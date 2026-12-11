@@ -31,6 +31,7 @@ const TABS = computed(() => [
   { key: "charts", label: "Charts", icon: "bi-graph-up" },
   ...(auth.settings.enableDelivery ? [{ key: "drivers", label: "Drivers", icon: "bi-truck" }] : []),
   { key: "cash", label: "Cash", icon: "bi-cash-stack", lpg: true },
+  { key: "cash-count", label: "Cash Count", icon: "bi-calculator", lpg: true },
   { key: "aging", label: "Utang Aging", icon: "bi-hourglass-split", lpg: true },
   { key: "cashiers", label: "Cashiers", icon: "bi-person-badge", lpg: true },
   { key: "exceptions", label: "Audit", icon: "bi-shield-exclamation", lpg: true },
@@ -38,7 +39,7 @@ const TABS = computed(() => [
 // Naaalala ang tab sa URL (?tab=) para gumana ang back/refresh
 const tab = ref(TABS.value.some((t) => t.key === route.query.tab) ? route.query.tab : "daily");
 watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }));
-const isLedger = computed(() => ["cash", "aging", "cashiers", "exceptions"].includes(tab.value));
+const isLedger = computed(() => ["cash", "cash-count", "aging", "cashiers", "exceptions"].includes(tab.value));
 // Multi-branch: pinagsamang datos (Daily, MTD, Items, YTD, Charts); kada branch lang ang Drivers at mga ledger
 const scope = useReportScope();
 const branchOnlyTab = computed(() => scope.active.value && (isLedger.value || tab.value === "drivers"));

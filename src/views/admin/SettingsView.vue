@@ -22,6 +22,7 @@ const form = reactive({
   enableScheduledDelivery: false,
   allowCrossBrandSwap: false,
   crossBrandSwapFee: 0,
+  defaultOpeningCash: 0,
   enableInstallment: false,
   installmentMonths: 6,
   closedWeekdays: [0],
@@ -47,6 +48,7 @@ function fill(s) {
   form.enableScheduledDelivery = !!s.enableScheduledDelivery;
   form.allowCrossBrandSwap = s.allowCrossBrandSwap;
   form.crossBrandSwapFee = s.crossBrandSwapFee ?? 0;
+  form.defaultOpeningCash = s.defaultOpeningCash ?? 0;
   form.enableInstallment = !!s.enableInstallment;
   form.installmentMonths = s.installmentMonths ?? 6;
   form.closedWeekdays = [...(s.closedWeekdays ?? [0])];
@@ -223,6 +225,16 @@ onMounted(load);
                 <input id="swapFee" v-model.number="form.crossBrandSwapFee" type="number" min="0" step="0.01" class="form-control" />
               </div>
               <div class="form-text">Para sa Swap lang. 0 = walang dagdag. Pwedeng baguhin ng cashier kada transaksyon.</div>
+            </div>
+
+            <hr class="my-3">
+            <div class="mb-2" style="max-width: 260px;">
+              <label class="form-label small fw-semibold mb-1" for="openingCash">Default na panimulang pera sa kaha</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">₱</span>
+                <input id="openingCash" v-model.number="form.defaultOpeningCash" type="number" min="0" step="0.01" class="form-control" />
+              </div>
+              <div class="form-text">Panukli sa umaga, para sa Cash Count. Pwedeng baguhin kada araw.</div>
             </div>
 
             <hr class="my-3">

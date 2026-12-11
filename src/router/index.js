@@ -20,6 +20,7 @@ const routes = [
       { path: "dashboard", name: "dashboard", component: DashboardView, meta: { menu: "dashboard" } },
       { path: "pos", name: "pos", component: () => import("../views/staff/PosView.vue"), meta: { menu: "pos" } },
       { path: "sales", name: "sales", component: () => import("../views/staff/SalesView.vue"), meta: { menu: "pos" } },
+      { path: "cash-count", name: "cash-count", component: () => import("../views/staff/CashCountView.vue"), meta: { menu: "pos" } },
       { path: "customers", name: "customers", component: () => import("../views/staff/CustomersView.vue"), meta: { menu: "customers" } },
       { path: "customers/:id", name: "customer", component: () => import("../views/staff/CustomerDetailView.vue"), meta: { menu: "customers" } },
       { path: "tracking", name: "tracking", component: () => import("../views/staff/TrackingView.vue"), meta: { menu: "customers" } },
