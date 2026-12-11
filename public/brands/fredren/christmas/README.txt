@@ -1,4 +1,4 @@
-Login background ng FredRen Marketing (VITE_BRAND=fredren).
+Login background ng LPG ALLY (hub key: fredren, VITE_BRAND=fredren).
 Ilagay dito (WebP, gaya ng nasa /public/images):
   bg-landscape-1280.webp   (16:9, 1280 ang lapad)
   bg-landscape-1920.webp   (16:9, 1920 ang lapad)

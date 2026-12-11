@@ -17,7 +17,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         importScripts: ["push-sw.js"],
         // Huwag i-precache ang malalaking orihinal (favicon.svg 2.5MB, mga .jpg ~4MB) — sayang sa data
-        globIgnores: ["images/favicon.svg", "images/*.jpg"],
+        // brands/: icons at larawan ng ibang brand — hindi kailangan ng lahat ng site
+        globIgnores: ["images/favicon.svg", "images/*.jpg", "brands/**"],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       manifest: {

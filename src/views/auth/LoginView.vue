@@ -203,7 +203,8 @@ onMounted(() => { startIntro(); connect(); });
 
       <div class="glass-card">
         <div class="glass-head text-center py-4">
-          <img :src="BRAND.logo" alt="" class="login-logo" width="64" height="64" />
+          <img v-if="BRAND.wordmark" :src="BRAND.wordmark" alt="LPG Ally" class="login-wordmark" width="720" height="240" />
+          <img v-else :src="BRAND.logo" alt="" class="login-logo" width="64" height="64" />
           <h5 class="fw-bold mb-0 mt-2">LPG Management System</h5>
           <small class="opacity-75">Sign in to your account</small>
         </div>
@@ -330,6 +331,8 @@ onMounted(() => { startIntro(); connect(); });
   .glass-head { padding-top: 0.9rem !important; padding-bottom: 0.9rem !important; }
 }
 .login-logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+/* Malapad na logo ng brand (hal. LPG Ally) — puti ang background ng larawan */
+.login-wordmark { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
 /* Maliit na spinner sa ibaba — para kita ang buong larawan habang naghihintay */
 .connect-box {
   position: absolute !important;
