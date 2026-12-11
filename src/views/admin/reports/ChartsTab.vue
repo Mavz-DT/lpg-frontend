@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../../services/api.js";
+import { scopeParams } from "../../../composables/useReportScope.js";
 import LineChart from "../../../components/charts/LineChart.vue";
 import ColumnChart from "../../../components/charts/ColumnChart.vue";
 import { thisMonth, thisYear, MONTHS, MONTHS_SHORT, monthRange, yearRange, monthLabel, dayLabel, peso } from "./shared.js";
@@ -18,8 +19,8 @@ async function load() {
   error.value = "";
   try {
     const [d, m] = await Promise.all([
-      api.get("/reports/sales", { params: { ...monthRange(ym.value), group: "day", fill: 1 } }),
-      api.get("/reports/sales", { params: { ...yearRange(sel.year), group: "month", fill: 1 } }),
+      api.get("/reports/sales", { params: { ...monthRange(ym.value), group: "day", fill: 1, ...scopeParams() } }),
+      api.get("/reports/sales", { params: { ...yearRange(sel.year), group: "month", fill: 1, ...scopeParams() } }),
     ]);
     daily.value = d.data;
     monthly.value = m.data;

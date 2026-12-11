@@ -9,6 +9,8 @@ import YtdTab from "./reports/YtdTab.vue";
 import ChartsTab from "./reports/ChartsTab.vue";
 import DriversTab from "./reports/DriversTab.vue";
 import LedgerTab from "./reports/LedgerTab.vue";
+import ScopeToggle from "../../components/ScopeToggle.vue";
+import { useReportScope } from "../../composables/useReportScope.js";
 
 // ============================================================================
 // Reports & Analytics (ADMIN) — kapareho ng layout ng WRS Reports:
@@ -37,11 +39,17 @@ const TABS = computed(() => [
 const tab = ref(TABS.value.some((t) => t.key === route.query.tab) ? route.query.tab : "daily");
 watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }));
 const isLedger = computed(() => ["cash", "aging", "cashiers", "exceptions"].includes(tab.value));
+// Multi-branch: pinagsamang datos (Daily, MTD, Items, YTD, Charts); kada branch lang ang Drivers at mga ledger
+const scope = useReportScope();
+const branchOnlyTab = computed(() => scope.active.value && (isLedger.value || tab.value === "drivers"));
 </script>
 
 <template>
   <div class="reports-page">
-    <h5 class="fw-bold text-primary mb-4"><i class="bi bi-bar-chart-line me-2"></i>Reports &amp; Analytics</h5>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <h5 class="fw-bold text-primary mb-0"><i class="bi bi-bar-chart-line me-2"></i>Reports &amp; Analytics</h5>
+      <ScopeToggle />
+    </div>
 
     <ul class="nav nav-tabs mb-4 flex-nowrap overflow-auto report-tabs" role="tablist">
       <li v-for="t in TABS" :key="t.key" class="nav-item" :class="{ 'ms-lg-auto': t.key === 'cash' }">
@@ -51,16 +59,19 @@ const isLedger = computed(() => ["cash", "aging", "cashiers", "exceptions"].incl
       </li>
     </ul>
 
-    <KeepAlive>
+    <div v-if="branchOnlyTab" class="alert alert-info small">
+      <i class="bi bi-info-circle me-1"></i>Kada branch lang ang report na ito. Piliin ang isang branch sa itaas (o lumipat ng branch sa sidebar).
+    </div>
+    <KeepAlive :key="scope.active.value ? 'all' : 'branch'">
       <DailyTab v-if="tab === 'daily'" />
       <MtdTab v-else-if="tab === 'mtd'" />
       <ItemsTab v-else-if="tab === 'items'" key="items" group="day" />
       <ItemsTab v-else-if="tab === 'ytditems'" key="ytditems" group="month" />
       <YtdTab v-else-if="tab === 'ytd'" />
       <ChartsTab v-else-if="tab === 'charts'" />
-      <DriversTab v-else-if="tab === 'drivers'" />
+      <DriversTab v-else-if="tab === 'drivers' && !branchOnlyTab" />
     </KeepAlive>
-    <LedgerTab v-if="isLedger" :key="tab" :kind="tab" />
+    <LedgerTab v-if="isLedger && !branchOnlyTab" :key="tab" :kind="tab" />
   </div>
 </template>
 

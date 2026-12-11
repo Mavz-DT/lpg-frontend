@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../../services/api.js";
+import { scopeParams } from "../../../composables/useReportScope.js";
 import StatCard from "./StatCard.vue";
 import ReportTable from "./ReportTable.vue";
 import { today, addDays, peso, kg, int, r2, sumRows, dayLabel, weekday } from "./shared.js";
@@ -15,7 +16,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    data.value = (await api.get("/reports/daily", { params: { day: day.value } })).data;
+    data.value = (await api.get("/reports/daily", { params: { day: day.value, ...scopeParams() } })).data;
   } catch (e) {
     error.value = errMsg(e);
   } finally {

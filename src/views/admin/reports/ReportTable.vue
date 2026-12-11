@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
-import { useAuthStore } from "../../../stores/auth.js";
+import { useReportScope } from "../../../composables/useReportScope.js";
 import { exportCsv, exportPdf, formatCell, cellValue } from "../../../utils/exportReport.js";
 
 // ============================================================================
@@ -26,7 +26,7 @@ const props = defineProps({
   maxHeight: { type: String, default: "" },
 });
 const emit = defineEmits(["row-click"]);
-const auth = useAuthStore();
+const scope = useReportScope(); // pangalan sa PDF: branch, o "Lahat ng branch"
 
 const isNum = (c) => ["money", "int", "kg", "pct"].includes(c.type);
 const show = (c, v) => {
@@ -37,13 +37,13 @@ const footFlat = computed(() => props.foot.map((f) => ({ __flat: true, ...f.valu
 
 const exporting = ref(false);
 const err = ref("");
-const doCsv = () => exportCsv(props.filename, props.columns, props.rows, footFlat.value);
+const doCsv = () => exportCsv(props.filename + scope.fileSuffix.value, props.columns, props.rows, footFlat.value);
 async function doPdf() {
   exporting.value = true;
   err.value = "";
   try {
     await exportPdf({
-      filename: props.filename, title: props.title, subtitle: props.subtitle, businessName: auth.businessName,
+      filename: props.filename + scope.fileSuffix.value, title: props.title, subtitle: props.subtitle, businessName: scope.label.value,
       columns: props.columns, rows: props.rows, totalRow: footFlat.value, landscape: props.columns.length > 7,
     });
   } catch (e) {

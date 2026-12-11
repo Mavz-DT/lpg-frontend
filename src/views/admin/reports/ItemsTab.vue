@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../../services/api.js";
+import { scopeParams } from "../../../composables/useReportScope.js";
 import ReportTable from "./ReportTable.vue";
 import { thisMonth, thisYear, MONTHS, monthRange, yearRange, monthLabel, weekday, dayLabel, r2, sumRows, avgRow } from "./shared.js";
 
@@ -23,7 +24,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    data.value = (await api.get("/reports/items", { params: { ...range.value, group: props.group, channel: isDay ? channel.value : "all" } })).data;
+    data.value = (await api.get("/reports/items", { params: { ...range.value, group: props.group, channel: isDay ? channel.value : "all", ...scopeParams() } })).data;
   } catch (e) {
     error.value = errMsg(e);
   } finally {

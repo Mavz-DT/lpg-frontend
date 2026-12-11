@@ -1,11 +1,13 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import CylinderMeter from "../../components/charts/CylinderMeter.vue";
 import ColumnChart from "../../components/charts/ColumnChart.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { LINE_LABEL } from "../../utils/receipt.js";
+import ScopeToggle from "../../components/ScopeToggle.vue";
+import { useReportScope, scopeParams } from "../../composables/useReportScope.js";
 
 // ADMIN: buong KPIs + graphs + tubo. STAFF: ngayong araw lang (walang revenue/cost).
 const auth = useAuthStore();
@@ -47,14 +49,34 @@ const dueAlert = computed(() => {
   return s && (s.overdueCount || s.todayCount || s.soonCount) ? s : null;
 });
 
-onMounted(async () => {
-  api.get("/customers/utang-due", { params: { within: 7 } }).then((r) => { udue.value = r.data; }).catch(() => {});
+// Multi-branch: "Lahat ng branch" (ADMIN ng main) — pinagsamang KPIs, charts at stock + table kada branch
+const scope = useReportScope();
+const perBranch = ref(null);
+const loading = ref(false);
+async function load() {
+  loading.value = true;
+  error.value = "";
   try {
-    data.value = (await api.get("/dashboard")).data;
-    if (data.value.role === "ADMIN") trends.value = (await api.get("/dashboard/trends", { params: { months: 12 } })).data;
+    const sp = scopeParams();
+    data.value = (await api.get("/dashboard", { params: sp })).data;
+    if (data.value.role === "ADMIN") {
+      const [tr, ov] = await Promise.all([
+        api.get("/dashboard/trends", { params: { months: 12, ...sp } }),
+        scope.active.value ? api.get("/branches/overview", { params: { from: `${data.value.today.slice(0, 7)}-01`, to: data.value.today } }) : null,
+      ]);
+      trends.value = tr.data;
+      perBranch.value = ov?.data || null;
+    }
   } catch (e) {
     error.value = errMsg(e);
+  } finally {
+    loading.value = false;
   }
+}
+watch(() => scope.active.value, load);
+onMounted(() => {
+  api.get("/customers/utang-due", { params: { within: 7 } }).then((r) => { udue.value = r.data; }).catch(() => {});
+  load();
 });
 </script>
 
@@ -65,12 +87,19 @@ onMounted(async () => {
         <h5 class="fw-bold mb-0">Dashboard</h5>
         <small class="text-muted">Business day {{ data?.today }} · Mabuhay, {{ auth.fullName || auth.username }}!</small>
       </div>
-      <router-link v-if="auth.isAdmin" to="/reports" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up me-1"></i>Reports</router-link>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <ScopeToggle v-if="auth.isAdmin" />
+        <span v-if="loading && data" class="spinner-border spinner-border-sm text-muted"></span>
+        <router-link v-if="auth.isAdmin" to="/reports" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up me-1"></i>Reports</router-link>
+      </div>
+    </div>
+    <div v-if="scope.active.value && data?.scope === 'all'" class="alert alert-primary py-2 small mb-3">
+      <i class="bi bi-diagram-3 me-1"></i><b>Lahat ng branch ({{ scope.count.value }})</b> — pinagsamang benta, gastos, kaha, utang at stock. Ang mga link (hal. Follow-up, Deposits) ay papunta sa branch na nakabukas.
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
     <div v-if="!data && !error" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
 
-    <router-link v-if="dueAlert" to="/follow-up?tab=utang" class="alert d-flex flex-wrap align-items-center gap-2 py-2 small text-decoration-none"
+    <router-link v-if="dueAlert && !scope.active.value" to="/follow-up?tab=utang" class="alert d-flex flex-wrap align-items-center gap-2 py-2 small text-decoration-none"
       :class="dueAlert.overdueCount ? 'alert-danger' : dueAlert.todayCount ? 'alert-warning' : 'alert-info'">
       <i class="bi bi-calendar2-week fs-5"></i>
       <b>Due ng utang:</b>
@@ -168,6 +197,28 @@ onMounted(async () => {
           <small class="text-muted">Ngayong araw: <span :class="data.todaySummary.netProfit >= 0 ? 'text-success' : 'text-danger'">{{ formatPeso(data.todaySummary.netProfit) }}</span></small>
         </div></div></div>
       </div>
+
+      <!-- Multi-branch: kada branch (ngayong buwan) -->
+      <div v-if="scope.active.value && perBranch" class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <h6 class="fw-bold mb-2"><i class="bi bi-diagram-3 me-1"></i>Kada branch <small class="text-muted fw-normal">(ngayong buwan; utang at stock ay ngayon)</small></h6>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle small mb-0">
+            <thead class="table-light"><tr><th>Branch</th><th class="text-end">Benta ngayon</th><th class="text-end">Benta ngayong buwan</th><th class="text-end">Net kita</th><th class="text-end">Cash sa kaha</th><th class="text-end">Utang</th><th class="text-end">Full / Empty</th></tr></thead>
+            <tbody>
+              <tr v-for="r in perBranch.rows" :key="r.tenant.id">
+                <td class="fw-semibold">{{ r.tenant.isMain ? "★ " : "" }}{{ r.tenant.businessName }} <span v-if="r.tenant.inTrial" class="badge text-bg-info">trial</span></td>
+                <td class="text-end">{{ formatPeso(r.today.revenue) }}</td>
+                <td class="text-end">{{ formatPeso(r.summary.revenue) }}</td>
+                <td class="text-end" :class="{ 'text-danger': r.summary.netProfit < 0 }">{{ formatPeso(r.summary.netProfit) }}</td>
+                <td class="text-end">{{ formatPeso(r.summary.cashOnHand) }}</td>
+                <td class="text-end">{{ formatPeso(r.debt) }}</td>
+                <td class="text-end">{{ r.stock.full }} / {{ r.stock.empty }}</td>
+              </tr>
+            </tbody>
+            <tfoot class="fw-bold"><tr><td>Kabuuan</td><td class="text-end">{{ formatPeso(perBranch.totals.today.revenue) }}</td><td class="text-end">{{ formatPeso(perBranch.totals.summary.revenue) }}</td><td class="text-end">{{ formatPeso(perBranch.totals.summary.netProfit) }}</td><td class="text-end">{{ formatPeso(perBranch.totals.summary.cashOnHand) }}</td><td class="text-end">{{ formatPeso(perBranch.totals.debt) }}</td><td class="text-end">{{ perBranch.totals.stock.full }} / {{ perBranch.totals.stock.empty }}</td></tr></tfoot>
+          </table>
+        </div>
+      </div></div>
 
       <div class="row g-3 mb-3">
         <div class="col-12 col-lg-7"><div class="card border-0 shadow-sm h-100"><div class="card-body">

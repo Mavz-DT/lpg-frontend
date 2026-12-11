@@ -16,6 +16,11 @@ export const HELP = {
         "Kita kada tangke: lumalabas lang kapag may nakalagay na puhunan sa Price Update.",
         "Due ng utang (banner sa itaas): bilang at halaga ng overdue, due ngayon, at sa loob ng 7 araw. I-click para buksan ang Follow-up → Due ng utang.",
       ] },
+      { h: "May branch? (ADMIN ng main)", items: [
+        "Sa kanang itaas, piliin ang pangalan ng branch (datos ng branch na nakabukas) o \"Lahat ng branch\" (pinagsamang benta, gastos, kaha, utang, stock at charts).",
+        "Sa \"Lahat ng branch\", may table na \"Kada branch\": benta ngayon at ngayong buwan, net kita, kaha, utang at Full/Empty ng bawat branch, at ang kabuuan.",
+        "Ang mga link (hal. Follow-up, Deposits) ay papunta pa rin sa branch na nakabukas.",
+      ] },
     ],
   },
   "/pos": {
@@ -417,6 +422,8 @@ export const HELP = {
       ] },
       { h: "Tips", items: [
         "Bawat table ay may Fullscreen, PDF at CSV (Excel) na button sa kanang itaas.",
+        "May branch? Piliin ang \"Lahat ng branch\" sa kanang itaas para sa pinagsamang Daily Summary, Month to Date, Item Summary, YTD Items, Year to Date at Charts. Iisang hilera ang parehong brand × size. Ang PDF/CSV ay may tatak na \"Lahat ng branch\".",
+        "Kada branch lang ang Cash, Utang Aging, Cashiers, Audit at Drivers — piliin ang isang branch para makita ang mga ito.",
         "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills. Kung paano hinahati ang Bills at Sahod at kung ano ang ibinabawas sa Cash on Hand ay nasa Summary Calculations.",
         "Ang Qty ng tangke ay Refill + Swap + New Set + Hiram + Hulugan; ang accessories ay bilang ng piraso.",
         "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang. I-click ang customer para buksan.",

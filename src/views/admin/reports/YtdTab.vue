@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import api, { errMsg } from "../../../services/api.js";
+import { scopeParams } from "../../../composables/useReportScope.js";
 import StatCard from "./StatCard.vue";
 import ReportTable from "./ReportTable.vue";
 import { thisYear, MONTHS, yearRange, peso, kg, int, r2, pct, flat } from "./shared.js";
@@ -18,8 +19,8 @@ async function load() {
   error.value = "";
   try {
     const [r, p] = await Promise.all([
-      api.get("/reports/sales", { params: { ...yearRange(year.value), group: "month", fill: 1 } }),
-      year.value === thisYear ? api.get("/reports/period", { params: { period: "ytd" } }).catch(() => null) : null,
+      api.get("/reports/sales", { params: { ...yearRange(year.value), group: "month", fill: 1, ...scopeParams() } }),
+      year.value === thisYear ? api.get("/reports/period", { params: { period: "ytd", ...scopeParams() } }).catch(() => null) : null,
     ]);
     data.value = r.data;
     prev.value = p?.data?.previous || null;
