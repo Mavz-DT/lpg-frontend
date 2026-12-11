@@ -32,6 +32,7 @@ export const HELP = {
       ] },
       { h: "Cash drawer", items: [
         "Giveaways (kapag naka-on): may \"+ Giveaway\" sa resibo kapag may customer — para maitala agad ang libreng regalo kasabay ng benta.",
+        "Naka-off ito bilang default: i-on sa Settings → Mga Feature → Cash drawer.",
         "Pagka-save ng benta, may \"Buksan ang drawer\" sa resibo — para maipasok ang bayad at makakuha ng panukli. Pwede rin sa resibo ng bayad sa utang at sa hulog.",
         "Sa ▾ sa tabi ng button, piliin ang paraan (naka-save sa device na ito): RawBT (Bluetooth printer sa Android) o USB / System.",
         "USB / System: sa Windows, i-on ang \"Open cash drawer\" (o \"Cash drawer: before/after printing\") sa Printer properties ng printer driver. Magpi-print ito ng maliit na slip para bumukas ang drawer.",
@@ -148,7 +149,7 @@ export const HELP = {
       "Ilagay ang item, Total Price, at kung saan galing ang pambayad: OWNER (sariling pera) o KAHA (ibabawas sa Cash sa kaha).",
       "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
       "Ibinabawas ang lahat ng expenses sa Net kita sa Dashboard at Reports.",
-      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
+      "Buksan ang drawer (itaas, kanan; kapag naka-on ang Cash drawer sa Settings): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/maintenance": {
@@ -158,7 +159,7 @@ export const HELP = {
       "Ang 'Last Changed' ay nagpapakita kung ilang araw na mula sa huling pagpapagawa ng parehong item — pula kapag 90 araw pataas.",
       "Kapag may Total Price, piliin kung OWNER o KAHA (ibabawas sa Cash sa kaha). Kasama ito sa gastos at ibinabawas sa Net kita.",
       "STAFF: ngayong araw lang. ADMIN: pwedeng ibang petsa, at may edit at delete.",
-      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
+      "Buksan ang drawer (itaas, kanan; kapag naka-on ang Cash drawer sa Settings): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/driver-locator": {
@@ -262,7 +263,7 @@ export const HELP = {
       "Mga buwanang gastusin: kuryente, tubig, upa, internet, atbp.",
       "Piliin ang buwan na sinasaklaw ng bill. Kapag bayad na, ilagay ang Date Paid at kung Owner o Kaha.",
       "Hinahati ang kabuuang bills sa operating days ng buwan (hal. ÷26 kapag sarado tuwing Linggo) at ibinabawas sa Net kita — gaya ng WRS. Ang mga araw na sarado ay nasa Settings → Schedule.",
-      "Buksan ang drawer (itaas, kanan): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
+      "Buksan ang drawer (itaas, kanan; kapag naka-on ang Cash drawer sa Settings): binubuksan ang cash drawer na nakakabit sa printer. Kapag Kaha + Cash ang pinili, may \"Kumuha sa kaha\" din sa tabi. Hindi ito nagtatala ng gastos; i-Record pa rin.",
     ] }],
   },
   "/unsettled": {
@@ -349,7 +350,7 @@ export const HELP = {
     title: "Settings",
     sections: [{ h: "Paano", items: [
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
-      "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways, Cash drawer. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
       "Schedule: piliin ang mga araw na sarado ang tindahan (default Linggo) — dito nakabase ang paghati ng Monthly Bills (hal. ÷26).",

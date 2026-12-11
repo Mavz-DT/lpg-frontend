@@ -1,6 +1,6 @@
 <script setup>
 // "Buksan ang drawer" — cash drawer na nakakabit sa printer. May maliit na menu para piliin ang paraan
-// (RawBT o USB / System); naka-save kada device.
+// (RawBT o USB / System); naka-save kada device. Lumalabas lang kapag naka-on sa Settings (enableCashDrawer).
 import { ref } from "vue";
 import { useAuthStore } from "../stores/auth.js";
 import { DRAWER_MODES, getDrawerMode, setDrawerMode, openCashDrawer } from "../utils/cashDrawer.js";
@@ -29,7 +29,7 @@ function choose(m) { mode.value = m; setDrawerMode(m); menu.value = false; }
 </script>
 
 <template>
-  <span class="cash-drawer-btn position-relative d-inline-flex">
+  <span v-if="auth.settings.enableCashDrawer" class="cash-drawer-btn position-relative d-inline-flex">
     <span class="btn-group" :class="`btn-group-${size}`">
       <button type="button" class="btn fw-semibold" :class="btnClass" :title="`Buksan ang cash drawer (${DRAWER_MODES[mode]})`" @click="open">
         <i class="bi me-1" :class="done ? 'bi-check2-circle' : 'bi-safe2'"></i>{{ done ? "Binuksan" : label }}

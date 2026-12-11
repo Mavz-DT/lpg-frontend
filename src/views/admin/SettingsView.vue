@@ -27,6 +27,7 @@ const form = reactive({
   closedWeekdays: [0],
   enableProductQr: false,
   enableGiveaways: false,
+  enableCashDrawer: false,
 });
 const WEEKDAYS = [[0, "Linggo"], [1, "Lunes"], [2, "Martes"], [3, "Miyerkules"], [4, "Huwebes"], [5, "Biyernes"], [6, "Sabado"]];
 function toggleClosed(d) {
@@ -51,6 +52,7 @@ function fill(s) {
   form.closedWeekdays = [...(s.closedWeekdays ?? [0])];
   form.enableProductQr = !!s.enableProductQr;
   form.enableGiveaways = !!s.enableGiveaways;
+  form.enableCashDrawer = !!s.enableCashDrawer;
 }
 
 async function load() {
@@ -238,6 +240,15 @@ onMounted(load);
               <label class="form-check-label small" for="tgGive">
                 <strong>Giveaways</strong>
                 <span class="text-muted">(calendar, payong, tasa… na libreng regalo: may stock, walang presyo, at nakatala sa bawat customer kung kailan nakatanggap)</span>
+              </label>
+            </div>
+
+            <hr class="my-3">
+            <div class="form-check form-switch mb-2">
+              <input id="tgDrawer" v-model="form.enableCashDrawer" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="tgDrawer">
+                <strong>Cash drawer</strong>
+                <span class="text-muted">(button na "Buksan ang drawer" sa resibo at sa Expenses, Maintenance at Bills — para sa kaha na nakakabit sa printer, RawBT o USB)</span>
               </label>
             </div>
 
