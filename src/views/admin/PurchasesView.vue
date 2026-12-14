@@ -98,7 +98,10 @@ const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now
 let uid = 0;
 const blankLine = () => ({ uid: ++uid, productId: "", receiveType: "REFILL", qty: 1, unitCost: "", invoiceAmount: "" });
 const form = reactive({});
+// Edit ng naka-save na PO: parehong form; null = bagong pagbili
+const editPo = ref(null);
 function openNew() {
+  editPo.value = null;
   Object.assign(form, {
     clientId: newClientId(), supplierId: "", invoiceNo: "", invoiceDate: toDateInput(new Date()), dueDate: "",
     lines: [blankLine()], otherCharges: "", discount: "", invoiceTotal: "", notes: "",
@@ -115,6 +118,20 @@ const dueHint = computed(() => {
   const base = form.invoiceDate ? new Date(`${form.invoiceDate}T00:00:00+08:00`) : new Date();
   return `Auto: ${fmtDay(new Date(base.getTime() + s.termsDays * 86400000))} (terms ${s.termsDays} araw)`;
 });
+function openEdit(po) {
+  editPo.value = po;
+  Object.assign(form, {
+    clientId: newClientId(), supplierId: String(po.supplier?._id || po.supplier), invoiceNo: po.invoiceNo || "",
+    invoiceDate: toDateInput(po.invoiceDate), dueDate: toDateInput(po.dueDate),
+    lines: po.lines.map((l) => ({ uid: ++uid, productId: String(l.product), receiveType: l.receiveType, qty: l.qty, unitCost: l.unitCost, invoiceAmount: l.invoiceAmount ?? "" })),
+    otherCharges: po.otherCharges || "", discount: po.discount || "", invoiceTotal: po.invoiceTotal ?? "", notes: po.notes || "",
+    payNow: false, payment: { amount: "", method: "CASH", refNo: "", source: "" },
+  });
+  newErr.value = "";
+  detail.value = null;
+  newOpen.value = true;
+  loadRefs().catch(() => {});
+}
 function onLineProduct(l) {
   if (isAcc(productById(l.productId))) l.receiveType = "NEW";
 }
@@ -136,7 +153,8 @@ function costPreview(l) {
 }
 const emptyShort = (l) => {
   if (l.receiveType !== "REFILL" || !l.productId) return false;
-  return (invByProduct.value.get(l.productId)?.emptyQty || 0) < Number(l.qty);
+  const back = (editPo.value?.lines || []).filter((x) => String(x.product) === l.productId && x.receiveType === "REFILL").reduce((t, x) => t + x.qty, 0);
+  return (invByProduct.value.get(l.productId)?.emptyQty || 0) + back < Number(l.qty);
 };
 const formReady = computed(() => form.supplierId && form.lines?.length && form.lines.every((l) => l.productId && Number(l.qty) >= 1 && l.unitCost !== "") && totalC.value >= 0
   && (!form.payNow || !(Number(form.payment.amount) > 0) || !!form.payment.source));
@@ -158,9 +176,19 @@ async function submitNew() {
       })),
       ...(form.payNow && Number(form.payment.amount) > 0 ? { payment: { ...form.payment, amount: Number(form.payment.amount) } } : {}),
     };
-    const { data } = await api.post("/purchases", body);
-    newOpen.value = false;
-    notify(`Naitala ang PO #${data.poNo} — ${formatPeso(data.total)}. Na-update ang stock at average cost.`);
+    let data;
+    if (editPo.value) {
+      delete body.clientId;
+      delete body.payment;
+      data = (await api.put(`/purchases/${editPo.value._id}`, body)).data;
+      newOpen.value = false;
+      editPo.value = null;
+      notify(`Na-edit ang PO #${data.poNo} — ${formatPeso(data.total)}.${data.edits?.at(-1)?.itemsChanged ? " Inayos ang stock at average cost." : ""}`);
+    } else {
+      data = (await api.post("/purchases", body)).data;
+      newOpen.value = false;
+      notify(`Naitala ang PO #${data.poNo} — ${formatPeso(data.total)}. Na-update ang stock at average cost.`);
+    }
     tab.value = "list";
     await Promise.all([loadList(), loadRefs()]);
     openDetail(data);
@@ -459,7 +487,11 @@ onMounted(async () => {
     </template>
 
     <!-- ===================== MODAL: Bagong pagbili ===================== -->
-    <AppModal v-if="newOpen" title="Bagong Pagbili (Purchase Order)" icon="bi-bag-plus" size="modal-xl" @close="newOpen = false">
+    <AppModal v-if="newOpen" :title="editPo ? `I-edit ang PO #${editPo.poNo}` : 'Bagong Pagbili (Purchase Order)'" :icon="editPo ? 'bi-pencil-square' : 'bi-bag-plus'" size="modal-xl" @close="newOpen = false">
+      <div v-if="editPo" class="alert alert-info py-2 small">
+        <i class="bi bi-info-circle me-1"></i>Kapag binago ang item (product, uri, dami, presyo), ibabalik muna ang dating stock at average cost, tapos ilalapat ang bago. Mananatili ang mga bayad.
+        <span v-if="editPo.amountPaid > 0">Hindi puwedeng bumaba ang total sa nabayaran na ({{ formatPeso(editPo.amountPaid) }}).</span>
+      </div>
       <div v-if="newErr" class="alert alert-danger py-2 small">{{ newErr }}</div>
       <div class="row g-2 mb-3">
         <div class="col-12 col-md-4">
@@ -561,7 +593,7 @@ onMounted(async () => {
               <label class="form-label small fw-semibold" for="poNotes">Note</label>
               <input id="poNotes" v-model="form.notes" type="text" maxlength="300" class="form-control form-control-sm" />
             </div>
-            <div class="col-12">
+            <div v-if="!editPo" class="col-12">
               <div class="form-check form-switch">
                 <input id="poPayNow" v-model="form.payNow" class="form-check-input" type="checkbox" />
                 <label class="form-check-label small fw-semibold" for="poPayNow">May bayad na ngayon</label>
@@ -605,10 +637,10 @@ onMounted(async () => {
         </div>
       </div>
       <template #footer>
-        <small class="text-muted me-auto">Pag-save: dadagdag sa stock at ia-update ang average cost.</small>
+        <small class="text-muted me-auto">{{ editPo ? "Pag-save: aayusin ang stock at average cost ayon sa bagong item." : "Pag-save: dadagdag sa stock at ia-update ang average cost." }}</small>
         <button class="btn btn-light btn-sm" @click="newOpen = false">Cancel</button>
         <button class="btn btn-primary btn-sm fw-semibold" :disabled="newBusy || !formReady || form.lines.some(emptyShort)" @click="submitNew">
-          <span v-if="newBusy" class="spinner-border spinner-border-sm me-1"></span>I-save ang Pagbili
+          <span v-if="newBusy" class="spinner-border spinner-border-sm me-1"></span>{{ editPo ? "I-save ang pagbabago" : "I-save ang Pagbili" }}
         </button>
       </template>
     </AppModal>
@@ -623,7 +655,11 @@ onMounted(async () => {
         <div><span class="text-muted">Ni:</span> {{ detail.createdByName }}</div>
       </div>
       <div v-if="detail.status === 'VOIDED'" class="alert alert-secondary py-1 px-2 small">Voided {{ fmtDate(detail.voidedAt) }} ni {{ detail.voidedByName }}: {{ detail.voidReason }}</div>
-      <div v-else-if="detail.hasMismatch" class="alert alert-warning py-1 px-2 small"><i class="bi bi-exclamation-triangle me-1"></i>May hindi tugma sa invoice — tingnan ang mga pulang halaga.</div>
+      <div v-if="detail.edits?.length" class="small text-muted mb-2">
+        <i class="bi bi-pencil me-1"></i>Na-edit {{ detail.edits.length }}× · huli ni {{ detail.edits.at(-1).byName }}, {{ fmtDate(detail.edits.at(-1).at) }}.
+        <span :title="detail.edits.at(-1).before?.lines?.join('\n')">Dati: {{ formatPeso(detail.edits.at(-1).before?.total || 0) }}</span>
+      </div>
+      <div v-if="detail.status !== 'VOIDED' && detail.hasMismatch" class="alert alert-warning py-1 px-2 small"><i class="bi bi-exclamation-triangle me-1"></i>May hindi tugma sa invoice — tingnan ang mga pulang halaga.</div>
 
       <div class="table-responsive">
         <table class="table table-sm small align-middle">
@@ -709,6 +745,7 @@ onMounted(async () => {
           :title="detail.amountPaid > 0 ? 'I-void muna ang mga bayad' : 'Ibabawas ulit ang stock'" @click="voidPo">
           <i class="bi bi-x-circle me-1"></i>I-void ang PO
         </button>
+        <button v-if="detail.status === 'ACTIVE'" class="btn btn-outline-primary btn-sm" @click="openEdit(detail)"><i class="bi bi-pencil-square me-1"></i>I-edit</button>
         <button class="btn btn-light btn-sm" @click="detail = null">Isara</button>
       </template>
     </AppModal>

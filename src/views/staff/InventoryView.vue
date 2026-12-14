@@ -30,6 +30,7 @@ const MOVE_LABEL = {
   SALE_VOID: { label: "Void ng benta", cls: "bg-danger-subtle text-danger border border-danger-subtle" },
   SALE_STOCK_CORRECTION: { label: "Stock correction (POS)", cls: "bg-info-subtle text-info-emphasis border border-info-subtle" },
   PURCHASE_VOID: { label: "Void ng pagbili", cls: "bg-danger-subtle text-danger border border-danger-subtle" },
+  PURCHASE_EDIT: { label: "Edit ng pagbili", cls: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" },
   INSTALLMENT_COMPLETE: { label: "Hulugan: bayad na", cls: "bg-primary-subtle text-primary border border-primary-subtle" },
   INSTALLMENT_REOPEN: { label: "Hulugan: binuksan ulit", cls: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" },
   INSTALLMENT_REPOSSESS: { label: "Hulugan: binawi", cls: "bg-dark text-white" },

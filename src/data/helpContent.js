@@ -370,6 +370,8 @@ export const HELP = {
       "Sa phone, isang card kada item (Product, Uri, Dami, Presyo, Halaga sa invoice). \"Isa pang item\" para magdagdag; \"Tanggalin\" para alisin.",
       "Ilagay ang halaga at total na nakasulat sa invoice para ma-check kung tama ang compute ng supplier — pula kapag hindi tugma.",
       "Pag-save: dadagdag sa stock at awtomatikong ia-update ang average cost (puhunan) — hiwalay ang gas, ang bagong tangke, at ang accessories.",
+      "Mali ang nailagay (uri, dami, presyo, supplier, invoice no.)? Buksan ang PO → I-edit → I-save ang pagbabago. Kapag binago ang item, ibinabalik muna ang dating stock at average cost, tapos inilalapat ang bago. Nananatili ang mga bayad (pero hindi puwedeng bumaba ang total sa nabayaran na). Makikita ang \"Na-edit\" at ang dating total.",
+      "Hindi na mababago ang item kapag may mas bagong PO para sa parehong item (masisira ang average cost); header lang ang puwede. Para sa maling dami, gamitin ang Adjust sa Inventory.",
       "Bayad: Hindi pa bayad → Partial → Bayad na. Itala ang bawat bayad (cash, GCash, bank, tseke). Ang maling bayad ay i-void (hindi nabubura).",
       "Piliin kung saan galing ang pambayad: OWNER (sariling pera — hindi apektado ang kaha) o KAHA (galing sa benta — ibabawas sa Cash sa kaha, o sa GCash/Bank, sa araw ng bayad). Ang tseke ay laging Owner.",
       "Utang sa Supplier: kabuuang balanse at mga lampas na sa due date. Ang due date ay galing sa terms ng supplier kung hindi inilagay.",
