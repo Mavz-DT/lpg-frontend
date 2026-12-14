@@ -487,51 +487,62 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="table-responsive">
-        <table class="table table-sm align-middle small mb-1">
-          <thead class="table-light"><tr>
-            <th style="min-width: 190px;">Product</th><th style="min-width: 150px;">Uri</th><th style="width: 80px;">Dami</th>
-            <th style="min-width: 120px;">Presyo / pc</th><th class="text-end">Compute</th><th style="min-width: 130px;">Halaga sa invoice</th><th></th>
-          </tr></thead>
-          <tbody>
-            <template v-for="(l, i) in form.lines" :key="l.uid">
-              <tr>
-                <td>
-                  <select v-model="l.productId" class="form-select form-select-sm" :aria-label="`Product ${i + 1}`" @change="onLineProduct(l)">
-                    <option value="" disabled>Piliin…</option>
-                    <optgroup label="LPG"><option v-for="x in products.filter((y) => !isAcc(y))" :key="x._id" :value="x._id">{{ x.brand }} {{ x.size }}{{ x.active ? "" : " (inactive)" }}</option></optgroup>
-                    <optgroup label="Accessories"><option v-for="x in products.filter(isAcc)" :key="x._id" :value="x._id">{{ x.brand }} {{ x.size }}{{ x.active ? "" : " (inactive)" }}</option></optgroup>
-                  </select>
-                </td>
-                <td>
-                  <select v-model="l.receiveType" class="form-select form-select-sm" :disabled="isAcc(productById(l.productId))" :aria-label="`Uri ${i + 1}`">
-                    <option value="REFILL">Refill (exchange)</option>
-                    <option value="NEW">Bagong tangke / item</option>
-                  </select>
-                </td>
-                <td><input v-model.number="l.qty" type="number" min="1" step="1" class="form-control form-control-sm" :aria-label="`Dami ${i + 1}`" /></td>
-                <td><input v-model="l.unitCost" type="number" min="0" step="0.01" class="form-control form-control-sm" :aria-label="`Presyo ${i + 1}`" /></td>
-                <td class="text-end fw-semibold">{{ formatPeso(p(lineTotalC(l))) }}</td>
-                <td>
-                  <input v-model="l.invoiceAmount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="opsyonal"
-                    :class="{ 'is-invalid': lineDiffC(l) !== 0 }" :aria-label="`Halaga sa invoice ${i + 1}`" />
-                </td>
-                <td><button class="btn btn-sm btn-link text-danger" :disabled="form.lines.length === 1" :aria-label="`Tanggalin ${i + 1}`" @click="form.lines.splice(i, 1)"><i class="bi bi-trash"></i></button></td>
-              </tr>
-              <tr v-if="l.productId" class="border-0">
-                <td colspan="7" class="pt-0 pb-2 border-0 small text-muted">
-                  <span v-if="costPreview(l)">
-                    <i class="bi bi-calculator me-1"></i>{{ costPreview(l).label }}:
-                    {{ costPreview(l).old == null ? "wala pa" : formatPeso(costPreview(l).old) }} ({{ costPreview(l).full }} full) →
-                    <strong class="text-body">≈ {{ formatPeso(costPreview(l).next) }}</strong>
-                  </span>
-                  <span v-if="lineDiffC(l) !== 0" class="text-danger ms-2"><i class="bi bi-exclamation-triangle me-1"></i>Invoice {{ lineDiffC(l) > 0 ? "mas mataas" : "mas mababa" }} ng {{ formatPeso(Math.abs(p(lineDiffC(l)))) }}</span>
-                  <span v-if="emptyShort(l)" class="text-danger ms-2"><i class="bi bi-exclamation-circle me-1"></i>Kulang ang empty ({{ invByProduct.get(l.productId)?.emptyQty || 0 }}) para sa exchange</span>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
+      <!-- Mga item: grid na may label (card kada item sa phone; isang hilera sa malaking screen) -->
+      <div class="po-lines mb-1">
+        <div class="row g-2 po-head d-none d-lg-flex small fw-semibold text-muted px-2">
+          <div class="col-lg-3">Product</div><div class="col-lg-2">Uri</div><div class="col-lg-1">Dami</div>
+          <div class="col-lg-2">Presyo / pc</div><div class="col-lg-1 text-end">Compute</div><div class="col-lg-2">Halaga sa invoice</div><div class="col-lg-1"></div>
+        </div>
+        <div v-for="(l, i) in form.lines" :key="l.uid" class="po-line border rounded-3 p-2 mb-2">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-lg-3">
+              <label class="po-lbl" :for="`poProd${l.uid}`">Product</label>
+              <select :id="`poProd${l.uid}`" v-model="l.productId" class="form-select form-select-sm" :aria-label="`Product ${i + 1}`" @change="onLineProduct(l)">
+                <option value="" disabled>Piliin…</option>
+                <optgroup label="LPG"><option v-for="x in products.filter((y) => !isAcc(y))" :key="x._id" :value="x._id">{{ x.brand }} {{ x.size }}{{ x.active ? "" : " (inactive)" }}</option></optgroup>
+                <optgroup label="Accessories"><option v-for="x in products.filter(isAcc)" :key="x._id" :value="x._id">{{ x.brand }} {{ x.size }}{{ x.active ? "" : " (inactive)" }}</option></optgroup>
+              </select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label class="po-lbl" :for="`poType${l.uid}`">Uri</label>
+              <!-- Accessories: laging bagong piraso (walang refill/exchange) -->
+              <div v-if="isAcc(productById(l.productId))" class="form-control form-control-sm bg-light text-muted text-truncate" :aria-label="`Uri ${i + 1}`" title="Ang accessories ay laging bagong piraso (walang refill/exchange)">Accessory (bago)</div>
+              <select v-else :id="`poType${l.uid}`" v-model="l.receiveType" class="form-select form-select-sm" :aria-label="`Uri ${i + 1}`">
+                <option value="REFILL">Refill (exchange)</option>
+                <option value="NEW">Bago (new set)</option>
+              </select>
+            </div>
+            <div class="col-4 col-sm-2 col-lg-1">
+              <label class="po-lbl" :for="`poQty${l.uid}`">Dami</label>
+              <input :id="`poQty${l.uid}`" v-model.number="l.qty" type="number" min="1" step="1" inputmode="numeric" class="form-control form-control-sm" :aria-label="`Dami ${i + 1}`" />
+            </div>
+            <div class="col-8 col-sm-4 col-lg-2">
+              <label class="po-lbl" :for="`poCost${l.uid}`">Presyo / pc</label>
+              <input :id="`poCost${l.uid}`" v-model="l.unitCost" type="number" min="0" step="0.01" inputmode="decimal" class="form-control form-control-sm" :aria-label="`Presyo ${i + 1}`" />
+            </div>
+            <div class="col-6 col-lg-1 text-lg-end">
+              <span class="po-lbl">Compute</span>
+              <div class="fw-semibold small py-1">{{ formatPeso(p(lineTotalC(l))) }}</div>
+            </div>
+            <div class="col-6 col-lg-2">
+              <label class="po-lbl" :for="`poInvAmt${l.uid}`">Halaga sa invoice</label>
+              <input :id="`poInvAmt${l.uid}`" v-model="l.invoiceAmount" type="number" min="0" step="0.01" inputmode="decimal" class="form-control form-control-sm" placeholder="opsyonal"
+                :class="{ 'is-invalid': lineDiffC(l) !== 0 }" :aria-label="`Halaga sa invoice ${i + 1}`" />
+            </div>
+            <div class="col-12 col-lg-1 text-end">
+              <button class="btn btn-sm btn-link text-danger" :disabled="form.lines.length === 1" :aria-label="`Tanggalin ${i + 1}`" @click="form.lines.splice(i, 1)"><i class="bi bi-trash"></i><span class="d-lg-none ms-1">Tanggalin</span></button>
+            </div>
+          </div>
+          <div v-if="l.productId" class="small text-muted mt-1">
+            <span v-if="costPreview(l)">
+              <i class="bi bi-calculator me-1"></i>{{ costPreview(l).label }}:
+              {{ costPreview(l).old == null ? "wala pa" : formatPeso(costPreview(l).old) }} ({{ costPreview(l).full }} full) →
+              <strong class="text-body">≈ {{ formatPeso(costPreview(l).next) }}</strong>
+            </span>
+            <span v-if="lineDiffC(l) !== 0" class="text-danger ms-2"><i class="bi bi-exclamation-triangle me-1"></i>Invoice {{ lineDiffC(l) > 0 ? "mas mataas" : "mas mababa" }} ng {{ formatPeso(Math.abs(p(lineDiffC(l)))) }}</span>
+            <span v-if="emptyShort(l)" class="text-danger ms-2"><i class="bi bi-exclamation-circle me-1"></i>Kulang ang empty ({{ invByProduct.get(l.productId)?.emptyQty || 0 }}) para sa exchange</span>
+          </div>
+        </div>
       </div>
       <button class="btn btn-sm btn-link px-0 mb-3" @click="form.lines.push(blankLine())"><i class="bi bi-plus-lg me-1"></i>Isa pang item</button>
 
@@ -745,3 +756,11 @@ onMounted(async () => {
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.po-lbl { display: block; font-size: 0.72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: 0.15rem; }
+@media (min-width: 992px) {
+  .po-lbl { display: none; }
+  .po-line { border: 0 !important; border-bottom: 1px solid var(--bs-border-color) !important; border-radius: 0 !important; margin-bottom: 0 !important; }
+}
+</style>

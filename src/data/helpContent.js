@@ -366,7 +366,8 @@ export const HELP = {
   "/purchases": {
     title: "Purchase Orders",
     sections: [{ h: "Paano", items: [
-      "Bagong Pagbili: piliin ang supplier, ilagay ang invoice no., at ang bawat item (Refill = exchange ng empty; Bago = bagong tangke o accessory), dami at presyo kada piraso.",
+      "Bagong Pagbili: piliin ang supplier, ilagay ang invoice no., at ang bawat item: product, Uri, dami at presyo kada piraso. Uri ng tangke: Refill (exchange) = empty kapalit ng full; Bago (new set) = bagong tangke. Ang accessory ay laging \"Accessory (bago)\" (walang refill), kaya hindi ito napapalitan.",
+      "Sa phone, isang card kada item (Product, Uri, Dami, Presyo, Halaga sa invoice). \"Isa pang item\" para magdagdag; \"Tanggalin\" para alisin.",
       "Ilagay ang halaga at total na nakasulat sa invoice para ma-check kung tama ang compute ng supplier — pula kapag hindi tugma.",
       "Pag-save: dadagdag sa stock at awtomatikong ia-update ang average cost (puhunan) — hiwalay ang gas, ang bagong tangke, at ang accessories.",
       "Bayad: Hindi pa bayad → Partial → Bayad na. Itala ang bawat bayad (cash, GCash, bank, tseke). Ang maling bayad ay i-void (hindi nabubura).",
