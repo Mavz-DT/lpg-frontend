@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -101,6 +101,58 @@ async function loadGifts() {
 }
 const giftsThisYear = computed(() => gifts.value.filter((g) => g.status === "ACTIVE" && g.year === new Date().getFullYear()));
 function onGiven() { giveOpen.value = false; notify("Naitala ang giveaway."); loadGifts(); tab.value = "gifts"; }
+
+// ===================== ADMIN: Deactivate / Delete / Merge =====================
+const router = useRouter();
+const blockersOf = (x) => {
+  const why = [];
+  if (x.balance) why.push(`utang ${formatPeso(x.balance)}`);
+  if (x.depositHeld) why.push(`deposit ${formatPeso(x.depositHeld)}`);
+  const held = (x.cylindersHeld || []).reduce((t, g) => t + (g.qty || 0), 0);
+  if (held) why.push(`${held} hawak na tangke`);
+  return why;
+};
+async function toggleActive() {
+  const on = !c.value.active;
+  if (!on && !confirm(`I-deactivate si ${c.value.name}? Mawawala siya sa paghahanap sa POS, tracking, follow-up at listahan, pero buo pa rin ang record niya. Puwede siyang i-activate ulit.`)) return;
+  try {
+    await api.patch(`/customers/${id}`, { active: on });
+    notify(on ? "Active na ulit ang customer." : "Na-deactivate ang customer.");
+    await loadCustomer();
+  } catch (e) { error.value = errMsg(e); }
+}
+const del = reactive({ open: false, confirmName: "", busy: false, err: "" });
+async function submitDelete() {
+  del.err = ""; del.busy = true;
+  try {
+    const { data } = await api.delete(`/customers/${id}`, { data: { confirmName: del.confirmName } });
+    del.open = false;
+    router.replace({ path: "/customers", query: { flash: `Nabura ang customer. ${data.kept.sales} benta at ${data.kept.payments} bayad ang naiwan sa reports bilang "Binurang customer".` } });
+  } catch (e) { del.err = errMsg(e); } finally { del.busy = false; }
+}
+const mg = reactive({ open: false, q: "", results: [], pick: null, busy: false, err: "" });
+let mgTimer = null;
+function openMerge() { Object.assign(mg, { open: true, q: "", results: [], pick: null, busy: false, err: "" }); }
+function mgSearch() {
+  clearTimeout(mgTimer);
+  mgTimer = setTimeout(async () => {
+    if (mg.q.trim().length < 2) { mg.results = []; return; }
+    try { mg.results = (await api.get("/customers/search", { params: { q: mg.q } })).data.filter((x) => x._id !== id); } catch { mg.results = []; }
+  }, 250);
+}
+async function mgChoose(x) {
+  try { mg.pick = (await api.get(`/customers/${x._id}`)).data; } catch (e) { mg.err = errMsg(e); }
+}
+async function submitMerge() {
+  mg.err = ""; mg.busy = true;
+  try {
+    const { data } = await api.post(`/customers/${id}/merge`, { fromId: mg.pick._id });
+    mg.open = false;
+    const m = data.moved;
+    notify(`Naisama si ${data.merged.name}: ${m.sales} benta, ${m.payments} bayad, ${m.loans} hiniram, ${m.plans} hulugan.`);
+    await reloadAll();
+  } catch (e) { mg.err = errMsg(e); } finally { mg.busy = false; }
+}
 
 async function reloadAll() {
   error.value = "";
@@ -336,6 +388,10 @@ onMounted(reloadAll);
               <li><button class="dropdown-item" @click="adjOpen = true; adjErr = ''">Opening / adjust ng utang</button></li>
               <li><button class="dropdown-item" @click="openOpeningLoan">Opening na hawak na cylinder</button></li>
               <li><button class="dropdown-item" @click="openLoanQty()">I-edit ang dami ng hawak na tangke</button></li>
+              <li><hr class="dropdown-divider" /></li>
+              <li><button class="dropdown-item" @click="openMerge"><i class="bi bi-intersect me-1"></i>I-merge ang doble dito…</button></li>
+              <li><button class="dropdown-item" @click="toggleActive"><i :class="['bi me-1', c.active ? 'bi-person-dash' : 'bi-person-check']"></i>{{ c.active ? "I-deactivate" : "I-activate ulit" }}</button></li>
+              <li><button class="dropdown-item text-danger" @click="Object.assign(del, { open: true, confirmName: '', err: '' })"><i class="bi bi-trash me-1"></i>I-delete ang customer…</button></li>
               <li v-if="auth.settings.enableInstallment"><button class="dropdown-item" @click="openOpeningInstallment">Opening na hulugan</button></li>
             </ul>
           </div>
@@ -667,6 +723,68 @@ onMounted(reloadAll);
     </AppModal>
 
     <EditDepositModal v-if="depEdit" :loans="depEdit" @close="depEdit = null" @saved="onDepSaved" />
+
+    <!-- ADMIN: merge -->
+    <AppModal v-if="mg.open" title="I-merge ang dobleng customer" icon="bi-intersect" @close="mg.open = false">
+      <div v-if="mg.err" class="alert alert-danger py-2 small">{{ mg.err }}</div>
+      <p class="small text-muted mb-2">Para sa iisang customer na nadoble (hal. mali ang spelling). Ililipat kay <b>{{ c.name }}</b> ang lahat ng record ng pipiliin mo: benta, bayad, utang, deposit, hiniram, hulugan at giveaways. Mabubura ang dobleng pangalan.</p>
+      <template v-if="!mg.pick">
+        <label class="form-label small fw-semibold" for="mgQ">Hanapin ang doble</label>
+        <input id="mgQ" v-model="mg.q" type="search" class="form-control form-control-sm" placeholder="Pangalan o numero" autocomplete="off" @input="mgSearch" />
+        <div class="list-group list-group-flush small mt-1">
+          <button v-for="x in mg.results" :key="x._id" type="button" class="list-group-item list-group-item-action py-1" @click="mgChoose(x)">
+            <strong>{{ x.name }}</strong> <span class="text-muted">{{ x.contactNumber }}</span>
+            <span v-if="x.customerType" class="badge text-bg-light border ms-1">{{ x.customerType }}</span>
+            <span v-if="x.balance" class="text-danger ms-1">utang {{ formatPeso(x.balance) }}</span>
+          </button>
+          <div v-if="mg.q.trim().length >= 2 && !mg.results.length" class="text-muted py-1">Walang nahanap.</div>
+        </div>
+      </template>
+      <template v-else>
+        <div class="row g-2 small align-items-stretch">
+          <div class="col-5"><div class="border rounded-3 p-2 h-100 bg-light">
+            <div class="text-muted">Isasama (mabubura ang pangalan)</div>
+            <div class="fw-bold text-decoration-line-through">{{ mg.pick.name }}</div>
+            <div>{{ mg.pick.contactNumber || "—" }}</div>
+            <div>Utang: {{ formatPeso(mg.pick.balance) }} · Deposit: {{ formatPeso(mg.pick.depositHeld) }}</div>
+            <div v-if="mg.pick.cylindersHeld?.length">Hawak: {{ mg.pick.cylindersHeld.map((g) => `${g.qty}× ${g.brand} ${g.size}`).join(", ") }}</div>
+          </div></div>
+          <div class="col-2 d-flex align-items-center justify-content-center fs-4 text-primary"><i class="bi bi-arrow-right"></i></div>
+          <div class="col-5"><div class="border border-primary rounded-3 p-2 h-100">
+            <div class="text-muted">Maiiwan</div>
+            <div class="fw-bold">{{ c.name }}</div>
+            <div>{{ c.contactNumber || mg.pick.contactNumber || "—" }}</div>
+            <div>Utang: <b>{{ formatPeso(c.balance + mg.pick.balance) }}</b> · Deposit: <b>{{ formatPeso(c.depositHeld + mg.pick.depositHeld) }}</b></div>
+          </div></div>
+        </div>
+        <div class="form-text">Ang walang lamang numero, address at uri ay pupunan mula sa doble. Hindi ito maibabalik.</div>
+        <button type="button" class="btn btn-link btn-sm p-0 mt-1" @click="mg.pick = null">Pumili ng iba</button>
+      </template>
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="mg.open = false">Cancel</button>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="!mg.pick || mg.busy" @click="submitMerge">
+          <span v-if="mg.busy" class="spinner-border spinner-border-sm me-1"></span>I-merge
+        </button>
+      </template>
+    </AppModal>
+
+    <!-- ADMIN: delete -->
+    <AppModal v-if="del.open" title="I-delete ang customer" icon="bi-trash" @close="del.open = false">
+      <div v-if="del.err" class="alert alert-danger py-2 small">{{ del.err }}</div>
+      <div v-if="blockersOf(c).length" class="alert alert-warning py-2 small">
+        <i class="bi bi-exclamation-triangle me-1"></i>Hindi pa mabubura: may {{ blockersOf(c).join(", ") }}. Ayusin muna, o i-<b>Merge</b> sa tamang customer kung doble siya.
+      </div>
+      <p class="small mb-2">Mabubura nang <b>tuluyan</b> si <b>{{ c.name }}</b>: ang profile, ledger ng utang/deposit, history ng hiniram, at mga tapos na hulugan.</p>
+      <p class="small text-muted mb-2">Ang mga <b>benta at bayad</b> niya ay maiiwan sa reports para hindi magbago ang kita at kaha, pero wala nang pangalan ("Binurang customer"). Kung ayaw mo lang siyang makita, gamitin ang <b>I-deactivate</b>.</p>
+      <label class="form-label small fw-semibold" for="delName">I-type ang pangalan para kumpirmahin: <span class="text-danger">{{ c.name }}</span></label>
+      <input id="delName" v-model="del.confirmName" type="text" class="form-control form-control-sm" autocomplete="off" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="del.open = false">Cancel</button>
+        <button class="btn btn-danger btn-sm fw-semibold" :disabled="del.busy || del.confirmName.trim().toLowerCase() !== c.name.trim().toLowerCase()" @click="submitDelete">
+          <span v-if="del.busy" class="spinner-border spinner-border-sm me-1"></span>I-delete
+        </button>
+      </template>
+    </AppModal>
 
     <!-- ADMIN: i-edit ang dami ng hawak -->
     <AppModal v-if="lq.open" title="I-edit ang dami ng hawak na tangke" icon="bi-pencil-square" @close="lq.open = false">

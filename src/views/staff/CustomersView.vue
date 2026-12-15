@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, watch, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -8,6 +8,10 @@ import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 
 const router = useRouter();
+const route = useRoute();
+// Mensahe galing sa ibang page (hal. pagkatapos mag-delete ng customer)
+const flash = ref(route.query.flash ? String(route.query.flash) : "");
+if (flash.value) router.replace({ query: {} });
 const q = ref("");
 const filter = ref("all");
 const type = ref(""); // uri ng customer ("" = lahat, "__none__" = walang uri)
@@ -80,6 +84,7 @@ onMounted(load);
     </div>
 
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+    <div v-if="flash" class="alert alert-success alert-dismissible py-2 small">{{ flash }}<button type="button" class="btn-close py-2" aria-label="Isara" @click="flash = ''"></button></div>
 
     <div v-if="data" class="row g-2 mb-3">
       <div class="col-6 col-lg-3">
