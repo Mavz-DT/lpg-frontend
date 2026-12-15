@@ -6,7 +6,7 @@ import CustomerPicker from "../../components/CustomerPicker.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
-import { LINE_LABEL } from "../../utils/receipt.js";
+import { LINE_LABEL, saleNoLabel } from "../../utils/receipt.js";
 import { useRoute, useRouter } from "vue-router";
 import ScanModal from "../../components/ScanModal.vue";
 import ProductSearch from "../../components/ProductSearch.vue";
@@ -113,7 +113,14 @@ const instMonthly = (l) => {
   return rest > 0 ? Math.floor(rest / instMonths(l)) / 100 : 0;
 };
 const hasInstallment = computed(() => form.lines.some((l) => l.lineType === "INSTALLMENT"));
-const heldOf = (productId) => (form.customer?.cylindersHeld || []).find((h) => String(h.product) === String(productId))?.qty || 0;
+const heldOf = (productId) => {
+  const base = (form.customer?.cylindersHeld || []).find((h) => String(h.product) === String(productId))?.qty || 0;
+  // Edit: ang isinauli ng lumang benta ay babalik sa hawak bago ang kapalit
+  const back = editSale.value && String(editSale.value.customer) === String(form.customer?._id)
+    ? editSale.value.lines.filter((l) => l.lineType === "RETURN" && String(l.product) === String(productId)).reduce((t, l) => t + l.qty, 0)
+    : 0;
+  return base + back;
+};
 const listPriceOf = (l) => {
   const p = productById(l.productId);
   if (!p) return 0;
@@ -284,7 +291,7 @@ const baseBody = () => ({
   discountReason: form.discountReason,
   deliveryFee: settings.value.enableDelivery && form.deliveryFee !== "" ? Number(form.deliveryFee) : 0,
   delivery: form.delivery.enabled ? { enabled: true } : undefined,
-  ...(isBackdated.value ? { saleDay: saleDay.value } : {}),
+  ...(isBackdated.value && !editSale.value ? { saleDay: saleDay.value } : {}),
 });
 const ready = computed(() => {
   const filled = form.lines.filter((l) => l.productId);
@@ -314,7 +321,8 @@ watch(
       };
       try {
         if (isOffline.value) { local(); return; }
-        const { data } = await api.post("/sales/quote", { ...baseBody(), paymentMode: "PAID" });
+        const url = editSale.value ? `/sales/${editSale.value._id}/quote` : "/sales/quote";
+        const { data } = await api.post(url, { ...baseBody(), paymentMode: "PAID" });
         if (my === qSeq) { quote.value = data; quoteErr.value = ""; offline.online = true; }
       } catch (e) {
         if (my !== qSeq) return;
@@ -354,6 +362,63 @@ function addCash(amount) {
   form.cashTendered = (current + amount).toFixed(2);
 }
 
+// ===== I-edit ang benta (galing Sales Record: /pos?edit=<id>) =====
+// Papalitan ang luma: void + bagong benta sa parehong araw at oras (sa server, iisang transaction).
+const editSale = ref(null);
+const editReason = ref("");
+const editErr = ref("");
+const editBlocked = computed(() => !!editSale.value && editReason.value.trim().length < 3);
+async function loadEdit(id) {
+  editErr.value = "";
+  try {
+    const { data: s } = await api.get(`/sales/${id}`);
+    if (s.status !== "ACTIVE") throw new Error(s.replacedByNo ? `Na-edit na ang benta na ito (pinalitan ng ${saleNoLabel(s.replacedByNo)}).` : "Naka-void na ang benta na ito.");
+    if (s.delivery?.isDelivery) throw new Error("Hindi ma-edit ang delivery na benta. I-void at gumawa ng bago.");
+    const missing = s.lines.filter((l) => !productById(String(l.product)));
+    if (missing.length) throw new Error(`Hindi active ang ${missing.map((l) => `${l.brand} ${l.size}`).join(", ")} — i-activate muna sa Products bago i-edit.`);
+    const customer = s.customer ? (await api.get(`/customers/${s.customer}`)).data : null;
+    editSale.value = s;
+    editReason.value = "";
+    setSaleDay(s.businessDay);
+    saleDay.value = s.businessDay;
+    Object.assign(form, {
+      clientId: newClientId(),
+      customer,
+      lines: s.lines.map((l) => ({
+        ...blankLine(),
+        lineType: l.lineType, productId: String(l.product), qty: l.qty,
+        unitPrice: l.priceOverridden ? l.unitPrice : "",
+        emptyProductId: l.lineType === "SWAP" && l.emptyProduct ? String(l.emptyProduct) : "",
+        swapFee: l.lineType === "SWAP" && l.swapFee ? l.swapFee : "",
+        returnCondition: l.returnCondition || "EMPTY",
+        depositAmount: l.lineType === "BORROW" ? l.depositAmount : "",
+        inst: l.installment
+          ? { totalPrice: l.installment.totalPrice, downpayment: l.installment.downpayment, months: l.installment.months }
+          : { totalPrice: "", downpayment: "", months: "" },
+      })),
+      discount: Number(s.discount) > 0 ? s.discount : "",
+      discountReason: s.discountReason || "",
+      deliveryFee: Number(s.deliveryFee) > 0 ? s.deliveryFee : "",
+      paymentMode: ["CREDIT", "PARTIAL"].includes(s.paymentStatus) ? s.paymentStatus : "PAID",
+      paymentMethod: s.paymentMethod || "CASH",
+      paymentRefNo: s.paymentRefNo || "",
+      amountPaid: s.paymentStatus === "PARTIAL" ? s.amountPaid : "",
+      cashTendered: "",
+      notes: s.notes || "",
+      delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
+    });
+    prefillInfo.value = null;
+    dueRows.value = (s.dueSchedule || []).map((r) => ({ dueDay: r.dueDay, amount: Number(r.amount).toFixed(2) }));
+  } catch (e) {
+    editErr.value = e.response ? errMsg(e, "Hindi mabuksan ang benta.") : e.message;
+    if (route.query.edit) router.replace({ query: { ...route.query, edit: undefined } });
+  }
+}
+function cancelEdit() {
+  reset();
+  router.push("/sales");
+}
+
 // ===== Save =====
 const saving = ref(false);
 const saveErr = ref("");
@@ -379,6 +444,12 @@ async function save() {
         scheduledAt: form.delivery.scheduledAt ? new Date(form.delivery.scheduledAt).toISOString() : undefined,
       } } : {}),
     };
+    if (editSale.value) {
+      if (isOffline.value) throw new Error("Kailangan ng internet para mag-edit ng benta.");
+      const { data } = await api.put(`/sales/${editSale.value._id}`, { ...body, editReason: editReason.value });
+      receipt.value = data;
+      return;
+    }
     if (isOffline.value) { await saveOffline(body); return; }
     try {
       const { data } = await api.post("/sales", body);
@@ -390,7 +461,7 @@ async function save() {
       throw e;
     }
   } catch (e) {
-    saveErr.value = e instanceof OfflineError ? e.message : errMsg(e, "Hindi ma-save ang benta.");
+    saveErr.value = e instanceof OfflineError || !e.response ? e.message : errMsg(e, "Hindi ma-save ang benta.");
   } finally {
     saving.value = false;
   }
@@ -424,6 +495,12 @@ async function saveOffline(body) {
 
 function reset() {
   receipt.value = null;
+  if (editSale.value) {
+    editSale.value = null;
+    editReason.value = "";
+    setSaleDay(todayDay.value);
+    if (route.query.edit) router.replace({ query: { ...route.query, edit: undefined } });
+  }
   Object.assign(form, {
     clientId: newClientId(), customer: null, lines: [blankLine()], discount: "", discountReason: "",
     deliveryFee: "", paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "", amountPaid: "", cashTendered: "", notes: "",
@@ -518,6 +595,7 @@ onMounted(async () => {
   await loadProducts();
   auth.refreshMe().catch(() => {});
   // Galing sa /scan (phone camera na nag-scan ng QR label)
+  if (route.query.edit) await loadEdit(String(route.query.edit));
   const code = route.query.scan;
   if (code) {
     router.replace({ query: { ...route.query, scan: undefined } });
@@ -540,7 +618,7 @@ onMounted(async () => {
         </div>
       </div>
       <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-        <div v-if="auth.isAdmin && !isOffline" class="d-flex align-items-center gap-1" title="ADMIN: pwedeng i-backdate hanggang 31 araw">
+        <div v-if="auth.isAdmin && !isOffline && !editSale" class="d-flex align-items-center gap-1" title="ADMIN: pwedeng i-backdate hanggang 31 araw">
           <label for="pos-sale-day" class="small fw-semibold text-muted text-nowrap mb-0"><i class="bi bi-calendar-event me-1"></i>Petsa ng benta</label>
           <input id="pos-sale-day" type="date" class="form-control form-control-sm" :class="{ 'border-warning bg-warning-subtle fw-semibold': isBackdated }"
             style="width: 150px" :min="minDay" :max="todayDay" :value="saleDay" @change="setSaleDay($event.target.value)" />
@@ -554,8 +632,19 @@ onMounted(async () => {
       </div>
     </div>
 
+    <!-- Edit ng benta -->
+    <div v-if="editErr" class="alert alert-danger d-flex align-items-center py-2 small shadow-sm">
+      <i class="bi bi-exclamation-octagon-fill me-2 fs-6"></i><div>{{ editErr }}</div>
+    </div>
+    <div v-if="editSale" class="alert alert-primary d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
+      <span><i class="bi bi-pencil-square me-2"></i><b>Ine-edit ang Benta {{ saleNoLabel(editSale.saleNo) }}</b>
+        ({{ fmtBizDay(editSale.businessDay, true) }} · {{ editSale.customerName }} · {{ formatPeso(editSale.amountDue) }}).
+        Pagka-save, mavo-void ang luma at papalitan ng bagong benta sa <b>parehong araw</b>. Nakakabit ang dalawa sa Sales Record.</span>
+      <button type="button" class="btn btn-sm btn-outline-dark" @click="cancelEdit">Huwag na</button>
+    </div>
+
     <!-- Backdate -->
-    <div v-if="isBackdated" class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
+    <div v-if="isBackdated && !editSale" class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
       <span><i class="bi bi-calendar-event me-2"></i><b>Backdated:</b> itatala ang benta sa <b>{{ fmtBizDay(saleDay, true) }}</b> (presyo, kaha, at reports ng araw na iyon). May tatak itong "Backdated" sa Audit.</span>
       <button type="button" class="btn btn-sm btn-outline-dark" @click="setSaleDay(todayDay)">Ibalik sa ngayon</button>
     </div>
@@ -1139,6 +1228,11 @@ onMounted(async () => {
               <input v-model="form.notes" type="text" maxlength="300" class="form-control form-control-sm" placeholder="Remarks / Note sa resibo (optional)..." />
             </div>
 
+            <div v-if="editSale" class="mb-2">
+              <label for="pos-edit-reason" class="form-label small fw-semibold mb-1">Dahilan ng pag-edit <span class="text-danger">*</span></label>
+              <input id="pos-edit-reason" v-model="editReason" type="text" maxlength="200" class="form-control form-control-sm" :class="{ 'is-invalid': editReason && editBlocked }" placeholder="hal. Mali ang dami / Ibang customer pala" />
+            </div>
+
             <div v-if="saveErr" class="alert alert-danger py-2 px-3 small mb-2">
               <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ saveErr }}
             </div>
@@ -1146,12 +1240,12 @@ onMounted(async () => {
             <button
               type="button"
               class="btn-3d btn-3d-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
-              :disabled="saving || !quote || (sukli !== null && sukli < 0) || !!dueErr"
+              :disabled="saving || !quote || (sukli !== null && sukli < 0) || !!dueErr || editBlocked"
               @click="save()"
             >
               <span v-if="saving" class="spinner-border spinner-border-sm"></span>
               <i v-else class="bi bi-check-circle-fill"></i>
-              <span>I-save ang Benta</span>
+              <span>{{ editSale ? `I-save ang Edit (palitan ang ${saleNoLabel(editSale.saleNo)})` : "I-save ang Benta" }}</span>
             </button>
           </div>
         </div>

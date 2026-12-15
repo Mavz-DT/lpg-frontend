@@ -14,7 +14,7 @@ const props = defineProps({
   canVoid: { type: Boolean, default: false },
   primaryLabel: { type: String, default: "" }, // hal. "Bagong Benta"
 });
-const emit = defineEmits(["close", "void", "primary"]);
+const emit = defineEmits(["close", "void", "primary", "edit"]);
 
 const auth = useAuthStore();
 const width = ref(getPrinterWidth());
@@ -74,7 +74,14 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
         <span v-if="sale.backdated" class="badge text-bg-warning ms-1" :title="sale.encodedAt ? `In-encode noong ${new Date(sale.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''"><i class="bi bi-calendar-event me-1"></i>Backdated</span>
         <span v-if="sale.lines.some((l) => l.priceOverridden)" class="badge text-bg-light border ms-1">May binagong presyo</span>
       </div>
-      <div v-if="sale.status === 'VOIDED'" class="alert alert-danger py-1 px-2 small mt-2 mb-0">
+      <div v-if="sale.replacesNo" class="alert alert-info py-1 px-2 small mt-2 mb-0">
+        <i class="bi bi-pencil-square me-1"></i>Kapalit ng benta <strong>{{ saleNoLabel(sale.replacesNo) }}</strong> (na-edit)<template v-if="sale.editReason">: {{ sale.editReason }}</template>
+      </div>
+      <div v-if="sale.status === 'VOIDED' && sale.replacedByNo" class="alert alert-secondary py-1 px-2 small mt-2 mb-0">
+        <i class="bi bi-arrow-right-circle me-1"></i>Na-edit ni <strong>{{ sale.voidedByName }}</strong> — pinalitan ng <strong>{{ saleNoLabel(sale.replacedByNo) }}</strong>.
+        {{ sale.voidReason.replace(/^Na-edit \(pinalitan ng #\d+\): /, "Dahilan: ") }}
+      </div>
+      <div v-else-if="sale.status === 'VOIDED'" class="alert alert-danger py-1 px-2 small mt-2 mb-0">
         Na-void ni <strong>{{ sale.voidedByName }}</strong>: {{ sale.voidReason }}
       </div>
     </div>
@@ -89,6 +96,9 @@ const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
 
     <template #footer>
       <div class="me-auto d-flex flex-wrap gap-2">
+        <button v-if="canVoid && sale.status === 'ACTIVE' && !sale.delivery?.isDelivery && sale.saleNo" class="btn btn-outline-primary btn-sm" @click="emit('edit', sale)">
+          <i class="bi bi-pencil-square me-1"></i>I-edit
+        </button>
         <button v-if="canVoid && sale.status === 'ACTIVE'" class="btn btn-outline-danger btn-sm" @click="emit('void', sale)">
           <i class="bi bi-x-octagon me-1"></i>Void
         </button>

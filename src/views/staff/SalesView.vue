@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import ReceiptModal from "../../components/ReceiptModal.vue";
@@ -20,6 +21,9 @@ const data = ref(null);
 const loading = ref(true);
 const error = ref("");
 const flash = ref("");
+const router = useRouter();
+// I-edit = bubuksan ang POS na naka-prefill; pagka-save, papalitan ang benta (void + bago)
+const editSale = (s) => router.push({ path: "/pos", query: { edit: s._id } });
 
 const q = ref("");
 const cashier = ref("");
@@ -160,10 +164,12 @@ onMounted(load);
                 <td><span v-for="t in typeBadges(s)" :key="t" class="badge text-bg-light border me-1">{{ LINE_LABEL[t] }}</span></td>
                 <td class="text-end fw-semibold">{{ formatPeso(s.chargesTotal) }}</td>
                 <td>
-                  <span v-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
+                  <span v-if="s.status === 'VOIDED' && s.replacedByNo" class="badge text-bg-secondary" :title="`Pinalitan ng ${saleNoLabel(s.replacedByNo)}`">NA-EDIT → {{ saleNoLabel(s.replacedByNo) }}</span>
+                  <span v-else-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
                   <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
                   <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
                   <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
+                  <span v-if="s.replacesNo" class="badge text-bg-info ms-1" :title="`Kapalit ng ${saleNoLabel(s.replacesNo)}${s.editReason ? ': ' + s.editReason : ''}`"><i class="bi bi-pencil-square me-1"></i>Edit</span>
                   <span v-if="s.backdated" class="badge text-bg-warning ms-1" :title="s.encodedAt ? `In-encode noong ${new Date(s.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''">Backdated</span>
                 </td>
                 <td>{{ s.createdByName }}</td>
@@ -174,7 +180,7 @@ onMounted(load);
       </div>
     </div>
 
-    <ReceiptModal v-if="selected && !voidTarget" :sale="selected" :can-void="canVoid(selected)" @close="selected = null" @void="askVoid" />
+    <ReceiptModal v-if="selected && !voidTarget" :sale="selected" :can-void="canVoid(selected)" @close="selected = null" @void="askVoid" @edit="editSale" />
 
     <AppModal v-if="voidTarget" :title="`Void ${saleNoLabel(voidTarget.saleNo)}`" icon="bi-x-octagon" @close="voidTarget = null">
       <div v-if="voidErr" class="alert alert-danger py-2 small">{{ voidErr }}</div>
