@@ -209,6 +209,40 @@ async function onDepSaved(r) {
   notify(`Na-update ang deposit ng ${r.updated} tangke.`);
   await reloadAll();
 }
+// ADMIN: i-edit ang DAMI ng hawak na tangke (pagtatama ng rekord)
+const lq = reactive({ open: false, productId: "", qty: 0, depositPaid: "", note: "", busy: false, err: "" });
+const loanGroups = computed(() => {
+  const m = new Map();
+  for (const l of loans.value) {
+    const g = m.get(l.product) || { productId: l.product, name: `${l.brand} ${l.size}`, qty: 0 };
+    g.qty++;
+    m.set(l.product, g);
+  }
+  return [...m.values()];
+});
+const lqCurrent = computed(() => loans.value.filter((l) => l.product === lq.productId));
+const lqDiff = computed(() => (lq.qty === "" || lq.qty == null ? 0 : Number(lq.qty) - lqCurrent.value.length));
+// Parehong patakaran ng API: ₱0 na deposit muna, tapos pinakabago
+const lqRemoved = computed(() => lqDiff.value >= 0 ? [] : [...lqCurrent.value]
+  .sort((a, b) => (a.depositPaid > 0) - (b.depositPaid > 0) || new Date(b.borrowedAt) - new Date(a.borrowedAt))
+  .slice(0, -lqDiff.value));
+const lqLostDeposit = computed(() => lqRemoved.value.reduce((t, l) => t + l.depositPaid, 0));
+async function openLoanQty(g) {
+  if (!products.value.length) products.value = (await api.get("/products")).data;
+  Object.assign(lq, { open: true, productId: g?.productId || "", qty: g?.qty ?? 0, depositPaid: "", note: "", busy: false, err: "" });
+}
+function onLqProduct() { lq.qty = lqCurrent.value.length; }
+async function submitLoanQty() {
+  lq.err = ""; lq.busy = true;
+  try {
+    const { data } = await api.post(`/customers/${id}/loans/qty`, {
+      productId: lq.productId, qty: Number(lq.qty), note: lq.note, depositPaid: Number(lq.depositPaid || 0),
+    });
+    lq.open = false;
+    notify(`Na-update ang hawak na ${data.product}: ${data.from} → ${data.to}.`);
+    await reloadAll();
+  } catch (e) { lq.err = errMsg(e); } finally { lq.busy = false; }
+}
 async function openOpeningLoan() {
   olErr.value = "";
   if (!products.value.length) products.value = (await api.get("/products")).data;
@@ -301,6 +335,7 @@ onMounted(reloadAll);
             <ul class="dropdown-menu dropdown-menu-end small">
               <li><button class="dropdown-item" @click="adjOpen = true; adjErr = ''">Opening / adjust ng utang</button></li>
               <li><button class="dropdown-item" @click="openOpeningLoan">Opening na hawak na cylinder</button></li>
+              <li><button class="dropdown-item" @click="openLoanQty()">I-edit ang dami ng hawak na tangke</button></li>
               <li v-if="auth.settings.enableInstallment"><button class="dropdown-item" @click="openOpeningInstallment">Opening na hulugan</button></li>
             </ul>
           </div>
@@ -489,6 +524,13 @@ onMounted(reloadAll);
 
           <!-- Loans -->
           <template v-if="tab === 'loans'">
+            <div v-if="auth.isAdmin && loans.length" class="d-flex flex-wrap align-items-center gap-2 mb-2 small">
+              <span class="text-muted">Hawak:</span>
+              <span v-for="g in loanGroups" :key="g.productId" class="border rounded-pill ps-2 pe-1 py-1 d-inline-flex align-items-center gap-1">
+                <strong>{{ g.qty }}×</strong> {{ g.name }}
+                <button class="btn btn-sm btn-link py-0 px-1" :aria-label="`I-edit ang dami ng ${g.name}`" title="I-edit ang dami" @click="openLoanQty(g)"><i class="bi bi-pencil-square"></i> Dami</button>
+              </span>
+            </div>
             <div v-if="!loans.length" class="text-center text-muted small py-4">Walang hiniram na cylinder.</div>
             <div v-else class="table-responsive">
               <div v-if="auth.isAdmin" class="d-flex flex-wrap gap-2 mb-2">
@@ -506,7 +548,7 @@ onMounted(reloadAll);
                     <td class="text-nowrap">{{ fmtDay(l.borrowedAt) }}</td>
                     <td class="text-end">{{ daysAgo(l.borrowedAt) }}</td>
                     <td class="text-end fw-semibold" :class="{ 'text-danger': !l.depositPaid }">{{ formatPeso(l.depositPaid) }}</td>
-                    <td><span class="badge text-bg-light border">{{ l.source === "OPENING" ? "Opening" : "POS" }}</span> <span class="text-muted">{{ l.note }}</span>
+                    <td><span class="badge text-bg-light border">{{ l.source === "OPENING" ? "Opening" : l.source === "ADJUST" ? "Edit" : "POS" }}</span> <span class="text-muted">{{ l.note }}</span>
                       <span v-if="l.depositEdits?.length" class="badge text-bg-warning-subtle text-warning-emphasis border" :title="l.depositEdits.map((e) => `${new Date(e.at).toLocaleDateString('en-PH')} ${e.byName}: ${formatPeso(e.from)} → ${formatPeso(e.to)} ${e.note}`).join('\n')">na-edit</span></td>
                     <td v-if="auth.isAdmin" class="text-end"><button class="btn btn-link btn-sm p-0" title="I-edit ang deposit" aria-label="I-edit ang deposit" @click="depEdit = [l]"><i class="bi bi-pencil"></i></button></td>
                   </tr>
@@ -625,6 +667,39 @@ onMounted(reloadAll);
     </AppModal>
 
     <EditDepositModal v-if="depEdit" :loans="depEdit" @close="depEdit = null" @saved="onDepSaved" />
+
+    <!-- ADMIN: i-edit ang dami ng hawak -->
+    <AppModal v-if="lq.open" title="I-edit ang dami ng hawak na tangke" icon="bi-pencil-square" @close="lq.open = false">
+      <div v-if="lq.err" class="alert alert-danger py-2 small">{{ lq.err }}</div>
+      <p class="small text-muted">Pagtatama ng rekord kapag mali ang bilang ng hawak ni {{ c?.name }}. Walang tangkeng papasok o lalabas sa stock, at <b>walang galaw sa kaha</b>. Inaayos lang ang "Nasa Customer" sa Inventory.</p>
+      <label class="form-label small fw-semibold" for="lqProd">Tangke</label>
+      <select id="lqProd" v-model="lq.productId" class="form-select form-select-sm mb-2" @change="onLqProduct">
+        <option value="" disabled>Piliin…</option>
+        <option v-for="p in products.filter((x) => x.kind !== 'ACCESSORY')" :key="p._id" :value="p._id">{{ p.brand }} {{ p.size }}</option>
+      </select>
+      <div v-if="lq.productId" class="row g-2 mb-2 align-items-end">
+        <div class="col-6"><div class="small text-muted">Nakatala ngayon</div><div class="fs-5 fw-bold">{{ lqCurrent.length }}</div></div>
+        <div class="col-6"><label class="form-label small fw-semibold mb-0" for="lqQty">Tamang dami *</label>
+          <input id="lqQty" v-model.number="lq.qty" type="number" min="0" step="1" class="form-control form-control-sm" /></div>
+      </div>
+      <div v-if="lqDiff > 0" class="mb-2">
+        <div class="small mb-1"><i class="bi bi-plus-circle text-success me-1"></i>Madadagdag ang <b>{{ lqDiff }}</b> na tangke.</div>
+        <label class="form-label small fw-semibold mb-0" for="lqDep">Deposit na naibayad (kada isa)</label>
+        <input id="lqDep" v-model="lq.depositPaid" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0 kung wala" />
+      </div>
+      <div v-else-if="lqDiff < 0" class="alert py-2 small mb-2" :class="lqLostDeposit ? 'alert-warning' : 'alert-light border'">
+        <i class="bi bi-dash-circle me-1"></i>Aalisin ang <b>{{ -lqDiff }}</b> na tangke (₱0 na deposit muna, tapos ang pinakabago).
+        <template v-if="lqLostDeposit"><br>Ang deposit nila (<b>{{ formatPeso(lqLostDeposit) }}</b>) ay aalisin sa deposit ng customer <b>nang walang refund</b>. Kung ibinalik talaga ang tangke at pera, gamitin ang <b>Return</b> sa POS.</template>
+      </div>
+      <label class="form-label small fw-semibold" for="lqNote">Dahilan *</label>
+      <input id="lqNote" v-model="lq.note" type="text" maxlength="200" class="form-control form-control-sm" placeholder="hal. Mali ang na-encode, 2 lang ang hawak" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="lq.open = false">Cancel</button>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="lq.busy || !lq.productId || !lqDiff || !(Number(lq.qty) >= 0) || lq.note.trim().length < 3" @click="submitLoanQty">
+          <span v-if="lq.busy" class="spinner-border spinner-border-sm me-1"></span>I-save
+        </button>
+      </template>
+    </AppModal>
 
     <!-- ADMIN: opening loans -->
     <AppModal v-if="olOpen" title="Opening: Hawak na Cylinder" icon="bi-box-arrow-in-right" @close="olOpen = false">
