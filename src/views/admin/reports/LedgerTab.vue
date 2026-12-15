@@ -18,7 +18,17 @@ const PRESETS = [
   { key: "month", label: "Ngayong buwan", from: monthStart, to: today },
   { key: "prev", label: "Nakaraang buwan", from: prevMonthStart, to: addDays(monthStart, -1) },
 ];
-const range = reactive({ from: monthStart, to: today });
+// Audit: huling 31 araw lang (retention; kapareho ng API)
+const AUDIT_DAYS = 31;
+const auditMin = addDays(today, -(AUDIT_DAYS - 1));
+const isAudit = computed(() => props.kind === "exceptions");
+const AUDIT_PRESETS = [
+  { key: "today", label: "Ngayon", from: today, to: today },
+  { key: "7", label: "Huling 7 araw", from: addDays(today, -6), to: today },
+  { key: "30", label: `Huling ${AUDIT_DAYS} araw`, from: auditMin, to: today },
+];
+const presets = computed(() => (isAudit.value ? AUDIT_PRESETS : PRESETS));
+const range = reactive(props.kind === "exceptions" ? { from: auditMin, to: today } : { from: monthStart, to: today });
 const needsRange = computed(() => props.kind !== "aging");
 const data = ref(null);
 const loading = ref(false);
@@ -119,6 +129,7 @@ const META = {
   },
   exceptions: {
     title: "Audit (void, discount, binagong presyo, kulang ang stock, backdated)", icon: "bi-shield-exclamation",
+    note: "Huling 31 araw lang ang ipinapakita ng Audit. Ang mas lumang benta ay hindi nabubura: nasa Sales Record, Reports at Customer pa rin.",
     columns: [
       { key: "no", label: "#", type: "text", get: (r) => saleNoLabel(r.saleNo), nowrap: true },
       { key: "date", label: "Kailan", type: "text", get: (r) => new Date(r.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }), nowrap: true },
@@ -152,14 +163,15 @@ const isPreset = (p) => range.from === p.from && range.to === p.to;
     <div v-if="needsRange" class="card border-0 shadow-sm rounded-4 mb-3">
       <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
         <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Mabilisang range">
-          <button v-for="p in PRESETS" :key="p.key" class="btn" :class="isPreset(p) ? 'btn-primary' : 'btn-outline-primary'" @click="range.from = p.from; range.to = p.to">{{ p.label }}</button>
+          <button v-for="p in presets" :key="p.key" class="btn" :class="isPreset(p) ? 'btn-primary' : 'btn-outline-primary'" @click="range.from = p.from; range.to = p.to">{{ p.label }}</button>
         </div>
-        <input v-model="range.from" type="date" :max="range.to" class="form-control form-control-sm" style="width: 145px;" aria-label="Mula" />
+        <input v-model="range.from" type="date" :min="isAudit ? auditMin : undefined" :max="range.to" class="form-control form-control-sm" style="width: 145px;" aria-label="Mula" />
         <span class="small text-muted">–</span>
         <input v-model="range.to" type="date" :min="range.from" :max="today" class="form-control form-control-sm" style="width: 145px;" aria-label="Hanggang" />
       </div>
     </div>
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+    <div v-if="isAudit && data?.clamped" class="alert alert-info py-2 small"><i class="bi bi-info-circle me-1"></i>Huling 31 araw lang ang Audit, kaya mula {{ data.minDay }} lang ang ipinapakita.</div>
     <div v-if="kind === 'cash-count' && data?.total" class="row g-2 mb-3">
       <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
         <small class="text-muted fw-semibold">Kabuuang kulang</small>

@@ -464,6 +464,7 @@ export const HELP = {
         "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
         "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
         "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo/kulang ang stock/backdated.",
+        "Audit: huling 31 araw lang ang ipinapakita. Ang mas lumang benta ay hindi nabubura (nasa Sales Record at ibang Reports pa rin).",
         "Cash Count: kada araw, ang panimulang pera, dapat na laman, nabilang, at kung Tugma, Kulang o Sobra (may paliwanag at kung sino ang nagbilang). Sa itaas ang kabuuang kulang at sobra ng range.",
       ] },
       { h: "Tips", items: [
