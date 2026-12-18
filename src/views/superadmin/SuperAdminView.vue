@@ -196,7 +196,7 @@ async function viewDetails(t) {
     detail.value = data;
     loginHist.value = hist.data;
     const x = data.tenant;
-    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, email: x.email, hub: x.hub || "rdt", compliance: { ...x.compliance } });
+    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, email: x.email, messenger: x.messenger || "", hub: x.hub || "rdt", compliance: { ...x.compliance } });
   } catch (e) { fail(e); }
 }
 async function saveDetails() {
@@ -567,7 +567,7 @@ onUnmounted(() => clearInterval(onlineTimer));
                 <tr>
                   <th class="ps-3" style="width: 180px;">Business Name</th>
                   <th style="width: 110px;">Slug</th>
-                  <th style="width: 170px;">Email / Contact</th>
+                  <th style="width: 170px;">Messenger / Contact</th>
                   <th class="text-center" style="width: 60px;">Users</th>
                   <th class="text-center" style="width: 90px;">Plan</th>
                   <th class="text-center" style="width: 100px;">Status</th>
@@ -592,7 +592,7 @@ onUnmounted(() => clearInterval(onlineTimer));
                   <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}
                     <div><span class="badge" :class="{ rdt: 'bg-light text-secondary border', fredren: 'bg-info text-dark', both: 'bg-success' }[t.hub || 'rdt']" style="font-size: 0.6rem;">{{ TENANT_HUB_LABELS[t.hub || "rdt"] }}</span></div>
                   </td>
-                  <td class="text-muted text-truncate" :title="`${t.email || ''} ${t.contactNumber || ''}`">{{ t.email || "—" }}<div style="font-size: 0.68rem;">{{ t.contactNumber }}</div></td>
+                  <td class="text-muted text-truncate" :title="`${t.messenger ? 'Messenger: ' + t.messenger : ''} ${t.email || ''} ${t.contactNumber || ''}`"><template v-if="t.messenger"><i class="bi bi-messenger me-1"></i>{{ t.messenger }}</template><template v-else>{{ t.email || "—" }}</template><div style="font-size: 0.68rem;">{{ t.contactNumber }}</div></td>
                   <td class="text-center"><span class="badge bg-secondary">{{ t.users }}</span></td>
                   <td class="text-center"><span :class="['badge', planColors[effective(t, 'plan')] || 'bg-secondary']">{{ effective(t, "plan") }}</span></td>
                   <td class="text-center">
@@ -1027,6 +1027,7 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Pangalan</label><input v-model="dEdit.businessName" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">May-ari</label><input v-model="dEdit.ownerName" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Contact</label><input v-model="dEdit.contactNumber" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label fw-semibold mb-0">Messenger ID / Name</label><input v-model="dEdit.messenger" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Email</label><input v-model="dEdit.email" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label fw-semibold mb-0">Address</label><input v-model="dEdit.address" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0" for="dHub">Hub (site)</label>
