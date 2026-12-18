@@ -639,7 +639,7 @@ onMounted(async () => {
     <div v-if="editSale" class="alert alert-primary d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 small shadow-sm">
       <span><i class="bi bi-pencil-square me-2"></i><b>Ine-edit ang Benta {{ saleNoLabel(editSale.saleNo) }}</b>
         ({{ fmtBizDay(editSale.businessDay, true) }} · {{ editSale.customerName }} · {{ formatPeso(editSale.amountDue) }}).
-        Pagka-save, mavo-void ang luma at papalitan ng bagong benta sa <b>parehong araw</b>. Nakakabit ang dalawa sa Sales Record.</span>
+        Pagka-save, mavo-void ang luma at papalitan ng bagong benta sa <b>parehong petsa at oras</b> (hindi ito nababago). Nakakabit ang dalawa sa Sales Record.</span>
       <button type="button" class="btn btn-sm btn-outline-dark" @click="cancelEdit">Huwag na</button>
     </div>
 

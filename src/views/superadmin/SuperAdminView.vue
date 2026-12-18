@@ -883,19 +883,23 @@ onUnmounted(() => clearInterval(onlineTimer));
           <template v-else>
             <h6 class="fw-bold small"><i class="bi bi-exclamation-triangle text-danger me-1"></i>Sunod-sunod na maling login (huling 1 oras, ≥3)</h6>
             <div v-if="!mon.failedBursts.length" class="small text-muted mb-3">Wala.</div>
-            <table v-else class="table table-sm small mb-3">
-              <thead class="table-light"><tr><th>Tenant</th><th>Username</th><th>IP</th><th class="text-end">Subok</th><th>Huli</th></tr></thead>
-              <tbody><tr v-for="(f, i) in mon.failedBursts" :key="i" class="table-danger"><td>{{ f.tenant }}</td><td>{{ f.username }}</td><td>{{ f.ip }}</td><td class="text-end fw-bold">{{ f.attempts }}</td><td>{{ fmt(f.last) }}</td></tr></tbody>
-            </table>
+            <div v-else class="table-responsive">
+              <table class="table table-sm small mb-3">
+                <thead class="table-light"><tr><th>Tenant</th><th>Username</th><th>IP</th><th class="text-end">Subok</th><th>Huli</th></tr></thead>
+                <tbody><tr v-for="(f, i) in mon.failedBursts" :key="i" class="table-danger"><td>{{ f.tenant }}</td><td>{{ f.username }}</td><td>{{ f.ip }}</td><td class="text-end fw-bold">{{ f.attempts }}</td><td>{{ fmt(f.last) }}</td></tr></tbody>
+              </table>
+            </div>
             <h6 class="fw-bold small"><i class="bi bi-people me-1"></i>Mga nag-login ngayong araw</h6>
             <div v-if="!mon.activeSessions.length" class="small text-muted mb-3">Wala.</div>
-            <table v-else class="table table-sm small mb-3">
-              <thead class="table-light"><tr><th>Tenant</th><th>User</th><th class="text-end">Sessions</th><th class="text-end">Devices (IP)</th><th>Huling login</th></tr></thead>
-              <tbody><tr v-for="(s, i) in mon.activeSessions" :key="i" :class="{ 'table-warning': s.multiDevice }">
-                <td>{{ s.tenant }}</td><td>{{ s.username }}</td><td class="text-end">{{ s.sessions }}</td>
-                <td class="text-end">{{ s.devices }} <i v-if="s.multiDevice" class="bi bi-phone-flip" title="Maraming device"></i></td><td>{{ fmt(s.last) }}</td>
-              </tr></tbody>
-            </table>
+            <div v-else class="table-responsive">
+              <table class="table table-sm small mb-3">
+                <thead class="table-light"><tr><th>Tenant</th><th>User</th><th class="text-end">Sessions</th><th class="text-end">Devices (IP)</th><th>Huling login</th></tr></thead>
+                <tbody><tr v-for="(s, i) in mon.activeSessions" :key="i" :class="{ 'table-warning': s.multiDevice }">
+                  <td>{{ s.tenant }}</td><td>{{ s.username }}</td><td class="text-end">{{ s.sessions }}</td>
+                  <td class="text-end">{{ s.devices }} <i v-if="s.multiDevice" class="bi bi-phone-flip" title="Maraming device"></i></td><td>{{ fmt(s.last) }}</td>
+                </tr></tbody>
+              </table>
+            </div>
             <h6 class="fw-bold small"><i class="bi bi-list-ul me-1"></i>Mga huling pangyayari (24 oras)</h6>
             <div class="table-responsive logs-scroll">
               <table class="table table-sm small mb-0">

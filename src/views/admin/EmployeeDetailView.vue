@@ -205,19 +205,21 @@ onMounted(() => { loadAtt(); loadPs(); loadLoans(); });
       </div>
       <div class="card-body p-0">
         <div v-if="!att?.rows.length" class="text-center text-muted py-4 small">Walang attendance sa buwang ito. <router-link to="/attendance">Mag-mark dito.</router-link></div>
-        <table v-else class="table table-sm table-hover mb-0 small align-middle">
-          <thead class="table-light"><tr><th class="ps-3">Petsa</th><th>Status</th><th>Time in</th><th class="text-center">OT</th><th class="text-end">Sahod</th><th class="text-center">Payslip</th><th>Marked by</th></tr></thead>
-          <tbody>
-            <tr v-for="a in att.rows" :key="a._id">
-              <td class="ps-3">{{ a.day }}</td>
-              <td><span class="badge" :class="`text-bg-${STATUS[a.status][1]}`">{{ STATUS[a.status][0] }}</span></td>
-              <td>{{ a.timeIn }}</td><td class="text-center">{{ a.otHours || "" }}</td>
-              <td class="text-end">{{ formatPeso(a.pay) }}</td>
-              <td class="text-center"><i v-if="a.payslip" class="bi bi-lock-fill text-muted" title="Kasama na sa payslip"></i></td>
-              <td class="text-muted">{{ a.markedByName }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="table-responsive">
+          <table class="table table-sm table-hover mb-0 small align-middle">
+            <thead class="table-light"><tr><th class="ps-3">Petsa</th><th>Status</th><th>Time in</th><th class="text-center">OT</th><th class="text-end">Sahod</th><th class="text-center">Payslip</th><th>Marked by</th></tr></thead>
+            <tbody>
+              <tr v-for="a in att.rows" :key="a._id">
+                <td class="ps-3">{{ a.day }}</td>
+                <td><span class="badge" :class="`text-bg-${STATUS[a.status][1]}`">{{ STATUS[a.status][0] }}</span></td>
+                <td>{{ a.timeIn }}</td><td class="text-center">{{ a.otHours || "" }}</td>
+                <td class="text-end">{{ formatPeso(a.pay) }}</td>
+                <td class="text-center"><i v-if="a.payslip" class="bi bi-lock-fill text-muted" title="Kasama na sa payslip"></i></td>
+                <td class="text-muted">{{ a.markedByName }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 

@@ -50,17 +50,19 @@ onMounted(load);
     <div class="card border-0 shadow-sm mb-3"><div class="card-body p-0">
       <div class="px-3 py-2 border-bottom fw-bold small">Hawak ng mga rider (hindi pa naiaabot)</div>
       <div v-if="!pending.length" class="text-center text-muted small py-4">Walang cash na hawak ang mga rider.</div>
-      <table v-else class="table table-sm align-middle mb-0 small">
-        <thead class="table-light"><tr><th>Rider</th><th class="text-end">Delivery</th><th class="text-end">Cash</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="p in pending" :key="String(p.rider)">
-            <td class="fw-semibold">{{ p.riderName }}</td>
-            <td class="text-end">{{ p.count }}</td>
-            <td class="text-end fw-bold">{{ formatPeso(p.amount) }}</td>
-            <td class="text-end"><button class="btn btn-sm btn-success" @click="open(p)">Tanggapin</button></td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light"><tr><th>Rider</th><th class="text-end">Delivery</th><th class="text-end">Cash</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="p in pending" :key="String(p.rider)">
+              <td class="fw-semibold">{{ p.riderName }}</td>
+              <td class="text-end">{{ p.count }}</td>
+              <td class="text-end fw-bold">{{ formatPeso(p.amount) }}</td>
+              <td class="text-end"><button class="btn btn-sm btn-success" @click="open(p)">Tanggapin</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div></div>
 
     <div class="card border-0 shadow-sm"><div class="card-body p-0">

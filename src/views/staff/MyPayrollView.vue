@@ -52,15 +52,17 @@ onMounted(load);
         </div>
         <div class="card-body p-0">
           <div v-if="!data.attendance.rows.length" class="text-center text-muted py-4 small">Walang attendance sa buwang ito.</div>
-          <table v-else class="table table-sm mb-0 small">
-            <tbody>
-              <tr v-for="a in data.attendance.rows" :key="a._id">
-                <td class="ps-3">{{ a.day }}</td>
-                <td><span class="badge" :class="`text-bg-${STATUS[a.status][1]}`">{{ STATUS[a.status][0] }}</span> <span class="text-muted">{{ a.timeIn }}{{ a.otHours ? ` · ${a.otHours}h OT` : "" }}</span></td>
-                <td class="text-end pe-3">{{ formatPeso(a.pay) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-responsive">
+            <table class="table table-sm mb-0 small">
+              <tbody>
+                <tr v-for="a in data.attendance.rows" :key="a._id">
+                  <td class="ps-3">{{ a.day }}</td>
+                  <td><span class="badge" :class="`text-bg-${STATUS[a.status][1]}`">{{ STATUS[a.status][0] }}</span> <span class="text-muted">{{ a.timeIn }}{{ a.otHours ? ` · ${a.otHours}h OT` : "" }}</span></td>
+                  <td class="text-end pe-3">{{ formatPeso(a.pay) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

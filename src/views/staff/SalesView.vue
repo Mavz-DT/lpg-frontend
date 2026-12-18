@@ -35,7 +35,18 @@ const filtering = computed(() => !!(q.value.trim() || cashier.value || status.va
 const shownTotal = computed(() => sales.value.filter((s) => s.status !== "VOIDED").reduce((t, s) => t + Math.round(s.chargesTotal * 100), 0) / 100);
 const clearFilters = () => { q.value = ""; cashier.value = ""; status.value = ""; };
 const time = (d) => new Date(d).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
-const typeBadges = (s) => [...new Set(s.lines.map((l) => l.lineType))];
+// Bawat item ng order = sariling row (iisang #). Halaga = gas/set + swap fee + deposit + downpayment − refund.
+const isAccLine = (l) => l.lineType === "ACCESSORY";
+const lineAmount = (l) => (Math.round((l.lineTotal || 0) * 100) + Math.round((l.swapFeeTotal || 0) * 100) + Math.round((l.depositTotal || 0) * 100)
+  + Math.round((l.installment?.downpayment || 0) * 100) - Math.round((l.refundTotal || 0) * 100)) / 100;
+const lineNote = (l) => [
+  l.lineType === "SWAP" && l.emptyBrand ? `empty: ${l.emptyBrand}` : "",
+  l.swapFeeTotal > 0 ? `+${formatPeso(l.swapFeeTotal)} swap fee` : "",
+  l.depositTotal > 0 ? `+${formatPeso(l.depositTotal)} deposit` : l.lineType === "BORROW" ? "walang deposit" : "",
+  l.installment?.downpayment > 0 ? `+${formatPeso(l.installment.downpayment)} downpayment` : "",
+  l.lineType === "RETURN" ? `${l.returnCondition === "FULL" ? "puno" : "empty"} · refund ${formatPeso(l.refundTotal || 0)}` : "",
+  l.priceOverridden ? `list ${formatPeso(l.listPrice)}` : "",
+].filter(Boolean).join(" · ");
 
 async function load() {
   loading.value = true;
@@ -51,6 +62,9 @@ async function load() {
 
 const selected = ref(null);
 const canVoid = (s) => s && s.status === "ACTIVE" && (auth.isAdmin || s.businessDay === today);
+// Edit: kapareho ng Void, maliban sa delivery na benta
+const canEdit = (s) => canVoid(s) && !s.delivery?.isDelivery;
+// Print icon → resibo (preview + RawBT/USB at lapad ng papel). Walang nangyayari sa pag-click ng row.
 
 // ===== Void =====
 const voidTarget = ref(null);
@@ -88,14 +102,13 @@ onMounted(load);
         <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Sales Record</h5>
         <small class="text-muted">Business day {{ data?.day || day }} (3:00 AM – 3:00 AM)</small>
       </div>
-      <div class="d-flex gap-2 align-items-center">
-        <input v-if="auth.isAdmin" v-model="day" type="date" :max="today" class="form-control form-control-sm" style="width: 150px;" @change="load" />
-        <select v-model="status" class="form-select form-select-sm" style="width: 130px;">
+      <div class="d-flex flex-wrap gap-2 align-items-center sales-filters">
+        <input v-if="auth.isAdmin" v-model="day" type="date" :max="today" class="form-control form-control-sm" style="width: 150px;" aria-label="Petsa" @change="load" />
+        <select v-model="status" class="form-select form-select-sm" style="width: 120px;" aria-label="Status">
           <option value="">Lahat</option>
           <option value="ACTIVE">Active</option>
           <option value="VOIDED">Voided</option>
         </select>
-        <router-link to="/pos" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-cart-check me-1"></i>Daily Sales</router-link>
       </div>
     </div>
 
@@ -151,28 +164,49 @@ onMounted(load);
         <div v-else-if="!all.length" class="text-center text-muted py-5 small">Walang benta.</div>
         <div v-else-if="!sales.length" class="text-center text-muted py-5 small">Walang tugma sa search/filter. <button class="btn btn-link btn-sm p-0 align-baseline" @click="clearFilters">I-clear</button></div>
         <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0 small">
+          <table class="table align-middle mb-0 small sales-table">
             <thead class="table-light">
-              <tr><th>#</th><th>Oras</th><th>Customer</th><th>Uri</th><th class="text-end">Kabuuan</th><th>Bayad</th><th>Recorded by</th></tr>
+              <tr>
+                <th>#</th><th>Oras</th><th>Customer</th><th>Item</th><th>Uri</th><th class="text-end">Qty</th><th class="text-end">Presyo</th><th class="text-end">Halaga</th>
+                <th class="text-end">Kabuuan</th><th>Bayad</th><th>Recorded by</th><th class="text-center">Actions</th>
+              </tr>
             </thead>
-            <tbody>
-              <tr v-for="s in sales" :key="s._id" role="button" :class="{ 'opacity-50 text-decoration-line-through': s.status === 'VOIDED' }"
-                @click="selected = s">
-                <td class="text-nowrap">{{ saleNoLabel(s.saleNo) }}</td>
-                <td class="text-nowrap">{{ time(s.saleDate) }}</td>
-                <td>{{ s.customerName }}</td>
-                <td><span v-for="t in typeBadges(s)" :key="t" class="badge text-bg-light border me-1">{{ LINE_LABEL[t] }}</span></td>
-                <td class="text-end fw-semibold">{{ formatPeso(s.chargesTotal) }}</td>
-                <td>
-                  <span v-if="s.status === 'VOIDED' && s.replacedByNo" class="badge text-bg-secondary" :title="`Pinalitan ng ${saleNoLabel(s.replacedByNo)}`">NA-EDIT → {{ saleNoLabel(s.replacedByNo) }}</span>
-                  <span v-else-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
-                  <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
-                  <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
-                  <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
-                  <span v-if="s.replacesNo" class="badge text-bg-info ms-1" :title="`Kapalit ng ${saleNoLabel(s.replacesNo)}${s.editReason ? ': ' + s.editReason : ''}`"><i class="bi bi-pencil-square me-1"></i>Edit</span>
-                  <span v-if="s.backdated" class="badge text-bg-warning ms-1" :title="s.encodedAt ? `In-encode noong ${new Date(s.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''">Backdated</span>
+            <tbody v-for="(s, si) in sales" :key="s._id" class="sale-group" :class="{ 'sale-alt': si % 2, 'sale-voided': s.status === 'VOIDED' }">
+              <tr v-for="(l, li) in s.lines" :key="li">
+                <template v-if="li === 0">
+                  <td :rowspan="s.lines.length" class="text-nowrap fw-semibold">{{ saleNoLabel(s.saleNo) }}</td>
+                  <td :rowspan="s.lines.length" class="text-nowrap">{{ time(s.saleDate) }}</td>
+                  <td :rowspan="s.lines.length">{{ s.customerName }}</td>
+                </template>
+                <td class="text-nowrap">
+                  <span class="badge me-1" :class="isAccLine(l) ? 'text-bg-secondary' : 'text-bg-primary'">{{ isAccLine(l) ? "Accessory" : "Tangke" }}</span>{{ l.brand }} {{ l.size }}
                 </td>
-                <td>{{ s.createdByName }}</td>
+                <td><span class="badge text-bg-light border">{{ LINE_LABEL[l.lineType] }}</span><div v-if="lineNote(l)" class="text-muted line-note">{{ lineNote(l) }}</div></td>
+                <td class="text-end">{{ l.qty }}</td>
+                <td class="text-end text-nowrap">{{ l.lineType === "RETURN" ? "—" : formatPeso(l.unitPrice) }}</td>
+                <td class="text-end text-nowrap" :class="{ 'text-success': lineAmount(l) < 0 }">{{ lineAmount(l) < 0 ? `−${formatPeso(-lineAmount(l))}` : formatPeso(lineAmount(l)) }}</td>
+                <template v-if="li === 0">
+                  <td :rowspan="s.lines.length" class="text-end fw-semibold text-nowrap">
+                    {{ formatPeso(s.chargesTotal) }}
+                    <div v-if="s.discount > 0" class="text-muted line-note fw-normal">−{{ formatPeso(s.discount) }} discount</div>
+                    <div v-if="s.deliveryFee > 0" class="text-muted line-note fw-normal">+{{ formatPeso(s.deliveryFee) }} delivery</div>
+                  </td>
+                  <td :rowspan="s.lines.length">
+                    <span v-if="s.status === 'VOIDED' && s.replacedByNo" class="badge text-bg-secondary" :title="`Pinalitan ng ${saleNoLabel(s.replacedByNo)}`">NA-EDIT → {{ saleNoLabel(s.replacedByNo) }}</span>
+                    <span v-else-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
+                    <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
+                    <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
+                    <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
+                    <span v-if="s.replacesNo" class="badge text-bg-info ms-1" :title="`Kapalit ng ${saleNoLabel(s.replacesNo)}${s.editReason ? ': ' + s.editReason : ''}`"><i class="bi bi-pencil-square me-1"></i>Edit</span>
+                    <span v-if="s.backdated" class="badge text-bg-warning ms-1" :title="s.encodedAt ? `In-encode noong ${new Date(s.encodedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}` : ''">Backdated</span>
+                  </td>
+                  <td :rowspan="s.lines.length">{{ s.createdByName }}</td>
+                  <td :rowspan="s.lines.length" class="text-center text-nowrap">
+                    <button v-if="canEdit(s)" type="button" class="btn btn-sm btn-link px-1 py-0 text-primary" title="I-edit" :aria-label="`I-edit ang ${saleNoLabel(s.saleNo)}`" @click="editSale(s)"><i class="bi bi-pencil-square"></i></button>
+                    <button v-if="canVoid(s)" type="button" class="btn btn-sm btn-link px-1 py-0 text-danger" title="Void" :aria-label="`I-void ang ${saleNoLabel(s.saleNo)}`" @click="askVoid(s)"><i class="bi bi-x-octagon"></i></button>
+                    <button type="button" class="btn btn-sm btn-link px-1 py-0 text-secondary" title="Print" :aria-label="`I-print ang ${saleNoLabel(s.saleNo)}`" @click="selected = s"><i class="bi bi-printer"></i></button>
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
@@ -180,7 +214,7 @@ onMounted(load);
       </div>
     </div>
 
-    <ReceiptModal v-if="selected && !voidTarget" :sale="selected" :can-void="canVoid(selected)" @close="selected = null" @void="askVoid" @edit="editSale" />
+    <ReceiptModal v-if="selected && !voidTarget" :sale="selected" @close="selected = null" />
 
     <AppModal v-if="voidTarget" :title="`Void ${saleNoLabel(voidTarget.saleNo)}`" icon="bi-x-octagon" @close="voidTarget = null">
       <div v-if="voidErr" class="alert alert-danger py-2 small">{{ voidErr }}</div>
@@ -199,3 +233,13 @@ onMounted(load);
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+/* Kada ORDER ang kulay (hindi kada row): patayin ang global na striping/hover ng row */
+.sales-table td { vertical-align: top; box-shadow: none !important; --bs-table-bg: #fff; background-color: var(--bs-table-bg) !important; }
+.sales-table .sale-group { border-top: 2px solid #dee2e6; }
+.sales-table .sale-alt td { --bs-table-bg: #eef4fe; } /* kapareho ng zebra ng ibang table, pero kada order */
+.sales-table .sale-group:hover td { --bs-table-bg: #e2ecfd; }
+.sales-table .sale-voided td { opacity: 0.55; text-decoration: line-through; }
+.sales-table .line-note { font-size: 0.7rem; line-height: 1.2; }
+</style>

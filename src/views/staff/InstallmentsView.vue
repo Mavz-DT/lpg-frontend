@@ -176,19 +176,21 @@ onMounted(load);
       </div>
 
       <h6 class="fw-bold small mb-1">Schedule</h6>
-      <table class="table table-sm small align-middle">
-        <thead class="table-light"><tr><th>#</th><th>Due</th><th class="text-end">Hulog</th><th class="text-end">Bayad</th><th class="text-end">Kulang</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="it in detail.state.items" :key="it.no" :class="{ 'table-danger': it.late && detail.status === 'ACTIVE', 'text-muted': it.left === 0 }">
-            <td>{{ it.no }}</td>
-            <td>{{ fmtBizDay(it.dueDay, true) }}</td>
-            <td class="text-end">{{ formatPeso(it.amount) }}</td>
-            <td class="text-end">{{ formatPeso(it.paid) }}</td>
-            <td class="text-end fw-semibold">{{ it.left ? formatPeso(it.left) : "—" }}</td>
-            <td><i v-if="it.left === 0" class="bi bi-check-circle-fill text-success"></i><span v-else-if="it.late && detail.status === 'ACTIVE'" class="badge text-bg-danger">Lampas</span></td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-responsive">
+        <table class="table table-sm small align-middle">
+          <thead class="table-light"><tr><th>#</th><th>Due</th><th class="text-end">Hulog</th><th class="text-end">Bayad</th><th class="text-end">Kulang</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="it in detail.state.items" :key="it.no" :class="{ 'table-danger': it.late && detail.status === 'ACTIVE', 'text-muted': it.left === 0 }">
+              <td>{{ it.no }}</td>
+              <td>{{ fmtBizDay(it.dueDay, true) }}</td>
+              <td class="text-end">{{ formatPeso(it.amount) }}</td>
+              <td class="text-end">{{ formatPeso(it.paid) }}</td>
+              <td class="text-end fw-semibold">{{ it.left ? formatPeso(it.left) : "—" }}</td>
+              <td><i v-if="it.left === 0" class="bi bi-check-circle-fill text-success"></i><span v-else-if="it.late && detail.status === 'ACTIVE'" class="badge text-bg-danger">Lampas</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h6 class="fw-bold small mb-1">Mga bayad</h6>
       <div v-if="!detail.payments.length" class="text-muted small mb-2">Wala pa.</div>

@@ -85,11 +85,15 @@ export const HELP = {
     title: "Sales Record",
     sections: [
       { h: "Paano", items: [
-        "I-tap ang benta para makita ang resibo at mag-print ulit (RawBT o USB).",
+        "Bawat item ng order ay may sariling row (iisang #): Tangke o Accessory, item, uri (Refill, Swap, Borrow…), qty, presyo at halaga. Nasa ilalim ng uri ang detalye (empty na brand, deposit, refund, list price kung binago).",
+        "Halaga = presyo × qty + swap fee + deposit + downpayment − refund. Kabuuan = lahat ng halaga − discount + delivery.",
+        "Mahabang listahan: sa loob ng table mag-scroll, at nakadikit sa itaas ang column headers. Salitan ang kulay kada order (zebra) para madaling sundan. Ganito rin ang lahat ng table sa app.",
+        "Para magbenta, buksan ang Daily Sales sa menu (wala nang Daily Sales button dito para kasya sa cellphone ang itaas ng page).",
+        "Actions (sa dulo ng bawat order): ✏️ I-edit, ✖ Void, 🖨 Print. Ang 🖨 ang nagbubukas ng resibo: doon pipiliin ang RawBT o USB/System at ang lapad ng papel. Walang nangyayari kapag na-tap ang row mismo.",
         "Search: i-type ang pangalan ng customer, at piliin ang 'Recorded by' para sa benta ng isang cashier. Makikita ang bilang at kabuuan ng tugma; Clear para ibalik lahat.",
         "Void: kailangan ng dahilan. Ibinabalik ang stock, deposit, at utang. Hindi nabubura — nakatala na VOIDED.",
-        "I-edit: buksan ang resibo → I-edit. Bubukas ang Daily Sales na naka-prefill (customer, items, presyo, bayad). Baguhin ang mali, ilagay ang Dahilan ng pag-edit, tapos I-save ang Edit.",
-        "Ang Edit ay void ng luma + bagong benta sa PAREHONG araw at oras, sabay. Ang luma ay \"NA-EDIT → #bago\"; ang bago ay may badge na \"Edit\" at \"Kapalit ng #luma\". Kusang naaayos ang stock, kaha, utang, deposit at hiniram.",
+        "I-edit (✏️): bubukas ang Daily Sales na naka-prefill. Mae-edit ang customer, items at uri, presyo, discount, at bayad. Hindi nababago ang #, petsa at oras, at Recorded by. Ilagay ang Dahilan ng pag-edit, tapos I-save ang Edit.",
+        "Ang Edit ay void ng luma + bagong benta sa PAREHONG petsa at oras, sabay (hindi napapalitan ang oras ng kahit anong account). Ang luma ay \"NA-EDIT → #bago\"; ang bago ay may badge na \"Edit\" at \"Kapalit ng #luma\". Kusang naaayos ang stock, kaha, utang, deposit at hiniram.",
         "Hindi ma-edit ang delivery na benta (i-void at gumawa ng bago). Kapareho ng Void ang bawal: hulugang may hulog na, hiniram na naisauli na, o tangkeng inalis sa \"I-edit ang dami\".",
         "STAFF: ngayong araw lang ang pwedeng i-void o i-edit. ADMIN: kahit kailan.",
         "ADMIN: piliin ang petsa sa itaas para makita ang benta ng ibang araw. Ang may dilaw na \"Backdated\" ay in-encode sa ibang araw (i-hover para makita kung kailan).",
