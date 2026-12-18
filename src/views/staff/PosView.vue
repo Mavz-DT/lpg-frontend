@@ -20,6 +20,9 @@ import { offline, cachedProducts, queueSale, push as pushOffline, isNetworkError
 import { offlineQuote, offlinePayment, OfflineError } from "../../offline/quote.js";
 
 const auth = useAuthStore();
+// embedded = nakabukas sa loob ng Sales Record (modal) para i-edit ang isang benta; walang header/route
+const props = defineProps({ editId: { type: String, default: "" }, embedded: { type: Boolean, default: false } });
+const emit = defineEmits(["done", "cancel"]);
 const settings = computed(() => auth.settings || {});
 
 // ===== Backdate (ADMIN lang; hanggang 31 araw pabalik) =====
@@ -415,6 +418,7 @@ async function loadEdit(id) {
   }
 }
 function cancelEdit() {
+  if (props.embedded) { emit("cancel"); return; }
   reset();
   router.push("/sales");
 }
@@ -447,6 +451,7 @@ async function save() {
     if (editSale.value) {
       if (isOffline.value) throw new Error("Kailangan ng internet para mag-edit ng benta.");
       const { data } = await api.put(`/sales/${editSale.value._id}`, { ...body, editReason: editReason.value });
+      if (props.embedded) { emit("done", data); return; }
       receipt.value = data;
       return;
     }
@@ -595,6 +600,7 @@ onMounted(async () => {
   await loadProducts();
   auth.refreshMe().catch(() => {});
   // Galing sa /scan (phone camera na nag-scan ng QR label)
+  if (props.embedded) { if (props.editId) await loadEdit(props.editId); return; }
   if (route.query.edit) await loadEdit(String(route.query.edit));
   const code = route.query.scan;
   if (code) {
@@ -605,9 +611,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="pos-container pb-4">
+  <div class="pos-container" :class="embedded ? 'pb-1' : 'pb-4'">
     <!-- Top Header -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+    <div v-if="!embedded" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
       <div class="d-flex align-items-center gap-2">
         <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 40px; height: 40px;">
           <i class="bi bi-cart-check fs-5"></i>

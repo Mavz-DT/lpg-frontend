@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import AppModal from "../../components/AppModal.vue";
+import PosView from "./PosView.vue";
 import SearchBox from "../../components/SearchBox.vue";
 import { matches } from "../../utils/search.js";
 import { formatPeso } from "../../composables/useMoney.js";
@@ -21,9 +21,16 @@ const data = ref(null);
 const loading = ref(true);
 const error = ref("");
 const flash = ref("");
-const router = useRouter();
-// I-edit = bubuksan ang POS na naka-prefill; pagka-save, papalitan ang benta (void + bago)
-const editSale = (s) => router.push({ path: "/pos", query: { edit: s._id } });
+// I-edit = dito mismo sa Sales Record (POS form sa loob ng modal, naka-prefill); pagka-save, papalitan ang benta (void + bago)
+const editTarget = ref(null);
+const editSale = (s) => { editTarget.value = s; editTargetNo.value = s.saleNo; };
+async function onEdited(saved) {
+  editTarget.value = null;
+  flash.value = `Na-edit: ${saleNoLabel(editTargetNo.value)} → ${saleNoLabel(saved.saleNo)}.`;
+  await load();
+  selected.value = saved; // ipakita agad ang bagong resibo (pwedeng i-print)
+}
+const editTargetNo = ref(null);
 
 const q = ref("");
 const cashier = ref("");
@@ -214,7 +221,12 @@ onMounted(load);
       </div>
     </div>
 
-    <ReceiptModal v-if="selected && !voidTarget" :sale="selected" @close="selected = null" />
+    <ReceiptModal v-if="selected && !voidTarget && !editTarget" :sale="selected" @close="selected = null" />
+
+    <AppModal v-if="editTarget" :title="`I-edit ang ${saleNoLabel(editTarget.saleNo)} · ${editTarget.customerName}`" icon="bi-pencil-square"
+      size="modal-xl modal-fullscreen-lg-down" @close="editTarget = null">
+      <PosView embedded :edit-id="String(editTarget._id)" @done="onEdited" @cancel="editTarget = null" />
+    </AppModal>
 
     <AppModal v-if="voidTarget" :title="`Void ${saleNoLabel(voidTarget.saleNo)}`" icon="bi-x-octagon" @close="voidTarget = null">
       <div v-if="voidErr" class="alert alert-danger py-2 small">{{ voidErr }}</div>

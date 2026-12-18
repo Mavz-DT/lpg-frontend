@@ -15,7 +15,7 @@ import { useReportScope } from "../../composables/useReportScope.js";
 // ============================================================================
 // Reports & Analytics (ADMIN) — kapareho ng layout ng WRS Reports:
 // Daily Summary · Month to Date · Item Summary · YTD Items · Year to Date · Charts · Drivers,
-// kasama ang mga LPG-only: Cash · Utang Aging · Cashiers · Audit.
+// kasama ang mga LPG-only: Cash · Cash Count · Utang Aging · Cashiers. (Ang Audit ay sariling page na: /audit)
 // Karamihan ay galing sa DailySummary (mabilis kahit malaki ang data).
 // ============================================================================
 const auth = useAuthStore();
@@ -34,12 +34,13 @@ const TABS = computed(() => [
   { key: "cash-count", label: "Cash Count", icon: "bi-calculator", lpg: true },
   { key: "aging", label: "Utang Aging", icon: "bi-hourglass-split", lpg: true },
   { key: "cashiers", label: "Cashiers", icon: "bi-person-badge", lpg: true },
-  { key: "exceptions", label: "Audit", icon: "bi-shield-exclamation", lpg: true },
 ]);
+// Lumang link (/reports?tab=exceptions) → sariling page na ang Audit Trail
+if (route.query.tab === "exceptions") router.replace("/audit");
 // Naaalala ang tab sa URL (?tab=) para gumana ang back/refresh
 const tab = ref(TABS.value.some((t) => t.key === route.query.tab) ? route.query.tab : "daily");
 watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }));
-const isLedger = computed(() => ["cash", "cash-count", "aging", "cashiers", "exceptions"].includes(tab.value));
+const isLedger = computed(() => ["cash", "cash-count", "aging", "cashiers"].includes(tab.value));
 // Multi-branch: pinagsamang datos (Daily, MTD, Items, YTD, Charts); kada branch lang ang Drivers at mga ledger
 const scope = useReportScope();
 const branchOnlyTab = computed(() => scope.active.value && (isLedger.value || tab.value === "drivers"));

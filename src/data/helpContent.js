@@ -77,7 +77,7 @@ export const HELP = {
         "Dilaw ang presyo kapag mas mababa sa kasalukuyang presyo — pindutin ang \"Gamitin ang bagong presyo\" kung kailangan.",
         "Kapag ubos na ang stock sa system (hal. late ang pag-input ng Purchase Order): ituloy lang ang benta — may babala, at magiging negative ang stock sa Inventory hanggang ma-input ang PO o Tanggap ng Stock.",
         "ADMIN: may \"Petsa ng benta\" sa itaas para mag-backdate (hanggang 31 araw pabalik). Itatala ang benta sa araw na iyon — presyo, kaha, reports, at utang. Hindi ito nare-reset sa Clear, kaya tuloy-tuloy ang pag-encode; pindutin ang \"Ibalik sa ngayon\" pagkatapos.",
-        "Ang backdated na benta ay may tatak na \"Backdated\" sa Sales Record, resibo, at Audit (kasama kung kailan talaga in-encode). Ang stock ay ibinabawas sa bilang ngayon.",
+        "Ang backdated na benta ay may tatak na \"Backdated\" sa Sales Record, resibo, at Audit Trail (kasama kung kailan talaga in-encode). Ang stock ay ibinabawas sa bilang ngayon.",
       ] },
     ],
   },
@@ -92,7 +92,7 @@ export const HELP = {
         "Actions (sa dulo ng bawat order): ✏️ I-edit, ✖ Void, 🖨 Print. Ang 🖨 ang nagbubukas ng resibo: doon pipiliin ang RawBT o USB/System at ang lapad ng papel. Walang nangyayari kapag na-tap ang row mismo.",
         "Search: i-type ang pangalan ng customer, at piliin ang 'Recorded by' para sa benta ng isang cashier. Makikita ang bilang at kabuuan ng tugma; Clear para ibalik lahat.",
         "Void: kailangan ng dahilan. Ibinabalik ang stock, deposit, at utang. Hindi nabubura — nakatala na VOIDED.",
-        "I-edit (✏️): bubukas ang Daily Sales na naka-prefill. Mae-edit ang customer, items at uri, presyo, discount, at bayad. Hindi nababago ang #, petsa at oras, at Recorded by. Ilagay ang Dahilan ng pag-edit, tapos I-save ang Edit.",
+        "I-edit (✏️): dito mismo sa Sales Record bubukas ang edit form (naka-prefill), hindi na kailangang pumunta sa Daily Sales. Mae-edit ang customer, items at uri, presyo, discount, at bayad. Hindi nababago ang #, petsa at oras, at Recorded by. Ilagay ang Dahilan ng pag-edit, tapos I-save ang Edit: lalabas agad ang bagong resibo para ma-print.",
         "Ang Edit ay void ng luma + bagong benta sa PAREHONG petsa at oras, sabay (hindi napapalitan ang oras ng kahit anong account). Ang luma ay \"NA-EDIT → #bago\"; ang bago ay may badge na \"Edit\" at \"Kapalit ng #luma\". Kusang naaayos ang stock, kaha, utang, deposit at hiniram.",
         "Hindi ma-edit ang delivery na benta (i-void at gumawa ng bago). Kapareho ng Void ang bawal: hulugang may hulog na, hiniram na naisauli na, o tangkeng inalis sa \"I-edit ang dami\".",
         "STAFF: ngayong araw lang ang pwedeng i-void o i-edit. ADMIN: kahit kailan.",
@@ -403,6 +403,7 @@ export const HELP = {
     title: "Settings",
     sections: [{ h: "Paano", items: [
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
+      "Setup Wizard (button sa itaas): ulitin ang unang setup (negosyo, presyo, paunang stock, features, staff).",
       "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways, Cash drawer. Naka-OFF ang mga bago hangga't hindi mo in-on.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
@@ -457,6 +458,37 @@ export const HELP = {
       ] },
     ],
   },
+  "/setup": {
+    title: "Setup Wizard",
+    sections: [
+      { h: "Mga hakbang", items: [
+        "Negosyo: may-ari, address at contact number (lumalabas sa resibo).",
+        "Produkto at presyo: i-check ang binebenta at ilagay ang Refill/Swap, New Set at Deposit; Idagdag para sa ibang brand/size o accessory. Ang hindi naka-check ay hindi lalabas sa Daily Sales.",
+        "Paunang stock: bilang ng Full at Empty (at stock ng accessories) na hawak ngayon.",
+        "Mga feature: Utang, Hulugan, at panimulang pera sa kaha.",
+        "Staff (opsyonal): account ng cashier.",
+        "Tapos: Magbenta na, o pumunta sa Dashboard.",
+      ] },
+      { h: "Tips", items: [
+        "Bawat hakbang ay pwedeng Laktawan muna. Ang \"Gagawin ko mamaya\" ay nagsasara sa wizard.",
+        "Mabubuksan ulit anumang oras sa Settings → Setup Wizard, o sa Help (?) → Setup Wizard. Pareho ang resulta sa Products & Pricing, Inventory, Settings at Manage Users.",
+      ] },
+    ],
+  },
+  "/audit": {
+    title: "Audit Trail",
+    sections: [
+      { h: "Ano ito", items: [
+        "Mga benta na dapat bantayan: void, edit (pinalitan), discount, binagong presyo, kulang ang stock, at backdated (kasama kung kailan in-encode).",
+        "Piliin ang range: Ngayon, Huling 7 araw, Huling 31 araw, o ilagay ang petsa.",
+        "Huling 31 araw lang ang ipinapakita. Ang mas lumang benta ay hindi nabubura (nasa Sales Record, Reports at Customer pa rin).",
+      ] },
+      { h: "Tips", items: [
+        "May PDF at CSV (Excel) na button sa kanang itaas ng table.",
+        "Kada branch lang: piliin ang isang branch, hindi ang \"Lahat ng branch\".",
+      ] },
+    ],
+  },
   "/reports": {
     title: "Reports & Analytics",
     sections: [
@@ -467,14 +499,14 @@ export const HELP = {
         "YTD Items: buwan × item ng isang taon, Total o Daily Avg.",
         "Year to Date: kada buwan ng taon, may Open Days at GRAND TOTAL; pwedeng Daily Average.",
         "Charts: Sales, Expenses at Net Profit kada araw, at buwanang Sales at Kg.",
-        "Cash, Utang Aging, Cashiers at Audit: pera kada araw, tagal ng utang, benta kada cashier, at voided/discount/binagong presyo/kulang ang stock/backdated.",
-        "Audit: huling 31 araw lang ang ipinapakita. Ang mas lumang benta ay hindi nabubura (nasa Sales Record at ibang Reports pa rin).",
+        "Cash, Utang Aging at Cashiers: pera kada araw, tagal ng utang, at benta kada cashier.",
+        "Ang Audit ay sariling page na: Audit Trail sa menu.",
         "Cash Count: kada araw, ang panimulang pera, dapat na laman, nabilang, at kung Tugma, Kulang o Sobra (may paliwanag at kung sino ang nagbilang). Sa itaas ang kabuuang kulang at sobra ng range.",
       ] },
       { h: "Tips", items: [
         "Bawat table ay may Fullscreen, PDF at CSV (Excel) na button sa kanang itaas.",
         "May branch? Piliin ang \"Lahat ng branch\" sa kanang itaas para sa pinagsamang Daily Summary, Month to Date, Item Summary, YTD Items, Year to Date at Charts. Iisang hilera ang parehong brand × size. Ang PDF/CSV ay may tatak na \"Lahat ng branch\".",
-        "Kada branch lang ang Cash, Cash Count, Utang Aging, Cashiers, Audit at Drivers — piliin ang isang branch para makita ang mga ito.",
+        "Kada branch lang ang Cash, Cash Count, Utang Aging, Cashiers at Drivers — piliin ang isang branch para makita ang mga ito.",
         "Net Profit = (Benta − Puhunan) − Expenses − Maintenance − Sahod − Bills. Kung paano hinahati ang Bills at Sahod at kung ano ang ibinabawas sa Cash on Hand ay nasa Summary Calculations.",
         "Ang Qty ng tangke ay Refill + Swap + New Set + Hiram + Hulugan; ang accessories ay bilang ng piraso.",
         "Utang Aging: ang bayad ay pambayad sa pinakamatandang utang. I-click ang customer para buksan.",
@@ -516,7 +548,7 @@ export const helpFor = (path) => {
 export const TOUR = {
   ADMIN: [
     { icon: "bi-fire", title: "Maligayang pagdating!", text: "Ilang hakbang lang para makapagsimula. Pwede mong ulitin ang tour sa Help (?) button sa itaas, kanan, anumang oras." },
-    { icon: "bi-gear", title: "1. Settings", text: "Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan).", to: "/settings" },
+    { icon: "bi-gear", title: "1. Settings", text: "Nandito rin ang Setup Wizard para ulitin ang unang setup. Ilagay ang mga brand at size na hawak mo, at i-on ang mga feature na kailangan (utang, hulugan).", to: "/settings" },
     { icon: "bi-tags", title: "2. Products at Presyo", text: "May mga default na produkto at accessories na ₱0 at naka-off: lagyan ng presyo sa Price Update, i-activate, at burahin ang hindi binebenta.", to: "/pricing" },
     { icon: "bi-box-seam", title: "3. Paunang stock", text: "Sa Inventory, gamitin ang Tanggap ng Stock o Adjust para ilagay ang kasalukuyang bilang ng Full at Empty (at stock ng accessories).", to: "/inventory" },
     { icon: "bi-bag-check", title: "4. Pagbili sa supplier", text: "Itala ang invoice sa Purchase Orders: dagdag sa stock, auto average cost, at bayad sa supplier (Owner o Kaha).", to: "/purchases" },

@@ -47,6 +47,8 @@ const routes = [
       { path: "deliveries", name: "deliveries", component: () => import("../views/staff/DeliveriesView.vue"), meta: { menu: "pos" } },
       { path: "remittances", name: "remittances", component: () => import("../views/admin/RemittancesView.vue"), meta: { menu: "remittances" } },
       { path: "reports", name: "reports", component: () => import("../views/admin/ReportsView.vue"), meta: { menu: "reports" } },
+      { path: "setup", name: "setup", component: () => import("../views/admin/SetupWizardView.vue"), meta: { menu: "settings" } },
+      { path: "audit", name: "audit", component: () => import("../views/admin/AuditTrailView.vue"), meta: { menu: "reports" } },
       { path: "branches", name: "branches", component: () => import("../views/admin/BranchesView.vue"), meta: { menu: "branches" } },
       { path: "users", name: "users", component: () => import("../views/admin/UsersView.vue"), meta: { menu: "users" } },
       { path: "safety", name: "safety", component: () => import("../views/staff/SafetyView.vue"), meta: { menu: "inventory" } },
@@ -103,6 +105,9 @@ router.beforeEach((to) => {
 
   // Billing lock (expired na subscription, gaya ng WRS): Billing page lang
   if (auth.billingLocked && !auth.isSuperAdmin) return to.path === "/billing" ? true : "/billing";
+
+  // Bagong account (ADMIN): Setup Wizard muna (pwedeng "Gagawin ko mamaya"); hindi habang naka-impersonate
+  if (auth.isAdmin && auth.tenant?.setupPending && !auth.impersonating && to.path !== "/setup" && to.path !== "/billing") return "/setup";
 
   // Per-menu access (frontend-hide; may sariling role guard ang backend)
   const menuKey = to.meta.menu;

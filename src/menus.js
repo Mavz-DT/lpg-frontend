@@ -53,6 +53,7 @@ export const ADMIN_MENUS = [
   { key: "loans", path: "/loans", icon: "bi-cash-coin", label: "Loans & Advances", adminOnly: true },
   { key: "bills", path: "/bills", icon: "bi-receipt", label: "Monthly Bills", adminOnly: true },
   { key: "reports", path: "/reports", icon: "bi-bar-chart-line", label: "Reports", adminOnly: true },
+  { key: "reports", path: "/audit", icon: "bi-shield-exclamation", label: "Audit Trail", adminOnly: true },
   { key: "purchases", path: "/purchases", icon: "bi-bag-check", label: "Purchase Orders", adminOnly: true },
   { key: "pricing", path: "/pricing", icon: "bi-tags", label: "Products & Pricing", adminOnly: true },
   { key: "remittances", path: "/remittances", icon: "bi-cash-coin", label: "Rider Remittance", adminOnly: true, needsDelivery: true },

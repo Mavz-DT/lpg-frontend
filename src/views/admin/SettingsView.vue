@@ -94,10 +94,13 @@ onMounted(load);
         <h5 class="fw-bold mb-0"><i class="bi bi-gear me-2 text-primary"></i>Settings</h5>
         <small class="text-muted">Brands, sizes, default deposit, at mga feature toggle ng negosyo</small>
       </div>
-      <button class="btn btn-primary btn-sm fw-semibold" :disabled="saving || loading" @click="save">
-        <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
-        <i v-else class="bi bi-check2-circle me-1"></i>Save
-      </button>
+      <div class="d-flex gap-2">
+        <router-link to="/setup" class="btn btn-outline-primary btn-sm" title="Buksan ulit ang Setup Wizard"><i class="bi bi-magic me-1"></i>Setup Wizard</router-link>
+        <button class="btn btn-primary btn-sm fw-semibold" :disabled="saving || loading" @click="save">
+          <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
+          <i v-else class="bi bi-check2-circle me-1"></i>Save
+        </button>
+      </div>
     </div>
 
     <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>

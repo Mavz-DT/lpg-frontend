@@ -40,14 +40,21 @@ function finishTour() {
 }
 function startTour() { helpOpen.value = false; step.value = 0; tourOpen.value = true; }
 function go(to) { finishTour(); router.push(to); }
+// ADMIN: buksan ulit ang Initial Setup Wizard (para i-review o baguhin ang unang setup)
+function openSetup() { helpOpen.value = false; router.push("/setup"); }
 
 const onKey = (e) => { if (e.key === "Escape") { helpOpen.value = false; if (tourOpen.value) finishTour(); } };
 onMounted(() => {
   // Huwag ipakita ang tour habang naka-impersonate (SuperAdmin) o kung tapos na
-  if (!auth.impersonating && !readDone()) setTimeout(() => { tourOpen.value = true; }, 600);
+  // …o habang nasa Setup Wizard pa ang bagong account (lalabas ang tour pagkatapos)
+  if (!auth.impersonating && !auth.tenant?.setupPending && !readDone()) setTimeout(() => { tourOpen.value = true; }, 600);
   window.addEventListener("keydown", onKey);
 });
 onUnmounted(() => window.removeEventListener("keydown", onKey));
+// Pagkatapos ng Setup Wizard → saka ipakita ang tour (kung hindi pa tapos)
+watch(() => auth.tenant?.setupPending, (now, was) => {
+  if (was && !now && !auth.impersonating && !readDone()) setTimeout(() => { tourOpen.value = true; }, 600);
+});
 </script>
 
 <template>
@@ -68,6 +75,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
     </div>
     <div class="card-footer bg-white d-flex">
       <button class="btn btn-sm btn-outline-primary" @click="startTour"><i class="bi bi-signpost-split me-1"></i>Ulitin ang tour</button>
+      <button v-if="auth.isAdmin && !auth.billingLocked" class="btn btn-sm btn-outline-secondary ms-2" @click="openSetup"><i class="bi bi-magic me-1"></i>Setup Wizard</button>
     </div>
   </div>
 
