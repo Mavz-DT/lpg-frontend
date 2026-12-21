@@ -370,26 +370,52 @@ const meters = computed(() => {
 // ===================== Push ("Enable Notif") =====================
 const pushEnabled = ref(false);
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
-async function checkPush() {
+// Pareho ba ang VAPID key ng subscription at ng server? (nagbago ang key → kailangang mag-subscribe ulit)
+const sameKey = (sub, pub) => {
   try {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") return;
-    const reg = await navigator.serviceWorker.getRegistration();
-    pushEnabled.value = !!(reg && (await reg.pushManager.getSubscription()));
-  } catch { /* ok */ }
+    const k = sub.options?.applicationServerKey;
+    if (!k || !pub) return true;
+    const a = new Uint8Array(k), b = b64(pub);
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  } catch { return true; }
+};
+// Kunin/gawin ang subscription at i-save sa server (laging ini-sync: baka nabura sa server o nagbago ang key)
+async function syncPush({ ask = false } = {}) {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Hindi suportado ng browser na ito ang notifications.");
+  if (ask && Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") throw new Error("Hindi pinayagan ang notifications. Buksan sa settings ng browser/site at i-Allow.");
+  if (Notification.permission !== "granted") return false;
+  const { data } = await api.get("/superadmin/push/public-key");
+  if (!data.enabled) throw new Error("Hindi pa naka-setup ang notifications sa server (VAPID keys).");
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub, data.publicKey)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  if (!sub) {
+    if (!ask) return false;
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(data.publicKey) });
+  }
+  const json = sub.toJSON();
+  await api.post("/superadmin/push/subscribe", { endpoint: json.endpoint, keys: json.keys });
+  return true;
+}
+async function checkPush() {
+  try { pushEnabled.value = await syncPush(); } catch { pushEnabled.value = false; }
 }
 async function enablePushNotifications() {
   try {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Hindi suportado ng browser na ito ang notifications.");
-    if ((await Notification.requestPermission()) !== "granted") throw new Error("Hindi pinayagan ang notifications.");
-    const { data } = await api.get("/superadmin/push/public-key");
-    if (!data.enabled) throw new Error("Hindi pa naka-setup ang notifications sa server (VAPID keys).");
-    const reg = await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(data.publicKey) }));
-    const json = sub.toJSON();
-    await api.post("/superadmin/push/subscribe", { endpoint: json.endpoint, keys: json.keys });
-    pushEnabled.value = true;
-    notify("Naka-ON ang notifications (bagong registration at bagong bayad).");
+    pushEnabled.value = await syncPush({ ask: true });
+    if (pushEnabled.value) await testPush();
   } catch (e) { error.value = e.response ? errMsg(e) : e.message; }
+}
+// Subok: magpapadala ng notif sa lahat ng device ng SuperAdmin
+const pushTesting = ref(false);
+async function testPush() {
+  pushTesting.value = true;
+  try {
+    await syncPush();
+    const { data } = await api.post("/superadmin/push/test");
+    if (data.sent) notify(`Naka-ON ang notifications (login, registration, bayad, branch). Naipadala ang subok sa ${data.sent} sa ${data.devices} device.`);
+    else error.value = `Walang naipadalang subok (${data.devices} device na naka-save). Pindutin ulit ang Enable Notif sa device na ito.`;
+  } catch (e) { error.value = e.response ? errMsg(e) : e.message; } finally { pushTesting.value = false; }
 }
 
 // ===================== Multi-branch: mga hiling na branch =====================
@@ -472,8 +498,8 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="d-flex align-items-center gap-2 gap-md-3 flex-shrink-0">
           <span class="badge bg-warning text-dark px-2 py-1" style="font-size: 0.75rem;"><i class="bi bi-person-fill-gear me-1"></i>{{ auth.username }}</span>
           <button class="btn btn-sm py-1 px-2" style="font-size: 0.75rem;" :class="pushEnabled ? 'btn-success' : 'btn-outline-warning'"
-            :disabled="pushEnabled" :title="pushEnabled ? 'Push notifications ON' : 'Enable push notifications'" @click="enablePushNotifications">
-            <i class="bi" :class="pushEnabled ? 'bi-bell-fill' : 'bi-bell'"></i> {{ pushEnabled ? "Notif ON" : "Enable Notif" }}
+            :disabled="pushTesting" :title="pushEnabled ? 'Push notifications ON — pindutin para magpadala ng subok' : 'Enable push notifications'" @click="pushEnabled ? testPush() : enablePushNotifications()">
+            <i class="bi" :class="pushEnabled ? 'bi-bell-fill' : 'bi-bell'"></i> {{ pushEnabled ? "Notif ON · Subok" : "Enable Notif" }}
           </button>
           <button class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 0.75rem;" @click="logout"><i class="bi bi-box-arrow-left me-1"></i>Logout</button>
         </div>
