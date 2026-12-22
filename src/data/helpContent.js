@@ -9,7 +9,7 @@ export const HELP = {
     sections: [
       { h: "Ano ang makikita dito", items: [
         "Benta ngayon at ngayong buwan — gas/set + accessories + hulugan (downpayment at hulog) + swap fee + delivery − discount. HINDI kasama ang deposit (ibinabalik iyon).",
-        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog − refund na cash − lahat ng binayaran mula sa kaha (supplier, expenses, maintenance, bills, sahod at bale).",
+        "Cash sa kaha = cash na benta + cash na bayad sa utang + cash na hulog − refund na cash − lahat ng binayaran mula sa kaha (supplier, expenses, maintenance, bills, sahod at bale) − kinuha ng may-ari (personal). Kusang bumabalik sa ₱0 tuwing 3:00 AM para sa bagong araw; hindi na kailangang i-reset.",
         "Gastos = Daily Expenses + Maintenance + Sahod (attendance) + Monthly Bills na hinati sa operating days. Net kita = Tubo sa benta − Gastos.",
         "Kita kada tangke: hindi kasama ang accessories (iba ang presyo kada piraso).",
         "Cylinder Inventory: Full (handang ibenta), Empty (ibabalik sa refiller), Nasa Customer (hiniram, may deposit man o wala).",
@@ -109,8 +109,14 @@ export const HELP = {
         "1) Sa umaga: ilagay ang Panimulang pera, ang perang nasa kaha bago magbenta (panukli), tapos I-save. Hindi ito benta. Ang default ay nasa Settings.",
         "2) Sa pagsara: bilangin ang pera sa kaha. Kada denomination (₱1,000 ×, ₱500 ×, … 25¢) para hindi na magkuwenta sa papel, o Kabuuan lang.",
         "Lalabas agad kung Tugma, Kulang (pula) o Sobra (dilaw). Kapag may kulang o sobra, ilagay ang paliwanag (hal. kulang ng sukli, hindi na-encode na benta), tapos I-save ang bilang.",
-        "Dapat na laman = Panimulang pera + Cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − Cash na lumabas (refund, supplier, expenses, bills, sahod/bale na galing sa kaha).",
+        "Dapat na laman = Panimulang pera + Cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − Cash na lumabas (refund, supplier, expenses, bills, sahod/bale na galing sa kaha, kinuha ng may-ari).",
         "Cash lang ang binibilang. Hindi kasama ang GCash at Bank (wala sa kaha).",
+      ] },
+      { h: "Kinuha ng may-ari (personal)", items: [
+        "Kapag kumuha ang may-ari ng pera sa kaha para sa personal na gamit: ilagay ang halaga at kung para saan, tapos Itala.",
+        "Bawas ito sa Cash sa kaha at sa Dapat na laman, pero HINDI gastos: walang bawas sa kita (Net kita). Ang gastos ng negosyo ay sa Daily Expenses pa rin.",
+        "Itala bago magbilang para hindi lumabas na Kulang. STAFF: ngayong araw lang. ADMIN: puwede rin sa lumang araw, at siya lang ang puwedeng mag-Void (may dahilan).",
+        "Listahan at kabuuan: Reports → Cash Count (ADMIN). Kailangan ng internet para magtala nito.",
       ] },
       { h: "Tips", items: [
         "Isang bilang kada araw. Puwedeng bilangin ulit; nakatala sa Kasaysayan kung sino at kailan.",

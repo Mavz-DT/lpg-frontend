@@ -9,6 +9,8 @@
 import { ref, reactive, computed, watch, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
+import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
 import { offline, cacheCashDay, offlineCashDay, queueCashCount, isNetworkError } from "../../offline/sync.js";
@@ -112,6 +114,43 @@ function saveCount() {
   if (form.mode === "denoms" && !body.denominations.length) { delete body.denominations; body.counted = 0; }
   send(body, "count");
 }
+// ===== Kinuha ng may-ari (personal): bawas sa kaha, hindi gastos =====
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const draw = reactive({ amount: "", note: "", clientId: newId() });
+const draws = computed(() => data.value?.draws || []);
+const voiding = reactive({ d: null, reason: "", err: "" });
+// Kaha lang ang ina-update; hindi binubura ang tina-type na bilang at paliwanag
+const applyDraws = (d) => {
+  for (const k of ["cashIn", "cashOut", "ownerDraw", "cashOnHand", "expected", "diff", "status", "draws"]) data.value[k] = d[k];
+  if (isToday.value) cacheCashDay(auth, d).catch(() => {});
+};
+async function addDraw() {
+  saving.value = "draw";
+  error.value = "";
+  saved.value = "";
+  try {
+    applyDraws((await api.post(`/cash-count/${day.value}/draws`, { amount: Number(draw.amount), note: draw.note.trim(), clientId: draw.clientId })).data);
+    saved.value = `Naitala: ${formatPeso(Number(draw.amount))} na kinuha ng may-ari. Bawas sa kaha, hindi kasama sa gastos.`;
+    Object.assign(draw, { amount: "", note: "", clientId: newId() });
+  } catch (e) {
+    error.value = isNetworkError(e) ? "Kailangan ng internet para itala ang kinuha ng may-ari." : errMsg(e);
+  } finally {
+    saving.value = "";
+  }
+}
+async function voidDraw() {
+  saving.value = "void";
+  voiding.err = "";
+  try {
+    applyDraws((await api.post(`/cash-count/draws/${voiding.d._id}/void`, { reason: voiding.reason.trim() })).data);
+    voiding.d = null;
+    saved.value = "Na-void. Naibalik sa Dapat na laman ng kaha.";
+  } catch (e) {
+    voiding.err = errMsg(e);
+  } finally {
+    saving.value = "";
+  }
+}
 const fmt = (d) => (d ? new Date(d).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }) : "");
 const STATUS = { MATCH: ["success", "Tugma"], SHORT: ["danger", "Kulang"], OVER: ["warning", "Sobra"] };
 </script>
@@ -161,6 +200,42 @@ const STATUS = { MATCH: ["success", "Tugma"], SHORT: ["danger", "Kulang"], OVER:
           </div>
         </div>
 
+        <!-- Kinuha ng may-ari -->
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <div class="fw-semibold mb-1"><i class="bi bi-person-down me-2 text-primary"></i>Kinuha ng may-ari (personal)</div>
+            <div class="small text-muted mb-2">Perang kinuha sa kaha para sa personal na gamit. Bawas sa kaha, pero <b>hindi gastos</b> kaya hindi nababawasan ang kita. Ang gastos ng negosyo ay sa Daily Expenses.</div>
+            <form v-if="canEdit" class="row g-2 align-items-end" @submit.prevent="addDraw">
+              <div class="col-5 col-sm-4">
+                <label class="form-label small mb-1" for="drawAmt">Halaga</label>
+                <div class="input-group"><span class="input-group-text">₱</span><input id="drawAmt" v-model="draw.amount" type="number" min="0.01" step="0.01" inputmode="decimal" class="form-control" /></div>
+              </div>
+              <div class="col-7 col-sm-5">
+                <label class="form-label small mb-1" for="drawNote">Para saan</label>
+                <input id="drawNote" v-model="draw.note" type="text" maxlength="120" class="form-control" placeholder="Hal. pang-grocery" />
+              </div>
+              <div class="col-12 col-sm-3">
+                <button type="submit" class="btn btn-outline-primary w-100" :disabled="!!saving || !offline.online || !(Number(draw.amount) > 0) || draw.note.trim().length < 2">
+                  <span v-if="saving === 'draw'" class="spinner-border spinner-border-sm me-1"></span>Itala
+                </button>
+              </div>
+            </form>
+            <CashDrawerButton v-if="canEdit" class="mt-2" label="Buksan ang drawer" reason="Kinuha ng may-ari" />
+            <div v-if="!offline.online" class="small text-warning-emphasis mt-2"><i class="bi bi-wifi-off me-1"></i>Kailangan ng internet para magtala nito.</div>
+            <ul v-if="draws.length" class="list-unstyled small mb-0 mt-3">
+              <li v-for="d in draws" :key="d._id" class="d-flex align-items-start gap-2 border-top py-2">
+                <div class="flex-grow-1" :class="{ 'text-muted': d.voided }">
+                  <span :class="{ 'text-decoration-line-through': d.voided }"><b>{{ formatPeso(d.amount) }}</b> · {{ d.note }}</span>
+                  <div class="text-muted">Itinala ni {{ d.createdByName }}, {{ fmt(d.createdAt) }}</div>
+                  <div v-if="d.voided">Void ni {{ d.voidedByName }}: {{ d.voidReason }}</div>
+                </div>
+                <button v-if="auth.isAdmin && !d.voided" type="button" class="btn btn-sm btn-outline-danger" :disabled="!!saving || !offline.online" @click="Object.assign(voiding, { d, reason: '', err: '' })">Void</button>
+              </li>
+              <li class="d-flex justify-content-between border-top pt-2 fw-bold"><span>Kabuuan</span><span>{{ formatPeso(data.ownerDraw || 0) }}</span></li>
+            </ul>
+          </div>
+        </div>
+
         <!-- 2. Bilang -->
         <div class="card border-0 shadow-sm">
           <div class="card-body">
@@ -199,7 +274,7 @@ const STATUS = { MATCH: ["success", "Tugma"], SHORT: ["danger", "Kulang"], OVER:
               <tbody>
                 <tr><td>Panimulang pera</td><td class="text-end">{{ formatPeso(opening) }}</td></tr>
                 <tr><td>+ Cash na pumasok <div class="text-muted" style="font-size: 0.7rem;">benta, bayad sa utang, hulog, remit ng rider</div></td><td class="text-end text-success">{{ formatPeso(data.cashIn) }}</td></tr>
-                <tr><td>− Cash na lumabas <div class="text-muted" style="font-size: 0.7rem;">refund, supplier, expenses, bills, sahod/bale mula sa kaha</div></td><td class="text-end text-danger">{{ formatPeso(data.cashOut) }}</td></tr>
+                <tr><td>− Cash na lumabas <div class="text-muted" style="font-size: 0.7rem;">refund, supplier, expenses, bills, sahod/bale mula sa kaha, kinuha ng may-ari</div><div v-if="data.ownerDraw" class="small">Kinuha ng may-ari: {{ formatPeso(data.ownerDraw) }}</div></td><td class="text-end text-danger">{{ formatPeso(data.cashOut) }}</td></tr>
                 <tr class="fw-bold"><td>= Dapat na laman</td><td class="text-end">{{ formatPeso(expected) }}</td></tr>
                 <tr class="fw-bold"><td>Nabilang</td><td class="text-end">{{ counted === null ? "—" : formatPeso(counted) }}</td></tr>
               </tbody>
@@ -242,6 +317,17 @@ const STATUS = { MATCH: ["success", "Tugma"], SHORT: ["danger", "Kulang"], OVER:
         </div>
       </div>
     </div>
+
+    <AppModal v-if="voiding.d" title="I-void ang kinuha ng may-ari" icon="bi-x-octagon" @close="voiding.d = null">
+      <div v-if="voiding.err" class="alert alert-danger py-2 small">{{ voiding.err }}</div>
+      <p class="small mb-2">{{ formatPeso(voiding.d.amount) }} · {{ voiding.d.note }}. Ibabalik ito sa Dapat na laman ng kaha.</p>
+      <label class="form-label small fw-semibold" for="drawWhy">Dahilan</label>
+      <input id="drawWhy" v-model="voiding.reason" type="text" maxlength="200" class="form-control form-control-sm" placeholder="Hal. mali ang halaga" />
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="voiding.d = null">Cancel</button>
+        <button class="btn btn-danger btn-sm" :disabled="!!saving || voiding.reason.trim().length < 3" @click="voidDraw">I-void</button>
+      </template>
+    </AppModal>
   </div>
 </template>
 

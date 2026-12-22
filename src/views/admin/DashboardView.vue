@@ -138,7 +138,7 @@ onMounted(() => {
         <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Cash sa kaha (ngayon)</small>
           <div class="fs-3 fw-bold text-success">{{ formatPeso(data.todayLite.cashOnHand) }}</div>
-          <small class="text-muted">Cash na benta + bayad − refund</small>
+          <small class="text-muted">Cash na pumasok − cash na lumabas</small>
         </div></div></div>
         <div class="col-12 col-lg-6"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Dami ngayon</small>
@@ -184,6 +184,7 @@ onMounted(() => {
           <div v-if="data.todaySummary.expensePaid && (data.todaySummary.expensePaid.CASH + data.todaySummary.billPaid.CASH + (data.todaySummary.payrollPaid?.CASH || 0))" class="small text-warning-emphasis">
             <i class="bi bi-cash-stack me-1"></i>Bawas: expenses/maintenance/bills/sahod mula sa kaha {{ formatPeso(data.todaySummary.expensePaid.CASH + data.todaySummary.billPaid.CASH + (data.todaySummary.payrollPaid?.CASH || 0)) }}
           </div>
+          <div v-if="data.todaySummary.ownerDraw" class="small text-warning-emphasis"><i class="bi bi-person-down me-1"></i>Bawas: kinuha ng may-ari {{ formatPeso(data.todaySummary.ownerDraw) }} (hindi gastos)</div>
         </div></div></div>
         <div class="col-6 col-xl-2"><div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
           <small class="text-muted fw-semibold">Outstanding na utang</small>

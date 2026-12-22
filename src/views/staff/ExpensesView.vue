@@ -136,6 +136,9 @@ onMounted(() => { load(); loadItems(); });
               <small class="text-muted">{{ form.source === "KAHA" ? "Ibabawas sa Cash sa kaha (o GCash/Bank) ngayong araw." : form.source === "OWNER" ? "Sariling pera ng may-ari — hindi apektado ang kaha." : "" }}</small>
             </div>
           </div>
+          <div v-if="auth.isAdmin || auth.enabledMenus.includes('pos')" class="col-12 small text-muted">
+            <i class="bi bi-person-down me-1"></i>Personal ang gagastusan (hindi sa negosyo)? Itala sa <router-link to="/cash-count">Cash Count → Kinuha ng may-ari</router-link> para hindi mabawasan ang kita.
+          </div>
           <div class="col-12">
             <button class="btn btn-primary px-4" :disabled="submitting" @click="submit">
               <span v-if="submitting"><span class="spinner-border spinner-border-sm me-2"></span>Saving...</span>

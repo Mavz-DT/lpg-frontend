@@ -79,11 +79,12 @@ const META = {
       { key: "epc", label: "Expenses (kaha)", type: "money", get: (r) => r.expensePaid?.CASH },
       { key: "bpc", label: "Bills (kaha)", type: "money", get: (r) => r.billPaid?.CASH },
       { key: "ppc", label: "Sahod/bale (kaha)", type: "money", get: (r) => r.payrollPaid?.CASH },
+      { key: "ownerDraw", label: "Kinuha ng may-ari", type: "money" },
       { key: "ownerDeducted", label: "Bawas (Owner)", type: "money" },
       { key: "cashOnHand", label: "Cash sa kaha", type: "money" },
       { key: "newCredit", label: "Bagong utang", type: "money" },
     ],
-    note: "Cash sa kaha = cash na natanggap (benta, bayad, hulog, remit ng rider) − refund − ibinayad mula sa kaha (supplier, expenses, bills, sahod/bale) − 'Bawas (Owner)' na naka-ON sa Summary Calculations. Hanggang 120 araw kada range.",
+    note: "Cash sa kaha = cash na natanggap (benta, bayad, hulog, remit ng rider) − refund − ibinayad mula sa kaha (supplier, expenses, bills, sahod/bale) − kinuha ng may-ari (personal; hindi gastos) − 'Bawas (Owner)' na naka-ON sa Summary Calculations. Hanggang 120 araw kada range.",
   },
   "cash-count": {
     title: "Cash Count (kulang / sobra sa kaha)", icon: "bi-calculator",
@@ -92,6 +93,7 @@ const META = {
       { key: "opening", label: "Panimulang pera", type: "money" },
       { key: "cashIn", label: "+ Cash na pumasok", type: "money" },
       { key: "cashOut", label: "− Cash na lumabas", type: "money" },
+      { key: "ownerDraw", label: "Dito: kinuha ng may-ari", type: "money" },
       { key: "expected", label: "= Dapat na laman", type: "money" },
       { key: "counted", label: "Nabilang", type: "money" },
       { key: "diff", label: "Kulang / Sobra", type: "text", get: (r) => signedPeso(r.diff), nowrap: true },
@@ -99,7 +101,7 @@ const META = {
       { key: "note", label: "Paliwanag", type: "text" },
       { key: "countedByName", label: "Binilang ni", type: "text", get: (r) => r.countedByName + (r.offline ? " (offline)" : ""), nowrap: true },
     ],
-    note: "Dapat na laman = panimulang pera + cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − cash na lumabas (refund, supplier, expenses, bills, sahod/bale mula sa kaha). Ang 'Bawas (Owner)' ay hindi kasama dahil hindi ito galing sa kaha. Negatibo = kulang. Live ang dapat na laman: kasama ang offline na benta o void na dumating pagkatapos ng bilang. Hanggang 120 araw kada range.",
+    note: "Dapat na laman = panimulang pera + cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − cash na lumabas (refund, supplier, expenses, bills, sahod/bale mula sa kaha, at kinuha ng may-ari). Ang 'Bawas (Owner)' ay hindi kasama dahil hindi ito galing sa kaha. Negatibo = kulang. Live ang dapat na laman: kasama ang offline na benta o void na dumating pagkatapos ng bilang. Hanggang 120 araw kada range.",
   },
   aging: {
     title: "Utang Aging", icon: "bi-hourglass-split",
@@ -151,12 +153,19 @@ const DISC_COLUMNS = [
   { key: "source", label: "Saan binago", type: "text", get: (r) => `${DISCOUNT_SOURCE[r.source]}${r.saleNo ? ` · Benta ${saleNoLabel(r.saleNo)}` : ""}` },
   { key: "byName", label: "Nino", type: "text" },
 ];
+const DRAW_COLUMNS = [
+  { key: "day", label: "Petsa", type: "text", get: (r) => `${dayLabel(r.day)} (${weekday(r.day)})`, nowrap: true },
+  { key: "amount", label: "Halaga", type: "money" },
+  { key: "note", label: "Para saan", type: "text" },
+  { key: "createdByName", label: "Itinala ni", type: "text" },
+  { key: "voided", label: "Status", type: "text", get: (r) => (r.voided ? `Void ni ${r.voidedByName}: ${r.voidReason}` : "Kasama") },
+];
 const meta = computed(() => META[props.kind]);
 const rows = computed(() => data.value?.rows || []);
 const foot = computed(() => {
   if (!data.value || !rows.value.length) return [];
   if (props.kind === "cash") return [{ label: "TOTAL", values: flat(data.value.total, meta.value.columns) }];
-  if (props.kind === "cash-count") return [{ label: "TOTAL", values: { cashIn: data.value.total.cashIn, cashOut: data.value.total.cashOut, diff: `${signedPeso(data.value.total.net)} (net)` } }];
+  if (props.kind === "cash-count") return [{ label: "TOTAL", values: { cashIn: data.value.total.cashIn, cashOut: data.value.total.cashOut, ownerDraw: data.value.total.ownerDraw, diff: `${signedPeso(data.value.total.net)} (net)` } }];
   if (props.kind === "aging") return [{ label: "TOTAL", values: flat({ balance: data.value.total, buckets: data.value.totals }, meta.value.columns) }];
   if (props.kind === "cashiers") {
     const s = (k) => Math.round(rows.value.reduce((t, r) => t + (r[k] || 0), 0) * 100) / 100;
@@ -211,6 +220,9 @@ const isPreset = (p) => range.from === p.from && range.to === p.to;
       :badge="data?.discountChanges?.length ? `${data.discountChanges.length}` : ''" empty="Walang binagong discount sa napiling petsa." clickable
       :filename="`lpg-discount-history-${range.from}_${range.to}`" :subtitle="`${range.from} hanggang ${range.to}`"
       @row-click="(r) => router.push(`/customers/${r.customer}`)" />
+    <ReportTable v-if="kind === 'cash-count'" class="mt-3" title="Kinuha ng may-ari (personal)" icon="bi-person-down" :columns="DRAW_COLUMNS" :rows="data?.draws || []" :loading="loading"
+      :foot="data?.draws?.length ? [{ label: 'TOTAL (walang void)', values: { amount: data.total.ownerDraw } }] : []" empty="Walang kinuha ang may-ari sa napiling petsa."
+      :filename="`lpg-kinuha-ng-may-ari-${range.from}_${range.to}`" :subtitle="`${range.from} hanggang ${range.to}`" />
     <p v-if="meta.note" class="small text-muted mt-3 mb-0">{{ meta.note }}</p>
   </div>
 </template>

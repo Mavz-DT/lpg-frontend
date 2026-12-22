@@ -78,7 +78,7 @@ onMounted(load);
         <div class="card-body">
           <p class="small text-muted mb-3">
             <strong>Formula:</strong> Cash on Hand = cash na pumasok (benta, bayad sa utang, hulog, remit ng rider) − lahat ng binayaran mula sa
-            <strong>Kaha</strong>. Hindi kasama ang GCash/Bank at ang utang (hindi cash). I-on sa ibaba kung gusto mong ibawas
+            <strong>Kaha</strong> − kinuha ng may-ari (personal). Hindi kasama ang GCash/Bank at ang utang (hindi cash). I-on sa ibaba kung gusto mong ibawas
             <strong>din</strong> ang binayaran ng <strong>Owner</strong>.
           </p>
           <div class="row g-2">
