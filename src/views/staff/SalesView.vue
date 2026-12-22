@@ -52,7 +52,7 @@ const lineNote = (l) => [
   l.depositTotal > 0 ? `+${formatPeso(l.depositTotal)} deposit` : l.lineType === "BORROW" ? "walang deposit" : "",
   l.installment?.downpayment > 0 ? `+${formatPeso(l.installment.downpayment)} downpayment` : "",
   l.lineType === "RETURN" ? `${l.returnCondition === "FULL" ? "puno" : "empty"} · refund ${formatPeso(l.refundTotal || 0)}` : "",
-  l.priceOverridden ? `list ${formatPeso(l.listPrice)}` : "",
+  l.priceOverridden ? `list ${formatPeso(l.listPrice)}${l.customerDiscount > 0 ? " · discount ng customer" : ""}` : "",
 ].filter(Boolean).join(" · ");
 
 async function load() {

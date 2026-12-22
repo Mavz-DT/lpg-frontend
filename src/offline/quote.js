@@ -5,6 +5,8 @@
 // Hindi pwede offline: Return (kailangan ang hiniram ng customer), Hulugan, Delivery,
 // Backdate, at due dates ng utang.
 // ============================================================================
+import { DISCOUNT_TYPES, discountOf, minusMoney } from "../utils/customerDiscount.js";
+
 const C = (v) => Math.round(Number(v || 0) * 100);
 const P = (c) => Math.round(c) / 100;
 const has = (v) => v !== undefined && v !== null && v !== "";
@@ -44,7 +46,8 @@ export function offlineQuote(body, { products, settings = {}, customer = null, a
     };
     line.listPrice = type === "NEW_SET" ? price.newSetPrice : price.refillPrice;
     if (type === "NEW_SET" && !(line.listPrice > 0)) throw new OfflineError(`Line ${n}: walang New Set ang ${label(product)}.`);
-    line.unitPrice = has(raw.unitPrice) ? Number(raw.unitPrice) : line.listPrice;
+    line.unitPrice = has(raw.unitPrice) ? Number(raw.unitPrice)
+      : raw.useCustomerDiscount && DISCOUNT_TYPES.includes(type) ? minusMoney(line.listPrice, discountOf(customer, product._id)) : line.listPrice;
     line.priceOverridden = C(line.unitPrice) !== C(line.listPrice);
     line.lineTotal = P(C(line.unitPrice) * qty);
     if (type === "ACCESSORY") accessories += C(line.lineTotal);

@@ -5,6 +5,8 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
+import CustomerDiscountFields from "../../components/CustomerDiscountFields.vue";
+import { discountPayload } from "../../utils/customerDiscount.js";
 import { formatPeso } from "../../composables/useMoney.js";
 
 const router = useRouter();
@@ -50,7 +52,7 @@ const addErr = ref("");
 const dup = ref(null);
 const auth = useAuthStore();
 // Kapareho ng Edit Customer form (maliban sa Active — laging active ang bago)
-const blankForm = () => ({ name: "", contactNumber: "", address: "", notes: "", customerType: "", latitude: null, longitude: null });
+const blankForm = () => ({ name: "", contactNumber: "", address: "", notes: "", customerType: "", latitude: null, longitude: null, discounts: {} });
 const form = reactive(blankForm());
 function openAdd() {
   Object.assign(form, blankForm());
@@ -61,7 +63,8 @@ function openAdd() {
 async function submitAdd(force = false) {
   addErr.value = "";
   try {
-    const { data: c } = await api.post("/customers", { ...form, force });
+    const { discounts, ...profile } = form;
+    const { data: c } = await api.post("/customers", { ...profile, priceDiscounts: discountPayload(discounts), force });
     addOpen.value = false;
     router.push(`/customers/${c._id}`);
   } catch (e) {
@@ -194,6 +197,7 @@ onMounted(load);
         <option value="">— Walang uri —</option>
         <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
       </select>
+      <CustomerDiscountFields v-model="form.discounts" />
       <CustomerPinMap v-model:latitude="form.latitude" v-model:longitude="form.longitude" class="mb-2" />
       <template #footer>
         <button class="btn btn-light btn-sm" @click="addOpen = false">Cancel</button>

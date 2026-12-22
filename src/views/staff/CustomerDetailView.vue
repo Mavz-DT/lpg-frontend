@@ -11,6 +11,8 @@ import EditDepositModal from "../../components/EditDepositModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
 import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
 import { DUE_STATUS, fmtDueDay, dueWhen, dueError, duePayload } from "../../utils/utangDue.js";
+import CustomerDiscountFields from "../../components/CustomerDiscountFields.vue";
+import { discountForm, discountPayload, DISCOUNT_SOURCE } from "../../utils/customerDiscount.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { STATUS_META, fmtBizDay, dueText } from "../../utils/tracking.js";
 import { businessDay } from "../../utils/phTime.js";
@@ -157,20 +159,34 @@ async function submitMerge() {
 async function reloadAll() {
   error.value = "";
   try {
-    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans(), loadDue(), loadGifts()]);
+    await Promise.all([loadCustomer(), loadLedger(), loadHistory(), loadLoans(), loadConsumption(), loadPlans(), loadDue(), loadGifts(), loadDiscounts()]);
   } catch (e) {
     error.value = errMsg(e);
   }
 }
 
+// ===================== Discount kada tangke =====================
+const discRows = computed(() => (c.value?.priceDiscounts || []).filter((d) => d.amount > 0).map((d) => ({ ...d, p: products.value.find((x) => x._id === String(d.product)) })));
+const discHist = ref([]);
+const discHistOpen = ref(false);
+// Hindi kritikal: kapag pumalya, tuloy pa rin ang page
+async function loadDiscounts() {
+  try {
+    const [h, p] = await Promise.all([api.get(`/customers/${id}/discount-history`), products.value.length ? null : api.get("/products")]);
+    discHist.value = h.data;
+    if (p) products.value = p.data;
+  } catch { /* itago lang */ }
+}
+const discLabel = (d) => (d.p ? `${d.p.brand} ${d.p.size}` : discHist.value.find((h) => String(h.product) === String(d.product))?.label || "Tangke");
+
 // ===================== Edit =====================
 const editOpen = ref(false);
 const editErr = ref("");
-const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", customerType: "", active: true, latitude: null, longitude: null });
+const edit = reactive({ name: "", contactNumber: "", address: "", notes: "", customerType: "", active: true, latitude: null, longitude: null, discounts: {} });
 function openEdit() {
   Object.assign(edit, {
     name: c.value.name, contactNumber: c.value.contactNumber, address: c.value.address, notes: c.value.notes || "", customerType: c.value.customerType || "", active: c.value.active,
-    latitude: c.value.latitude ?? null, longitude: c.value.longitude ?? null,
+    latitude: c.value.latitude ?? null, longitude: c.value.longitude ?? null, discounts: discountForm(c.value.priceDiscounts),
   });
   editErr.value = "";
   editOpen.value = true;
@@ -178,14 +194,14 @@ function openEdit() {
 async function saveEdit() {
   editErr.value = "";
   try {
-    const { latitude, longitude, ...profile } = edit;
-    await api.patch(`/customers/${id}`, profile);
+    const { latitude, longitude, discounts, ...profile } = edit;
+    await api.patch(`/customers/${id}`, { ...profile, priceDiscounts: discountPayload(discounts, c.value.priceDiscounts) });
     // Pin sa mapa (Delivery Map) — hiwalay na endpoint; isinesave lang kapag nagbago
     if (latitude !== (c.value.latitude ?? null) || longitude !== (c.value.longitude ?? null)) {
       await api.put(`/customers/${id}/location`, { latitude, longitude });
     }
     editOpen.value = false;
-    await loadCustomer();
+    await Promise.all([loadCustomer(), loadDiscounts()]);
   } catch (e) { editErr.value = errMsg(e); }
 }
 
@@ -424,6 +440,39 @@ onMounted(reloadAll);
         </div>
       </div>
 
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h6 class="fw-bold mb-0 small"><i class="bi bi-tags me-1 text-primary"></i>Discount kada tangke</h6>
+            <span>
+              <button type="button" class="btn btn-link btn-sm p-0 me-3" @click="openEdit"><i class="bi bi-pencil me-1"></i>I-edit</button>
+              <button v-if="discHist.length" type="button" class="btn btn-link btn-sm p-0" :aria-expanded="discHistOpen" @click="discHistOpen = !discHistOpen"><i class="bi bi-clock-history me-1"></i>{{ discHistOpen ? "Itago ang history" : `History (${discHist.length})` }}</button>
+            </span>
+          </div>
+          <div v-if="!discRows.length" class="small text-muted">Walang naka-set na discount.</div>
+          <div v-else class="d-flex flex-wrap gap-2 mt-1">
+            <span v-for="d in discRows" :key="String(d.product)" class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle fw-semibold">
+              {{ discLabel(d) }}: −{{ formatPeso(d.amount) }}
+            </span>
+          </div>
+          <div v-if="discHistOpen" class="table-responsive mt-2">
+            <table class="table table-sm small mb-0 align-middle">
+              <thead class="table-light"><tr><th>Petsa at oras</th><th>Tangke</th><th class="text-end">Dati</th><th class="text-end">Bago</th><th>Saan binago</th><th>Nino</th></tr></thead>
+              <tbody>
+                <tr v-for="h in discHist" :key="h._id">
+                  <td class="text-nowrap">{{ fmt(h.at) }}</td>
+                  <td>{{ h.label }}</td>
+                  <td class="text-end">{{ h.from === null ? "—" : formatPeso(h.from) }}</td>
+                  <td class="text-end fw-semibold">{{ formatPeso(h.to) }}</td>
+                  <td>{{ DISCOUNT_SOURCE[h.source] }}<template v-if="h.saleNo"> · Benta {{ saleNoLabel(h.saleNo) }}</template></td>
+                  <td>{{ h.byName }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div v-if="dueGroups.length" class="card border-0 shadow-sm mb-3">
         <div class="card-body py-2">
           <h6 class="fw-bold mb-1 small"><i class="bi bi-calendar2-week me-1 text-primary"></i>Due dates ng utang</h6>
@@ -633,6 +682,7 @@ onMounted(reloadAll);
         <option value="">— Walang uri —</option>
         <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
       </select>
+      <CustomerDiscountFields v-model="edit.discounts" />
       <CustomerPinMap v-model:latitude="edit.latitude" v-model:longitude="edit.longitude" class="mb-3" />
       <div class="form-check form-switch">
         <input id="cActive" v-model="edit.active" class="form-check-input" type="checkbox" />

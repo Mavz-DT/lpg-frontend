@@ -16,7 +16,8 @@ import { businessDay } from "../../utils/phTime.js";
 import { fmtBizDay } from "../../utils/tracking.js";
 import DueScheduleEditor from "../../components/DueScheduleEditor.vue";
 import { dueError, duePayload, fmtDueDay, dueWhen } from "../../utils/utangDue.js";
-import { offline, cachedProducts, queueSale, push as pushOffline, isNetworkError } from "../../offline/sync.js";
+import { DISCOUNT_TYPES, discountEntry, discountOf, minusMoney } from "../../utils/customerDiscount.js";
+import { offline, cachedProducts, queueSale, cacheDiscounts, push as pushOffline, isNetworkError } from "../../offline/sync.js";
 import { offlineQuote, offlinePayment, OfflineError } from "../../offline/quote.js";
 
 const auth = useAuthStore();
@@ -53,9 +54,12 @@ const LINE_META = {
   INSTALLMENT: { hint: "Hulugan",      icon: "bi-calendar2-check",    theme: "mode-installment" },
 };
 
+// Discount kada tangke ng customer: autoDisc = kusang nilagay ang presyo mula sa naka-set na discount;
+// saveDisc = i-save ang binagong presyo bilang bagong discount niya.
 const newClientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 let uid = 0;
-const blankLine = () => ({ uid: ++uid, lineType: "REFILL", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false });
+const editSale = ref(null); // benta na ine-edit (null = bagong benta)
+const blankLine = () => ({ uid: ++uid, lineType: "REFILL", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false, autoDisc: false, saveDisc: !editSale.value });
 
 const form = reactive({
   clientId: newClientId(),
@@ -124,6 +128,16 @@ const heldOf = (productId) => {
     : 0;
   return base + back;
 };
+// ===== Discount kada tangke ng customer =====
+const discountable = (l) => !!form.customer && !!l.productId && DISCOUNT_TYPES.includes(l.lineType);
+const setDisc = (l) => (discountable(l) ? discountOf(form.customer, l.productId) : 0); // naka-set na discount
+const lineDisc = (l) => (l.unitPrice === "" ? 0 : minusMoney(listPriceOf(l), l.unitPrice)); // discount ng presyo ngayon
+const discChanged = (l) => discountable(l) && !isBackdated.value && !l.autoDisc && lineDisc(l) !== setDisc(l);
+function useSetDiscount(l) {
+  const d = setDisc(l);
+  l.autoDisc = d > 0;
+  l.unitPrice = d > 0 ? minusMoney(listPriceOf(l), d) : "";
+}
 const listPriceOf = (l) => {
   const p = productById(l.productId);
   if (!p) return 0;
@@ -164,7 +178,6 @@ function emptyOptions(l) {
 const isCross = (l) => l.lineType === "SWAP" && l.emptyProductId && l.emptyProductId !== l.productId;
 
 function onProductOrType(l) {
-  l.unitPrice = "";
   l.prefilled = false;
   const ts = typesFor(l);
   if (!ts.includes(l.lineType)) l.lineType = ts.includes("REFILL") ? "REFILL" : ts[0];
@@ -176,6 +189,7 @@ function onProductOrType(l) {
     if (l.emptyProductId && !opts.some((p) => String(p._id) === String(l.emptyProductId))) { l.emptyProductId = ""; l.swapFee = ""; }
     if (!l.emptyProductId && opts.length === 1) l.emptyProductId = opts[0]._id; // iisa lang ang pwede → piliin na
   }
+  useSetDiscount(l); // list price, o may bawas kapag may naka-set na discount ang customer
 }
 const addLine = () => form.lines.push(blankLine());
 const removeLine = (i) => { form.lines.splice(i, 1); if (!form.lines.length) addLine(); };
@@ -214,6 +228,13 @@ const custDueAlert = computed(() => {
   return null;
 });
 
+// Pinalitan ang customer pagkatapos pumili ng tangke → presyo ayon sa discount ng bagong customer.
+// Hindi ginagalaw ang presyong tinype ng cashier, o ang mga line ng benta na binuksan para i-edit.
+watch(() => form.customer?._id, (id) => {
+  const sameSale = editSale.value && String(editSale.value.customer) === String(id);
+  form.lines.forEach((l) => { if (l.productId && (l.autoDisc || (l.unitPrice === "" && !sameSale))) useSetDiscount(l); });
+});
+
 // ===== Last-order prefill =====
 const pristine = () => form.lines.every((l) => !l.productId);
 watch(() => form.customer?._id, async (id) => {
@@ -228,19 +249,27 @@ watch(() => form.customer?._id, async (id) => {
         const cross = l.emptyProductId && String(l.emptyProductId) !== String(l.productId);
         // SWAP na walang ibang brand na empty = Refill (parehong brand)
         const lineType = l.lineType === "SWAP" && !cross ? "REFILL" : l.lineType;
-        return {
+        const line = {
           ...blankLine(),
           lineType, productId: String(l.productId), qty: l.qty,
           unitPrice: l.unitPrice,
           emptyProductId: lineType === "SWAP" ? String(l.emptyProductId) : "",
           swapFee: lineType === "SWAP" ? l.swapFee || "" : "", prefilled: true,
         };
+        // Gas: kasalukuyang list price − naka-set na discount. Kung wala pang naka-set, ang bawas sa huling order.
+        if (discountable(line)) {
+          if (discountEntry(form.customer, line.productId)) useSetDiscount(line);
+          else if (l.priceDiscount > 0) line.unitPrice = minusMoney(listPriceOf(line), l.priceDiscount);
+          else if (!(l.unitPrice > l.listPrice)) line.unitPrice = "";
+        }
+        return line;
       });
     if (!lines.length) return;
     form.lines = lines;
     prefillInfo.value = { saleNo: data.saleNo, saleDate: data.saleDate, deliveryFee: data.deliveryFee || 0 };
 
-    if (Number(data.discount) > 0) { form.discount = data.discount; form.discountReason = data.discountReason || ""; }
+    // May naka-set nang discount kada tangke → huwag nang doblehin ng discount ng huling order
+    if (Number(data.discount) > 0 && !(form.customer.priceDiscounts || []).some((d) => d.amount > 0)) { form.discount = data.discount; form.discountReason = data.discountReason || ""; }
     if (data.notes) form.notes = data.notes;
     if (["CASH", "GCASH", "BANK"].includes(data.paymentMethod)) form.paymentMethod = data.paymentMethod;
     if (data.delivery && settings.value.enableDelivery && !form.delivery.enabled) {
@@ -261,7 +290,7 @@ watch(() => form.customer?._id, async (id) => {
 });
 
 const belowList = (l) => l.unitPrice !== "" && l.lineType !== "RETURN" && Number(l.unitPrice) < listPriceOf(l);
-const useListPrice = (l) => { l.unitPrice = ""; };
+const useListPrice = (l) => { l.unitPrice = ""; l.autoDisc = false; };
 
 // ===== Quote (backend preview) =====
 const quote = ref(null);
@@ -276,7 +305,10 @@ const payloadLines = () =>
     lineType: l.lineType,
     productId: l.productId,
     qty: Number(l.qty),
-    ...(l.lineType !== "RETURN" && l.unitPrice !== "" ? { unitPrice: Number(l.unitPrice) } : {}),
+    // Naka-set na discount: ang server ang magbabawas sa pinakabagong list price
+    ...(l.autoDisc && discountable(l) ? { useCustomerDiscount: true }
+      : l.lineType !== "RETURN" && l.unitPrice !== "" ? { unitPrice: Number(l.unitPrice) } : {}),
+    ...(discChanged(l) && l.saveDisc ? { newDiscount: lineDisc(l) } : {}),
     ...(l.lineType === "SWAP" && l.emptyProductId ? { emptyProductId: l.emptyProductId } : {}),
     ...(isCross(l) && l.swapFee !== "" ? { swapFee: Number(l.swapFee) } : {}),
     ...(l.lineType === "RETURN" ? { returnCondition: l.returnCondition } : {}),
@@ -367,7 +399,6 @@ function addCash(amount) {
 
 // ===== I-edit ang benta (galing Sales Record: /pos?edit=<id>) =====
 // Papalitan ang luma: void + bagong benta sa parehong araw at oras (sa server, iisang transaction).
-const editSale = ref(null);
 const editReason = ref("");
 const editErr = ref("");
 const editBlocked = computed(() => !!editSale.value && editReason.value.trim().length < 3);
@@ -481,6 +512,8 @@ async function saveOffline(body) {
     settings: settings.value, customer: form.customer,
   });
   const sendBody = { ...body, offlineAt: at.toISOString() };
+  // Ang mismong siningil sa customer ang ipapadala (baka magbago ang discount bago ang sync)
+  sendBody.lines = body.lines.map(({ useCustomerDiscount, ...l }, i) => (useCustomerDiscount ? { ...l, unitPrice: q.lines[i].unitPrice } : l));
   delete sendBody.saleDay;
   delete sendBody.dueSchedule;
   delete sendBody.delivery;
@@ -490,6 +523,7 @@ async function saveOffline(body) {
     day: businessDay(at), cash: body.paymentMethod === "CASH" ? Number(pay.amountPaid) || 0 : 0,
     items: q.lines.map((l) => `${l.qty}× ${l.brand} ${l.size}`).join(", "),
   } });
+  await cacheDiscounts(auth, body.customerId, body.lines.filter((l) => l.newDiscount !== undefined).map((l) => ({ product: l.productId, amount: l.newDiscount }))).catch(() => {});
   receipt.value = {
     ...q, ...pay, saleNo: null, offline: true, status: "ACTIVE", saleDate: at.toISOString(),
     createdByName: auth.username, customer: form.customer?._id || null, customerName: form.customer?.name || "Walk-in",
@@ -861,8 +895,9 @@ onMounted(async () => {
                     min="0"
                     step="0.01"
                     class="form-control fw-semibold"
-                    :class="{ 'bg-warning-subtle border-warning': belowList(l) }"
+                    :class="{ 'bg-warning-subtle border-warning': belowList(l) && !l.autoDisc }"
                     :placeholder="l.productId ? String(listPriceOf(l)) : '0.00'"
+                    @input="l.autoDisc = false"
                   />
                   <button
                     v-if="l.unitPrice !== ''"
@@ -886,9 +921,25 @@ onMounted(async () => {
             </div>
 
             <!-- Below List Price Warning -->
-            <div v-if="belowList(l)" class="alert alert-warning py-1 px-2 small mt-2 mb-0 d-flex align-items-center justify-content-between">
+            <div v-if="l.autoDisc && setDisc(l) > 0" class="small text-success-emphasis mt-2">
+              <i class="bi bi-tags-fill me-1"></i>Discount ni {{ form.customer.name }}: <strong>−{{ formatPeso(setDisc(l)) }}</strong> kada tangke. Palitan ang presyo kung may bagong usapan.
+            </div>
+            <div v-else-if="belowList(l)" class="alert alert-warning py-1 px-2 small mt-2 mb-0 d-flex align-items-center justify-content-between">
               <span><i class="bi bi-exclamation-triangle-fill me-1"></i>Mas mababa sa list price ({{ formatPeso(listPriceOf(l)) }}).</span>
               <button type="button" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none" @click="useListPrice(l)">Ibalik sa list price</button>
+            </div>
+
+            <!-- Binago ang presyo ng customer → bagong discount niya -->
+            <div v-if="discChanged(l)" class="border border-primary-subtle rounded-3 px-2 py-1 small mt-2">
+              <div class="form-check mb-0">
+                <input :id="`sd${l.uid}`" v-model="l.saveDisc" class="form-check-input" type="checkbox" />
+                <label class="form-check-label" :for="`sd${l.uid}`">
+                  I-save bilang bagong discount ni {{ form.customer.name }}:
+                  <strong>{{ lineDisc(l) > 0 ? `−${formatPeso(lineDisc(l))} kada tangke` : "walang discount" }}</strong>
+                  <span class="text-muted"> (dati: {{ setDisc(l) > 0 ? `−${formatPeso(setDisc(l))}` : "wala" }})</span>
+                </label>
+              </div>
+              <button v-if="setDisc(l) > 0" type="button" class="btn btn-link btn-sm p-0" @click="useSetDiscount(l)">Ibalik sa −{{ formatPeso(setDisc(l)) }}</button>
             </div>
 
             <!-- Conditional Sub-panels (SWAP, BORROW, INSTALLMENT, RETURN) -->

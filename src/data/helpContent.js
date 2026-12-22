@@ -71,7 +71,9 @@ export const HELP = {
         "Gumagana rin ang scanner gun kahit hindi nakabukas ang Scan.",
       ] },
       { h: "Mga tip", items: [
-        "Piliin ang customer para awtomatikong lumabas ang huling order niya: items, presyo, bayad (Cash/GCash, Utang), discount at note. I-edit na lang kung may pagbabago.",
+        "Piliin ang customer para awtomatikong lumabas ang huling order niya: items, bayad (Cash/GCash, Utang), discount at note. Ang presyo ng gas ay ang kasalukuyang list price, bawas ang discount ng customer. I-edit na lang kung may pagbabago.",
+        "Discount ng customer (kada tangke): kusang ibinabawas sa Refill, Swap, Borrow at gas ng Hulugan. Hindi kasama ang New Set at accessories.",
+        "Binago ang presyo ng customer? Lalabas ang \"I-save bilang bagong discount\" na naka-check na: iyon na ang gagamitin sa susunod na order. Alisin ang check kung minsanan lang. Hindi ito lumalabas sa backdated na benta.",
         "Ang huling hulugan ng customer ay lalabas bilang Refill sa susunod na bili (palit ng parehong tangke).",
         "Hindi kinokopya ang halagang inabot, ref no., at schedule — ilagay ito kada benta.",
         "Dilaw ang presyo kapag mas mababa sa kasalukuyang presyo — pindutin ang \"Gamitin ang bagong presyo\" kung kailangan.",
@@ -134,6 +136,12 @@ export const HELP = {
   "/customers": {
     title: "Customers",
     sections: [
+      { h: "Discount kada tangke", items: [
+        "Sa Bagong Customer o Edit, ilagay ang bawas kada tangke (hal. Petron 11kg −₱20). Magagamit ito agad kahit wala pang benta ang customer. Blangko = walang discount.",
+        "Ibinabawas ito sa kasalukuyang list price, kaya kapag nagbago ang presyo sa Price Update, susunod din ang presyo niya.",
+        "Puwede ring baguhin sa Daily Sales. Ang pinakabagong discount ang gagamitin sa susunod.",
+        "History: sa detalye ng customer, makikita ang bawat pagbabago (dati, bago, saan, kailan at sino). Nasa Audit Trail din (ADMIN).",
+      ] },
       { h: "Paano", items: [
         "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
         "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
@@ -480,6 +488,7 @@ export const HELP = {
     sections: [
       { h: "Ano ito", items: [
         "Mga benta na dapat bantayan: void, edit (pinalitan), discount, binagong presyo, kulang ang stock, at backdated (kasama kung kailan in-encode).",
+        "Pagbabago sa discount ng customer: hiwalay na table sa ibaba (dati, bago, saan at sino). Ang bentang gumamit lang ng naka-set na discount ay hindi na lumalabas bilang \"Binagong presyo\".",
         "Piliin ang range: Ngayon, Huling 7 araw, Huling 31 araw, o ilagay ang petsa.",
         "Huling 31 araw lang ang ipinapakita. Ang mas lumang benta ay hindi nabubura (nasa Sales Record, Reports at Customer pa rin).",
       ] },

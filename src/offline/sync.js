@@ -215,6 +215,16 @@ export async function searchCachedCustomers(auth, q) {
     .map((c) => ({ ...c, cylindersHeld: [], offline: true }));
 }
 
+// Bagong discount na na-set sa offline na benta → sa kopya ng device (para gamit na sa susunod na order)
+export async function cacheDiscounts(auth, customerId, changes) {
+  if (!customerId || !changes.length || !(await useDb(auth))) return;
+  const c = (await getAll(db, "customers")).find((x) => x._id === customerId);
+  if (!c) return;
+  const map = new Map((c.priceDiscounts || []).map((d) => [String(d.product), d]));
+  for (const ch of changes) map.set(ch.product, { product: ch.product, amount: ch.amount });
+  await put(db, "customers", { ...c, priceDiscounts: [...map.values()] });
+}
+
 export async function queueSale(auth, item) {
   if (!(await useDb(auth))) throw new Error("Walang offline storage sa device na ito.");
   await put(db, "outbox", JSON.parse(JSON.stringify({ ...item, queuedAt: Date.now() })));

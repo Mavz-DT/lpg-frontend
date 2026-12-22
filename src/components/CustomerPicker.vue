@@ -3,6 +3,8 @@ import { ref, reactive, watch } from "vue";
 import { useAuthStore } from "../stores/auth.js";
 import api, { errMsg } from "../services/api.js";
 import AppModal from "./AppModal.vue";
+import CustomerDiscountFields from "./CustomerDiscountFields.vue";
+import { discountPayload } from "../utils/customerDiscount.js";
 import { formatPeso } from "../composables/useMoney.js";
 import { offline, searchCachedCustomers, isNetworkError } from "../offline/sync.js";
 
@@ -56,9 +58,9 @@ const addErr = ref("");
 const dup = ref(null);
 const addBusy = ref(false);
 const auth = useAuthStore();
-const form = reactive({ name: "", contactNumber: "", address: "", customerType: "" });
+const form = reactive({ name: "", contactNumber: "", address: "", customerType: "", discounts: {} });
 function openAdd() {
-  Object.assign(form, { name: q.value.trim(), contactNumber: "", address: "", customerType: "" });
+  Object.assign(form, { name: q.value.trim(), contactNumber: "", address: "", customerType: "", discounts: {} });
   addErr.value = "";
   dup.value = null;
   addOpen.value = true;
@@ -67,7 +69,8 @@ async function submitAdd(force = false) {
   addErr.value = "";
   addBusy.value = true;
   try {
-    const { data } = await api.post("/customers", { ...form, force });
+    const { discounts, ...profile } = form;
+    const { data } = await api.post("/customers", { ...profile, priceDiscounts: discountPayload(discounts), force });
     addOpen.value = false;
     pick(data);
   } catch (e) {
@@ -153,6 +156,7 @@ async function useExisting() {
         <option value="">— Walang uri —</option>
         <option v-for="t in auth.settings.customerTypes || []" :key="t" :value="t">{{ t }}</option>
       </select>
+      <CustomerDiscountFields v-model="form.discounts" />
       <template #footer>
         <button class="btn btn-light btn-sm" @click="addOpen = false">Cancel</button>
         <button class="btn btn-primary btn-sm fw-semibold" :disabled="addBusy || form.name.trim().length < 2" @click="submitAdd(false)">

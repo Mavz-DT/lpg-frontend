@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import api, { errMsg } from "../../../services/api.js";
 import ReportTable from "./ReportTable.vue";
 import { formatPeso } from "../../../composables/useMoney.js";
+import { DISCOUNT_SOURCE } from "../../../utils/customerDiscount.js";
 import { saleNoLabel } from "../../../utils/receipt.js";
 import { today, addDays, flat, dayLabel, weekday } from "./shared.js";
 
@@ -140,6 +141,16 @@ const META = {
     ],
   },
 };
+// Audit: pagbabago sa naka-set na discount ng mga customer
+const DISC_COLUMNS = [
+  { key: "at", label: "Kailan", type: "text", get: (r) => new Date(r.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }), nowrap: true },
+  { key: "customerName", label: "Customer", type: "text" },
+  { key: "label", label: "Tangke", type: "text" },
+  { key: "from", label: "Dati", type: "text", get: (r) => (r.from === null ? "Wala pa" : formatPeso(r.from)) },
+  { key: "to", label: "Bago", type: "text", get: (r) => formatPeso(r.to) },
+  { key: "source", label: "Saan binago", type: "text", get: (r) => `${DISCOUNT_SOURCE[r.source]}${r.saleNo ? ` · Benta ${saleNoLabel(r.saleNo)}` : ""}` },
+  { key: "byName", label: "Nino", type: "text" },
+];
 const meta = computed(() => META[props.kind]);
 const rows = computed(() => data.value?.rows || []);
 const foot = computed(() => {
@@ -196,6 +207,10 @@ const isPreset = (p) => range.from === p.from && range.to === p.to;
       :badge="rows.length ? `${rows.length}` : ''" :cell-class="cellClass" :clickable="kind === 'aging'" :empty="kind === 'aging' ? 'Walang customer na may utang ngayon.' : 'Walang datos sa napiling petsa.'"
       :filename="`lpg-${kind}-${needsRange ? `${range.from}_${range.to}` : today}`" :subtitle="needsRange ? `${range.from} hanggang ${range.to}` : `Hanggang ${today}`"
       @row-click="(r) => router.push(`/customers/${r._id}`)" />
+    <ReportTable v-if="isAudit" class="mt-3" title="Pagbabago sa discount ng customer" icon="bi-tags" :columns="DISC_COLUMNS" :rows="data?.discountChanges || []" :loading="loading"
+      :badge="data?.discountChanges?.length ? `${data.discountChanges.length}` : ''" empty="Walang binagong discount sa napiling petsa." clickable
+      :filename="`lpg-discount-history-${range.from}_${range.to}`" :subtitle="`${range.from} hanggang ${range.to}`"
+      @row-click="(r) => router.push(`/customers/${r.customer}`)" />
     <p v-if="meta.note" class="small text-muted mt-3 mb-0">{{ meta.note }}</p>
   </div>
 </template>
