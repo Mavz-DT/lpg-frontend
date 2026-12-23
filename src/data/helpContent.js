@@ -51,6 +51,8 @@ export const HELP = {
         "Sa ▾ sa tabi ng button, piliin ang paraan (naka-save sa device na ito): RawBT (Bluetooth printer sa Android) o USB / System.",
         "USB / System: sa Windows, i-on ang \"Open cash drawer\" (o \"Cash drawer: before/after printing\") sa Printer properties ng printer driver. Magpi-print ito ng maliit na slip para bumukas ang drawer.",
         "Kailangang nakakabit ang drawer sa printer (RJ11 na kable sa likod ng printer).",
+        "\"Naipadala\" = naipadala ang utos sa printer. Hindi alam ng app kung bumukas talaga ang drawer.",
+        "Hindi bumukas? Subukan munang mag-print ng resibo sa parehong paraan. Kung walang resibo, printer o RawBT ang aayusin. Kung may resibo pero sarado ang drawer: tingnan ang kable, ang susi ng drawer, at ang setting ng printer driver (USB / System).",
       ] },
       { h: "Due dates ng utang", items: [
         "Kapag Utang o Partial, may \"Due dates ng utang (optional)\" sa Buod. Piliin kung ilan (1–5) — hal. 1 = buong utang sa isang petsa; 2 = 50% kada due date.",

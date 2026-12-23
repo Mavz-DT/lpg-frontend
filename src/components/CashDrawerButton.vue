@@ -32,7 +32,7 @@ function choose(m) { mode.value = m; setDrawerMode(m); menu.value = false; }
   <span v-if="auth.settings.enableCashDrawer" class="cash-drawer-btn position-relative d-inline-flex">
     <span class="btn-group" :class="`btn-group-${size}`">
       <button type="button" class="btn fw-semibold" :class="btnClass" :title="`Buksan ang cash drawer (${DRAWER_MODES[mode]})`" @click="open">
-        <i class="bi me-1" :class="done ? 'bi-check2-circle' : 'bi-safe2'"></i>{{ done ? "Binuksan" : label }}
+        <i class="bi me-1" :class="done ? 'bi-check2-circle' : 'bi-safe2'"></i>{{ done ? "Naipadala" : label }}
       </button>
       <button type="button" class="btn dropdown-toggle dropdown-toggle-split" :class="btnClass" aria-label="Paraan ng pagbukas ng drawer" :aria-expanded="menu" @click="menu = !menu"></button>
     </span>
@@ -43,7 +43,15 @@ function choose(m) { mode.value = m; setDrawerMode(m); menu.value = false; }
         <i class="bi me-1" :class="m === 'rawbt' ? 'bi-bluetooth' : 'bi-printer'"></i>{{ lbl }}
       </button>
       <div class="px-3 pt-1 text-muted" style="font-size: 0.7rem; white-space: normal;">
-        USB / System: i-on ang "Open cash drawer" sa settings ng printer driver. Magpi-print ito ng maliit na slip.
+        <b>Hindi bumukas?</b> Hindi alam ng app kung bumukas talaga ang drawer; naipadala lang ang utos. Tingnan:
+        <ul class="ps-3 mb-0">
+          <li>Nakasaksak ang kable ng drawer sa <b>printer</b> (hindi sa computer), at hindi naka-lock ang susi.</li>
+          <li v-if="mode === 'rawbt'">Android lang. Naka-install ang RawBT, at nakakapag-print ng resibo mula rito.</li>
+          <template v-else>
+            <li>I-on ang "Open cash drawer" sa Printing preferences ng printer.</li>
+            <li>Pindutin ang Print sa lalabas na window. Dapat may lumabas na maliit na slip.</li>
+          </template>
+        </ul>
       </div>
     </div>
   </span>
