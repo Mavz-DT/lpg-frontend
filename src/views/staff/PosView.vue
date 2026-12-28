@@ -6,7 +6,7 @@ import CustomerPicker from "../../components/CustomerPicker.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
-import { LINE_LABEL, saleNoLabel } from "../../utils/receipt.js";
+import { LINE_LABEL, saleNoLabel, payParts } from "../../utils/receipt.js";
 import { useRoute, useRouter } from "vue-router";
 import ScanModal from "../../components/ScanModal.vue";
 import ProductSearch from "../../components/ProductSearch.vue";
@@ -61,6 +61,14 @@ let uid = 0;
 const editSale = ref(null); // benta na ine-edit (null = bagong benta)
 const blankLine = () => ({ uid: ++uid, lineType: "REFILL", productId: "", qty: 1, unitPrice: "", emptyProductId: "", swapFee: "", returnCondition: "EMPTY", depositAmount: "", inst: { totalPrice: "", downpayment: "", months: "" }, prefilled: false, autoDisc: false, saveDisc: !editSale.value });
 
+// Split payment: halaga kada paraan; ang kulang sa kabuuan ay utang
+const blankSplit = () => ({ CASH: "", GCASH: "", BANK: "", gcashRef: "", bankRef: "" });
+const SPLIT_ROWS = [
+  { key: "CASH", label: "Cash", icon: "bi-cash" },
+  { key: "GCASH", label: "GCash", icon: "bi-phone", ref: "gcashRef" },
+  { key: "BANK", label: "Bank", icon: "bi-bank", ref: "bankRef" },
+];
+
 const form = reactive({
   clientId: newClientId(),
   customer: null,
@@ -71,7 +79,7 @@ const form = reactive({
   paymentMode: "PAID",
   paymentMethod: "CASH",
   paymentRefNo: "",
-  amountPaid: "",
+  split: blankSplit(),
   cashTendered: "",
   notes: "",
   delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
@@ -284,7 +292,7 @@ watch(() => form.customer?._id, async (id) => {
     }
     const mode = data.paymentMode;
     if (mode === "COD") form.paymentMode = form.delivery.enabled ? "COD" : "PAID";
-    else if (["CREDIT", "PARTIAL"].includes(mode)) form.paymentMode = settings.value.enableCredit ? mode : "PAID";
+    else if (["CREDIT", "PARTIAL"].includes(mode)) form.paymentMode = settings.value.enableCredit ? (mode === "PARTIAL" ? "SPLIT" : mode) : "PAID";
     else if (mode === "PAID") form.paymentMode = "PAID";
   } catch { /* manual fallback */ }
 });
@@ -372,25 +380,45 @@ watch(
 );
 
 const cents = (v) => Math.round(Number(v || 0) * 100);
+const isSplit = computed(() => form.paymentMode === "SPLIT");
+const splitSum = computed(() => SPLIT_ROWS.reduce((s, r) => s + cents(form.split[r.key]), 0));
+const splitErr = computed(() => {
+  if (!isSplit.value || !quote.value || !(quote.value.amountDue > 0)) return "";
+  if (SPLIT_ROWS.some((r) => cents(form.split[r.key]) < 0)) return "Hindi puwede ang negative na halaga.";
+  if (!splitSum.value) return "Ilagay ang halaga sa bawat paraan ng bayad.";
+  const rest = cents(quote.value.amountDue) - splitSum.value;
+  if (rest < 0) return `Lampas ng ${formatPeso(-rest / 100)} sa babayaran.`;
+  if (rest > 0 && !canCredit.value) return `Kulang pa ng ${formatPeso(rest / 100)}.${settings.value.enableCredit && !hasInstallment.value ? " Pumili ng customer kung uutangin ang kulang." : ""}`;
+  return "";
+});
 const paidNow = computed(() => {
   if (!quote.value) return 0;
   const due = cents(quote.value.amountDue);
   if (form.paymentMode === "CREDIT" || form.paymentMode === "COD") return 0;
-  if (form.paymentMode === "PARTIAL") return Math.min(cents(form.amountPaid), due);
+  if (isSplit.value) return Math.min(splitSum.value, due);
   return due;
 });
+// Bahaging cash (dito lang kinukuwenta ang sukli); null = walang cash sa bayad
+const cashPart = computed(() => {
+  if (["CREDIT", "COD"].includes(form.paymentMode)) return null;
+  if (isSplit.value) return cents(form.split.CASH) > 0 ? cents(form.split.CASH) : null;
+  return form.paymentMethod === "CASH" ? paidNow.value : null;
+});
+// Ilagay sa paraang ito ang lahat ng natitira
+const splitRest = (key) => Math.max(0, cents(quote.value?.amountDue) - splitSum.value + cents(form.split[key]));
+const fillRest = (key) => { form.split[key] = (splitRest(key) / 100).toFixed(2); };
 const utangNow = computed(() => (quote.value && form.paymentMode !== "COD" ? (cents(quote.value.amountDue) - paidNow.value) / 100 : 0));
-const sukli = computed(() => (form.cashTendered === "" || form.paymentMethod !== "CASH" || ["CREDIT", "COD"].includes(form.paymentMode) ? null : (cents(form.cashTendered) - paidNow.value) / 100));
+const sukli = computed(() => (form.cashTendered === "" || cashPart.value === null ? null : (cents(form.cashTendered) - cashPart.value) / 100));
 const canCredit = computed(() => settings.value.enableCredit && !!form.customer && !hasInstallment.value);
 // Due dates: kapag Utang/Partial at may magiging utang
 const dueRows = ref([]);
-const showDue = computed(() => !isOffline.value && canCredit.value && ["CREDIT", "PARTIAL"].includes(form.paymentMode) && utangNow.value > 0);
+const showDue = computed(() => !isOffline.value && canCredit.value && ["CREDIT", "SPLIT"].includes(form.paymentMode) && !splitErr.value && utangNow.value > 0);
 const dueErr = computed(() => (showDue.value && dueRows.value.length ? dueError(dueRows.value, utangNow.value, saleDay.value) : ""));
 watch(hasInstallment, (on) => { if (on) form.paymentMode = "PAID"; });
-watch(canCredit, (ok) => { if (!ok && form.paymentMode !== "COD") form.paymentMode = "PAID"; });
+watch(canCredit, (ok) => { if (!ok && form.paymentMode === "CREDIT") form.paymentMode = "PAID"; });
 
 function setExactCash() {
-  form.cashTendered = (paidNow.value / 100).toFixed(2);
+  form.cashTendered = ((cashPart.value || 0) / 100).toFixed(2);
 }
 function addCash(amount) {
   const current = Number(form.cashTendered || 0);
@@ -433,10 +461,17 @@ async function loadEdit(id) {
       discount: Number(s.discount) > 0 ? s.discount : "",
       discountReason: s.discountReason || "",
       deliveryFee: Number(s.deliveryFee) > 0 ? s.deliveryFee : "",
-      paymentMode: ["CREDIT", "PARTIAL"].includes(s.paymentStatus) ? s.paymentStatus : "PAID",
+      paymentMode: s.paymentStatus === "CREDIT" ? "CREDIT" : s.splitPayments?.length || s.paymentStatus === "PARTIAL" ? "SPLIT" : "PAID",
       paymentMethod: s.paymentMethod || "CASH",
       paymentRefNo: s.paymentRefNo || "",
-      amountPaid: s.paymentStatus === "PARTIAL" ? s.amountPaid : "",
+      split: s.splitPayments?.length || s.paymentStatus === "PARTIAL"
+        ? payParts(s).reduce((o, p) => {
+          o[p.method] = p.amount;
+          const ref = SPLIT_ROWS.find((r) => r.key === p.method).ref;
+          if (ref) o[ref] = p.refNo || "";
+          return o;
+        }, blankSplit())
+        : blankSplit(),
       cashTendered: "",
       notes: s.notes || "",
       delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
@@ -459,6 +494,22 @@ const saving = ref(false);
 const saveErr = ref("");
 const receipt = ref(null);
 
+// Bayad na ipapadala. Split na iisa lang ang may halaga = karaniwang bayad (buo o may utang).
+function paymentBody() {
+  if (quote.value && quote.value.amountDue === 0) return { paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "" };
+  if (!isSplit.value) {
+    return { paymentMode: form.paymentMode, paymentMethod: form.paymentMethod, paymentRefNo: form.paymentMethod === "CASH" ? "" : form.paymentRefNo };
+  }
+  const parts = SPLIT_ROWS.filter((r) => cents(form.split[r.key]) > 0)
+    .map((r) => ({ method: r.key, amount: cents(form.split[r.key]) / 100, refNo: r.ref ? form.split[r.ref].trim() : "" }));
+  return {
+    paymentMode: utangNow.value > 0 ? "PARTIAL" : "PAID",
+    ...(utangNow.value > 0 ? { amountPaid: splitSum.value / 100 } : {}),
+    paymentMethod: parts[0].method, paymentRefNo: parts.find((p) => p.refNo)?.refNo || "",
+    ...(parts.length > 1 ? { payments: parts } : {}),
+  };
+}
+
 async function save() {
   saveErr.value = "";
   saving.value = true;
@@ -466,11 +517,8 @@ async function save() {
     const body = {
       ...baseBody(),
       clientId: form.clientId,
-      paymentMode: quote.value && quote.value.amountDue === 0 ? "PAID" : form.paymentMode,
-      ...(form.paymentMode === "PARTIAL" ? { amountPaid: Number(form.amountPaid) } : {}),
-      paymentMethod: form.paymentMethod,
-      paymentRefNo: form.paymentMethod === "CASH" ? "" : form.paymentRefNo,
-      ...(form.cashTendered !== "" && !["CREDIT", "COD"].includes(form.paymentMode) && form.paymentMethod === "CASH" ? { cashTendered: Number(form.cashTendered) } : {}),
+      ...paymentBody(),
+      ...(form.cashTendered !== "" && cashPart.value !== null ? { cashTendered: Number(form.cashTendered) } : {}),
       notes: form.notes,
       ...(showDue.value && dueRows.value.length ? { dueSchedule: duePayload(dueRows.value) } : {}),
       ...(form.delivery.enabled ? { delivery: {
@@ -508,7 +556,7 @@ async function saveOffline(body) {
   const at = new Date();
   const q = offlineQuote(body, { products: products.value, settings: settings.value, customer: form.customer, at });
   const pay = offlinePayment(q, {
-    paymentMode: body.paymentMode, amountPaid: body.amountPaid, cashTendered: body.cashTendered,
+    paymentMode: body.paymentMode, amountPaid: body.amountPaid, cashTendered: body.cashTendered, payments: body.payments,
     settings: settings.value, customer: form.customer,
   });
   const sendBody = { ...body, offlineAt: at.toISOString() };
@@ -520,7 +568,7 @@ async function saveOffline(body) {
   await queueSale(auth, { clientId: body.clientId, body: sendBody, summary: {
     at: at.toISOString(), customerName: form.customer?.name || "Walk-in", amountDue: q.amountDue,
     // Para sa offline na Cash Count: araw ng benta at cash na pumasok sa kaha
-    day: businessDay(at), cash: body.paymentMethod === "CASH" ? Number(pay.amountPaid) || 0 : 0,
+    day: businessDay(at), cash: payParts({ ...body, ...pay }).find((p) => p.method === "CASH")?.amount || 0,
     items: q.lines.map((l) => `${l.qty}× ${l.brand} ${l.size}`).join(", "),
   } });
   await cacheDiscounts(auth, body.customerId, body.lines.filter((l) => l.newDiscount !== undefined).map((l) => ({ product: l.productId, amount: l.newDiscount }))).catch(() => {});
@@ -542,7 +590,7 @@ function reset() {
   }
   Object.assign(form, {
     clientId: newClientId(), customer: null, lines: [blankLine()], discount: "", discountReason: "",
-    deliveryFee: "", paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "", amountPaid: "", cashTendered: "", notes: "",
+    deliveryFee: "", paymentMode: "PAID", paymentMethod: "CASH", paymentRefNo: "", split: blankSplit(), cashTendered: "", notes: "",
     delivery: { enabled: false, address: "", contact: "", notes: "", riderId: "", scheduledAt: "" },
   });
   prefillInfo.value = null;
@@ -1204,17 +1252,32 @@ onMounted(async () => {
                   <button v-if="form.delivery.enabled && !hasInstallment" type="button" class="btn fw-semibold" :class="form.paymentMode === 'COD' ? 'btn-primary' : 'btn-outline-primary'" @click="form.paymentMode = 'COD'">COD</button>
                   <button type="button" class="btn fw-semibold" :class="form.paymentMode === 'PAID' ? 'btn-success' : 'btn-outline-success'" @click="form.paymentMode = 'PAID'">Bayad (Full)</button>
                   <button type="button" class="btn fw-semibold" :disabled="!canCredit" :class="form.paymentMode === 'CREDIT' ? 'btn-danger' : 'btn-outline-danger'" @click="form.paymentMode = 'CREDIT'">Utang</button>
-                  <button type="button" class="btn fw-semibold" :disabled="!canCredit" :class="form.paymentMode === 'PARTIAL' ? 'btn-warning' : 'btn-outline-warning'" @click="form.paymentMode = 'PARTIAL'">Partial</button>
+                  <button type="button" class="btn fw-semibold" :class="isSplit ? 'btn-warning' : 'btn-outline-warning'" title="Hatiin ang bayad: cash, GCash, bank, at utang" @click="form.paymentMode = 'SPLIT'">Split</button>
                 </div>
 
                 <div v-if="hasInstallment" class="form-text small text-muted mb-2">Sa hulugan, bayad nang buo ngayon ang gas at downpayment.</div>
-                <div v-else-if="!canCredit && settings.enableCredit" class="form-text small text-muted mb-2">Pumili ng customer sa itaas para ma-enable ang Utang/Partial.</div>
+                <div v-else-if="!canCredit && settings.enableCredit" class="form-text small text-muted mb-2">Pumili ng customer sa itaas para ma-enable ang Utang.</div>
 
                 <div v-if="form.paymentMode === 'COD'" class="alert alert-primary py-2 px-3 small mb-2">
                   <i class="bi bi-truck me-1"></i>Kokolektahin ng rider pag-deliver: <strong>{{ formatPeso(quote.amountDue) }}</strong>
                 </div>
 
-                <div v-if="!['CREDIT', 'COD'].includes(form.paymentMode)" class="mb-2">
+                <!-- Split payment: halaga kada paraan; ang kulang ay utang -->
+                <div v-if="isSplit" class="border rounded-3 p-2 mb-2">
+                  <div class="small text-muted mb-2">Ilagay kung magkano ang bayad sa bawat paraan.<template v-if="canCredit"> Ang kulang ay magiging utang.</template></div>
+                  <div v-for="r in SPLIT_ROWS" :key="r.key" class="mb-2">
+                    <div class="input-group input-group-sm">
+                      <label :for="`split-${r.key}`" class="input-group-text split-label"><i :class="['bi', r.icon, 'me-1']"></i>{{ r.label }}</label>
+                      <input :id="`split-${r.key}`" v-model="form.split[r.key]" type="number" min="0" step="0.01" class="form-control fw-bold" placeholder="0.00" />
+                      <button type="button" class="btn btn-outline-secondary" :disabled="splitRest(r.key) === cents(form.split[r.key])" :aria-label="`Ilagay ang natitira sa ${r.label}`" @click="fillRest(r.key)">Natitira</button>
+                    </div>
+                    <input v-if="r.ref && cents(form.split[r.key]) > 0" v-model="form.split[r.ref]" type="text" maxlength="60" class="form-control form-control-sm mt-1" :placeholder="`${r.label} Reference No.`" :aria-label="`${r.label} Reference No.`" />
+                  </div>
+                  <div v-if="splitErr" class="small fw-semibold" :class="splitSum ? 'text-danger' : 'text-muted'">{{ splitErr }}</div>
+                  <div v-else class="small fw-semibold text-success"><i class="bi bi-check-circle me-1"></i>Bayad ngayon: {{ formatPeso(paidNow / 100) }}</div>
+                </div>
+
+                <div v-if="form.paymentMode === 'PAID'" class="mb-2">
                   <label class="form-label small fw-bold text-uppercase text-muted mb-1">Paraan ng Bayad</label>
                   <div class="d-flex gap-2 align-items-center">
                     <div class="btn-group btn-group-sm" role="group" aria-label="Paraan ng bayad">
@@ -1233,16 +1296,9 @@ onMounted(async () => {
                   </div>
                 </div>
 
-                <!-- Cash Tendered & Partial Amount -->
+                <!-- Cash Tendered -->
                 <div class="row g-2 mb-2">
-                  <div v-if="form.paymentMode === 'PARTIAL'" class="col-12 col-sm-6">
-                    <label class="form-label small fw-semibold mb-1 text-muted">Halagang Ibinayad</label>
-                    <div class="input-group input-group-sm">
-                      <span class="input-group-text">₱</span>
-                      <input v-model="form.amountPaid" type="number" min="0" step="0.01" class="form-control fw-bold" placeholder="0.00" />
-                    </div>
-                  </div>
-                  <div v-if="!['CREDIT', 'COD'].includes(form.paymentMode) && form.paymentMethod === 'CASH'" :class="form.paymentMode === 'PARTIAL' ? 'col-12 col-sm-6' : 'col-12'">
+                  <div v-if="cashPart !== null" class="col-12">
                     <label class="form-label small fw-semibold mb-1 text-muted">Cash na Inabot</label>
                     <div class="input-group input-group-sm">
                       <span class="input-group-text">₱</span>
@@ -1259,8 +1315,8 @@ onMounted(async () => {
                 </div>
 
                 <!-- Sukli / Utang Callout -->
-                <div v-if="utangNow > 0 || sukli !== null" class="rounded-3 p-2 mb-2 border" :class="(sukli !== null && sukli < 0) || utangNow > 0 ? 'bg-danger-subtle border-danger-subtle' : 'bg-success-subtle border-success-subtle'">
-                  <div v-if="utangNow > 0" class="d-flex justify-content-between align-items-center text-danger fw-bold">
+                <div v-if="(utangNow > 0 && !splitErr) || sukli !== null" class="rounded-3 p-2 mb-2 border" :class="(sukli !== null && sukli < 0) || (utangNow > 0 && !splitErr) ? 'bg-danger-subtle border-danger-subtle' : 'bg-success-subtle border-success-subtle'">
+                  <div v-if="utangNow > 0 && !splitErr" class="d-flex justify-content-between align-items-center text-danger fw-bold">
                     <span class="small">Magiging Utang:</span>
                     <span class="fs-5">{{ formatPeso(utangNow) }}</span>
                   </div>
@@ -1297,7 +1353,7 @@ onMounted(async () => {
             <button
               type="button"
               class="btn-3d btn-3d-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
-              :disabled="saving || !quote || (sukli !== null && sukli < 0) || !!dueErr || editBlocked"
+              :disabled="saving || !quote || (sukli !== null && sukli < 0) || !!splitErr || !!dueErr || editBlocked"
               @click="save()"
             >
               <span v-if="saving" class="spinner-border spinner-border-sm"></span>
@@ -1321,6 +1377,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.split-label { width: 5.5rem; }
 .scan-toast {
   position: fixed;
   left: 50%;

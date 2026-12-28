@@ -17,7 +17,7 @@ import { formatPeso } from "../../composables/useMoney.js";
 import { STATUS_META, fmtBizDay, dueText } from "../../utils/tracking.js";
 import { businessDay } from "../../utils/phTime.js";
 import {
-  LINE_LABEL, PAY_LABEL, METHOD_LABEL, saleNoLabel, paymentNoLabel,
+  LINE_LABEL, PAY_LABEL, METHOD_LABEL, splitSummary, saleNoLabel, paymentNoLabel,
   getPrinterWidth, printPaymentRawBT, printPaymentSystem,
 } from "../../utils/receipt.js";
 
@@ -576,7 +576,7 @@ onMounted(reloadAll);
                     <td class="text-nowrap">{{ fmt(s.saleDate) }}</td>
                     <td><span v-for="t in [...new Set(s.lines.map((l) => l.lineType))]" :key="t" class="badge text-bg-light border me-1">{{ LINE_LABEL[t] }}</span></td>
                     <td class="text-end">{{ formatPeso(s.chargesTotal) }}</td>
-                    <td><span v-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span><span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span></td>
+                    <td><span v-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span><span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span><div v-if="s.status !== 'VOIDED' && splitSummary(s)" class="text-muted" style="font-size: 0.7rem;">{{ splitSummary(s) }}</div></td>
                   </tr>
                 </tbody>
               </table>

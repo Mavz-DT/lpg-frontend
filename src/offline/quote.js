@@ -88,11 +88,15 @@ export function offlineQuote(body, { products, settings = {}, customer = null, a
   };
 }
 
-// Bayad (gaya ng server): PAID / CREDIT / PARTIAL
-export function offlinePayment(q, { paymentMode, amountPaid, cashTendered, settings, customer }) {
+// Bayad (gaya ng server): PAID / CREDIT / PARTIAL. `payments` = split (2+ paraan)
+export function offlinePayment(q, { paymentMode, amountPaid, cashTendered, payments, settings, customer }) {
   const due = C(q.amountDue);
   let paid;
-  if (due === 0 || paymentMode === "PAID") paid = due;
+  const split = due > 0 && ["PAID", "PARTIAL"].includes(paymentMode) && payments?.length ? payments : null;
+  if (split) {
+    paid = split.reduce((s, p) => s + C(p.amount), 0);
+    if (paymentMode === "PAID" ? paid !== due : paid >= due) throw new OfflineError("Hindi tugma ang split payment sa babayaran.");
+  } else if (due === 0 || paymentMode === "PAID") paid = due;
   else if (paymentMode === "CREDIT") paid = 0;
   else if (paymentMode === "PARTIAL") {
     paid = C(amountPaid);
@@ -103,11 +107,13 @@ export function offlinePayment(q, { paymentMode, amountPaid, cashTendered, setti
   let tendered = null, change = 0;
   if (has(cashTendered)) {
     tendered = C(cashTendered);
-    if (tendered < paid) throw new OfflineError("Kulang ang cash na ibinigay.");
-    change = tendered - paid;
+    const cashPart = split ? C(split.find((p) => p.method === "CASH")?.amount) : paid;
+    if (tendered < cashPart) throw new OfflineError("Kulang ang cash na ibinigay.");
+    change = tendered - cashPart;
   }
   return {
     amountPaid: P(paid), balanceDue: P(balance), cashTendered: tendered === null ? null : P(tendered), change: P(change),
+    ...(split ? { splitPayments: split } : {}),
     paymentStatus: balance === 0 ? "PAID" : paid === 0 ? "CREDIT" : "PARTIAL",
   };
 }

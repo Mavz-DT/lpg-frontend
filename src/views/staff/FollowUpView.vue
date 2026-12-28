@@ -102,7 +102,7 @@ onMounted(async () => {
           <div v-if="pushMsg" class="px-2 py-1 small text-success border-bottom">{{ pushMsg }}</div>
           <div v-if="!udue" class="text-center text-muted py-5"><span class="spinner-border"></span></div>
           <div v-else-if="!dueList.length" class="text-center text-muted py-5 small">
-            Walang utang na overdue o malapit na ang due. Ang due dates ay inilalagay sa Daily Sales kapag Utang o Partial.
+            Walang utang na overdue o malapit na ang due. Ang due dates ay inilalagay sa Daily Sales kapag Utang, o Split na may kulang.
           </div>
           <div v-else class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">

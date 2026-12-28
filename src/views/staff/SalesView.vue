@@ -9,7 +9,7 @@ import SearchBox from "../../components/SearchBox.vue";
 import { matches } from "../../utils/search.js";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
-import { LINE_LABEL, PAY_LABEL, saleNoLabel } from "../../utils/receipt.js";
+import { LINE_LABEL, PAY_LABEL, saleNoLabel, splitSummary } from "../../utils/receipt.js";
 
 // Listahan ng benta kada business day. STAFF: ngayong araw lang. ADMIN: kahit anong araw.
 // Ang VOIDED ay hindi nawawala — nakalista kasama ang dahilan at kung sino.
@@ -202,6 +202,7 @@ onMounted(load);
                     <span v-if="s.status === 'VOIDED' && s.replacedByNo" class="badge text-bg-secondary" :title="`Pinalitan ng ${saleNoLabel(s.replacedByNo)}`">NA-EDIT → {{ saleNoLabel(s.replacedByNo) }}</span>
                     <span v-else-if="s.status === 'VOIDED'" class="badge text-bg-danger">VOIDED</span>
                     <span v-else class="badge" :class="s.paymentStatus === 'PAID' ? 'text-bg-success' : 'text-bg-warning'">{{ PAY_LABEL[s.paymentStatus] }}</span>
+                    <div v-if="splitSummary(s)" class="text-muted line-note mt-1">{{ splitSummary(s) }}</div>
                     <i v-if="s.delivery?.isDelivery" class="bi bi-truck text-primary ms-1" :title="`Delivery: ${s.delivery.status}`"></i>
                     <i v-if="s.stockCorrected" class="bi bi-exclamation-diamond text-info ms-1" title="Nabenta nang kulang ang stock sa system"></i>
                     <span v-if="s.replacesNo" class="badge text-bg-info ms-1" :title="`Kapalit ng ${saleNoLabel(s.replacesNo)}${s.editReason ? ': ' + s.editReason : ''}`"><i class="bi bi-pencil-square me-1"></i>Edit</span>

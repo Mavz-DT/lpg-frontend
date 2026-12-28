@@ -5,7 +5,7 @@ import CashDrawerButton from "./CashDrawerButton.vue";
 import GiveawayModal from "./GiveawayModal.vue";
 import { useAuthStore } from "../stores/auth.js";
 import {
-  receiptRows, totalRows, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
+  receiptRows, totalRows, payParts, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
   getPrinterWidth, setPrinterWidth, printViaRawBT, printViaSystem,
 } from "../utils/receipt.js";
 
@@ -23,7 +23,7 @@ const rows = computed(() => receiptRows(props.sale));
 const totals = computed(() => totalRows(props.sale));
 const dueList = computed(() => dueReceiptRows(props.sale));
 // May cash na papasok/lalabas sa kaha → naka-highlight ang drawer button
-const cashy = computed(() => props.sale.status === "ACTIVE" && (props.sale.paymentMethod || "CASH") === "CASH" && (props.sale.amountPaid > 0 || props.sale.cashRefund > 0));
+const cashy = computed(() => props.sale.status === "ACTIVE" && (props.sale.cashRefund > 0 || payParts(props.sale).some((p) => p.method === "CASH" && p.amount > 0)));
 const when = computed(() =>
   new Date(props.sale.saleDate).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })
 );

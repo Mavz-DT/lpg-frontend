@@ -52,6 +52,18 @@ export function receiptRows(sale) {
   return rows;
 }
 
+// Ibinayad kada paraan. Split payment = higit sa isa.
+export const METHOD_LABEL = { CASH: "Cash", GCASH: "GCash", BANK: "Bank" };
+export const payParts = (sale) =>
+  sale.splitPayments?.length ? sale.splitPayments : [{ method: sale.paymentMethod || "CASH", amount: sale.amountPaid || 0, refNo: sale.paymentRefNo || "" }];
+// Buod para sa mga table, hal. "Cash ₱50.00 + GCash ₱50.00" o "Cash ₱50.00 + Utang ₱50.00" ("" kapag hindi hati)
+export const splitSummary = (sale) => {
+  if (!sale.splitPayments?.length && sale.paymentStatus !== "PARTIAL") return "";
+  const parts = payParts(sale).map((p) => `${METHOD_LABEL[p.method]} ₱${money(p.amount)}`);
+  if (sale.balanceDue > 0) parts.push(`Utang ₱${money(sale.balanceDue)}`);
+  return parts.join(" + ");
+};
+
 export function totalRows(sale) {
   const r = [];
   if (sale.deliveryFee) r.push(["Delivery fee", money(sale.deliveryFee)]);
@@ -60,11 +72,15 @@ export function totalRows(sale) {
   if (sale.refundToCharges) r.push(["Refund na ibinawas", `-${money(sale.refundToCharges)}`]);
   if (sale.refundToDebt) r.push(["Refund ibinawas sa utang", money(sale.refundToDebt)]);
   r.push(["BABAYARAN", money(sale.amountDue), true]);
-  r.push([sale.paymentMethod && sale.paymentMethod !== "CASH" ? `Ibinayad (${sale.paymentMethod === "GCASH" ? "GCash" : "Bank"}${sale.paymentRefNo ? " " + sale.paymentRefNo : ""})` : "Ibinayad", money(sale.amountPaid)]);
+  const parts = payParts(sale);
+  for (const p of parts) {
+    const how = p.method !== "CASH" || parts.length > 1 ? ` (${METHOD_LABEL[p.method]}${p.refNo ? " " + p.refNo : ""})` : "";
+    r.push([`Ibinayad${how}`, money(p.amount)]);
+  }
   if (sale.paymentStatus === "COD") r.push(["COD (babayaran sa rider)", money(sale.codDue), true]);
   if (sale.balanceDue) r.push(["Utang", money(sale.balanceDue), true]);
   if (sale.cashTendered !== null && sale.cashTendered !== undefined) {
-    r.push(["Cash", money(sale.cashTendered)]);
+    r.push([parts.length > 1 ? "Cash na inabot" : "Cash", money(sale.cashTendered)]);
     r.push(["Sukli", money(sale.change)]);
   }
   if (sale.cashRefund) r.push(["Ibinalik na cash (refund)", money(sale.cashRefund), true]);
@@ -175,7 +191,6 @@ ${sale.status === "VOIDED" ? '<div class="c void">VOIDED</div>' : ""}
 }
 
 // ---------------------------------------------------------- Resibo ng BAYAD --
-export const METHOD_LABEL = { CASH: "Cash", GCASH: "GCash", BANK: "Bank" };
 export const paymentNoLabel = (n) => `P-${String(n).padStart(6, "0")}`;
 const paymentRows = (p) => [
   ["Bayad", paymentNoLabel(p.paymentNo)],
