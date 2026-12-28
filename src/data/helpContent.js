@@ -481,6 +481,17 @@ export const HELP = {
       ] },
     ],
   },
+  "/billing": {
+    title: "Billing & Subscription",
+    sections: [
+      { h: "Paano magbayad", items: [
+        "I-scan ang QR o magpadala sa GCash number na nasa Billing page. Ang nasa page na iyon ang sundin: maaaring iba ang number at QR ng bawat system provider.",
+        "Tingnan muna kung tugma ang pangalan ng account bago ipadala ang bayad.",
+        "Ilagay ang GCash Reference No., halaga at petsa, tapos \"I-submit ang Bayad\". ADMIN lang ang makakapag-submit.",
+        "PENDING muna ang bayad habang vine-verify. Kapag na-verify, madadagdagan ng 1 buwan ang subscription. Makikita ang status sa Payment History.",
+      ] },
+    ],
+  },
   "/setup": {
     title: "Setup Wizard",
     sections: [

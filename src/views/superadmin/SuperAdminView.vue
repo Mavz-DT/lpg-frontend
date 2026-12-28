@@ -274,7 +274,13 @@ async function delAnn(a) {
 }
 
 // ===================== Billing & Payments =====================
-const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", defaultFees: { rdt: 0, fredren: 500 }, defaultBranchFees: { rdt: 150, fredren: null } });
+const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", gcashHubs: { fredren: { gcashNumber: "", gcashName: "", qrImageUrl: "" } }, defaultFees: { rdt: 0, fredren: 500 }, defaultBranchFees: { rdt: 150, fredren: null } });
+// Ang GCash ng rdt ay nasa mismong billingSettings; ang ibang hub ay nasa gcashHubs
+const SAMPLE_QR = { rdt: "/images/gcash-qr.png", fredren: "/images/lpgAlly_gcash-qr.png" };
+const gcashRows = computed(() => Object.entries(HUB_LABELS).map(([hub, label]) => {
+  const info = hub === "rdt" ? billingSettings : billingSettings.gcashHubs[hub];
+  return { hub, label, info, sampleQr: SAMPLE_QR[hub], usesMain: hub !== "rdt" && !info.gcashNumber && !info.qrImageUrl };
+}));
 const billingSaving = ref(false);
 const feeForm = reactive({ tenantId: "", monthlyFee: "", branchFee: "" });
 const payments = ref([]);
@@ -765,13 +771,19 @@ onUnmounted(() => clearInterval(onlineTimer));
           <span v-if="paymentsPending" class="badge bg-warning text-dark">{{ paymentsPending }} pending</span>
         </div>
         <div class="card-body">
-          <!-- GCash Settings -->
-          <div class="row g-2 align-items-end mb-4">
-            <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-qr-code me-1"></i>GCash Receiving Info</div></div>
-            <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gNum">GCash Number</label><input id="gNum" v-model="billingSettings.gcashNumber" type="text" class="form-control form-control-sm" placeholder="0917..." /></div>
-            <div class="col-6 col-md-3"><label class="form-label small mb-1" for="gName">Account Name</label><input id="gName" v-model="billingSettings.gcashName" type="text" class="form-control form-control-sm" placeholder="Juan D." /></div>
-            <div class="col-12 col-md-4"><label class="form-label small mb-1" for="gQr">QR Image (optional)</label><input id="gQr" v-model="billingSettings.qrImageUrl" type="text" class="form-control form-control-sm" placeholder="/images/gcash-qr.png o https://..." /></div>
-            <div class="col-12 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
+          <!-- GCash Settings kada hub -->
+          <div class="mb-4">
+            <div class="fw-semibold small mb-1"><i class="bi bi-qr-code me-1"></i>GCash Receiving Info (kada hub)</div>
+            <div class="small text-muted mb-2">Ito ang lalabas sa Billing page ng mga negosyo sa hub na iyon. Ang naka-"pareho" na hub ay susunod sa site na binuksan nila.</div>
+            <div v-for="g in gcashRows" :key="g.hub" class="row g-2 align-items-end mb-3">
+              <div class="col-12 small fw-semibold">{{ g.label }}</div>
+              <div class="col-6 col-md-3"><label class="form-label small mb-1" :for="`gNum-${g.hub}`">GCash Number</label><input :id="`gNum-${g.hub}`" v-model="g.info.gcashNumber" type="text" class="form-control form-control-sm" placeholder="0917..." /></div>
+              <div class="col-6 col-md-3"><label class="form-label small mb-1" :for="`gName-${g.hub}`">Account Name</label><input :id="`gName-${g.hub}`" v-model="g.info.gcashName" type="text" class="form-control form-control-sm" placeholder="Juan D." /></div>
+              <div class="col-9 col-md-5"><label class="form-label small mb-1" :for="`gQr-${g.hub}`">QR Image (optional)</label><input :id="`gQr-${g.hub}`" v-model="g.info.qrImageUrl" type="text" class="form-control form-control-sm" :placeholder="`${g.sampleQr} o https://...`" /></div>
+              <div class="col-3 col-md-1 text-center"><img v-if="g.info.qrImageUrl" :src="g.info.qrImageUrl" :alt="`QR ng ${g.label}`" class="rounded border" style="width: 48px; height: 48px; object-fit: contain;" /></div>
+              <div v-if="g.usesMain" class="col-12 small text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Wala pang number at QR — ang GCash ng {{ HUB_LABELS.rdt }} muna ang nakikita ng mga negosyo ng {{ g.label }}.</div>
+            </div>
+            <button class="btn btn-dark btn-sm" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button>
           </div>
 
           <!-- Default na Monthly Fee ng bagong tenant kada hub -->
