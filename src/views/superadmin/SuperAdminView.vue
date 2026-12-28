@@ -774,7 +774,7 @@ onUnmounted(() => clearInterval(onlineTimer));
           <!-- GCash Settings kada hub -->
           <div class="mb-4">
             <div class="fw-semibold small mb-1"><i class="bi bi-qr-code me-1"></i>GCash Receiving Info (kada hub)</div>
-            <div class="small text-muted mb-2">Ito ang lalabas sa Billing page ng mga negosyo sa hub na iyon. Ang naka-"pareho" na hub ay susunod sa site na binuksan nila.</div>
+            <div class="small text-muted mb-2">Ito ang lalabas sa Billing page ng mga negosyo sa hub na iyon. Ang naka-"pareho" na hub ay laging sa {{ HUB_LABELS.rdt }}.</div>
             <div v-for="g in gcashRows" :key="g.hub" class="row g-2 align-items-end mb-3">
               <div class="col-12 small fw-semibold">{{ g.label }}</div>
               <div class="col-6 col-md-3"><label class="form-label small mb-1" :for="`gNum-${g.hub}`">GCash Number</label><input :id="`gNum-${g.hub}`" v-model="g.info.gcashNumber" type="text" class="form-control form-control-sm" placeholder="0917..." /></div>
