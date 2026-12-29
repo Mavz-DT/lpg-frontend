@@ -252,3 +252,67 @@ export function printViaSystem(sale, tenant, width) {
   w.document.write(buildReceiptHtml(sale, tenant, width));
   w.document.close();
 }
+
+// ---------------------------------------------------------- SINGIL SA UTANG --
+// st = GET /customers/:id/statement. Iisang listahan ng linya para sa preview, RawBT at USB/System.
+// null = guhit; { l, r, b (bold), sub }
+export function statementLines(st) {
+  const day = (d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
+  const out = [{ l: "Customer", r: st.customer.name }, { l: "Petsa", r: whenShort(st.asOf) }, null];
+  for (const r of st.rows) {
+    // Ang note ng adjustment ay panloob — hindi ipiniprint sa customer
+    const name = r.saleNo ? saleNoLabel(r.saleNo) : r.kind === "ADJUSTMENT" ? "Dating utang" : "Iba pang utang";
+    out.push({ l: name, r: r.date ? day(r.date) : "" });
+    if (r.saleNo && r.items) out.push({ l: `  ${r.items.replace(/×/g, "x")}`, r: "", sub: true });
+    if (r.received > 0) {
+      out.push({ l: "  Halaga", r: money(r.total), sub: true });
+      out.push({ l: "  Bayad na", r: `-${money(r.received)}`, sub: true });
+    }
+    out.push({ l: "  Balanse", r: money(r.balance), b: true });
+  }
+  out.push(null, { l: "KABUUANG UTANG", r: money(st.total), b: true });
+  if (st.lastPayment) out.push({ l: `Huling bayad (${day(st.lastPayment.date)})`, r: money(st.lastPayment.amount), sub: true });
+  if (st.dues.length) {
+    out.push(null, { l: "Due dates:", r: "", b: true });
+    for (const d of st.dues) out.push({ l: `${dueDayLabel(d.dueDay)}${d.status === "OVERDUE" ? " (LAMPAS NA)" : d.status === "DUE_TODAY" ? " (NGAYON)" : ""}`, r: money(d.remaining) });
+  }
+  return out;
+}
+
+export function buildStatementEscPos(st, tenant, width = getPrinterWidth()) {
+  const W = width === "58" ? 32 : 48;
+  const hr = "-".repeat(W);
+  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
+  if (tenant?.address) s += ascii(tenant.address) + "\n";
+  if (tenant?.contactNumber) s += ascii(tenant.contactNumber) + "\n";
+  s += CMD.BOLD_ON + "SINGIL SA UTANG\n" + CMD.BOLD_OFF + CMD.LEFT + hr + "\n";
+  for (const x of statementLines(st)) s += x ? (x.b ? CMD.BOLD_ON : "") + twoCol(x.l, x.r, W) + "\n" + (x.b ? CMD.BOLD_OFF : "") : hr + "\n";
+  return s + hr + "\n" + CMD.CENTER + "Hindi ito resibo ng bayad.\nSalamat po!\n\n\n" + CMD.CUT;
+}
+
+export function printStatementRawBT(st, tenant, width) {
+  // Lahat ay ASCII/ESC-POS byte na (tingnan ang ascii()), kaya ligtas sa btoa
+  window.location.href = "rawbt:base64," + btoa(buildStatementEscPos(st, tenant, width));
+}
+
+export function buildStatementHtml(st, tenant, width = getPrinterWidth()) {
+  const mm = width === "58" ? 58 : 80;
+  const rows = statementLines(st)
+    .map((x) => (x ? `<div class="row${x.b ? " b" : ""}${x.sub ? " sub" : ""}${x.l.startsWith("  ") ? " in" : ""}"><span>${esc(x.l.trim())}</span><span class="r">${esc(x.r)}</span></div>` : "<hr>"))
+    .join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Singil - ${esc(st.customer.name)}</title>
+<style>@page{size:${mm}mm auto;margin:0}body{width:${mm - 6}mm;margin:0 auto;padding:3mm 0;font:11px/1.35 "Courier New",monospace;color:#000}
+.c{text-align:center}.row{display:flex;justify-content:space-between}.r{text-align:right;padding-left:4px;overflow-wrap:break-word}.b{font-weight:bold}
+.sub{font-size:10px}.in{padding-left:8px}hr{border:0;border-top:1px dashed #000;margin:4px 0}</style></head><body>
+<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>${esc(tenant?.address || "")}${tenant?.address ? "<br>" : ""}${esc(tenant?.contactNumber || "")}${tenant?.contactNumber ? "<br>" : ""}<b>SINGIL SA UTANG</b></div>
+<hr>${rows}<hr><div class="c">Hindi ito resibo ng bayad.<br>Salamat po!</div>
+<script>window.onload=function(){window.focus();window.print();}<\/script></body></html>`;
+}
+
+export function printStatementSystem(st, tenant, width) {
+  const w = window.open("", "_blank", "width=420,height=640");
+  if (!w) { alert("Na-block ang popup. Payagan ang popups para sa site na ito."); return; }
+  w.document.open();
+  w.document.write(buildStatementHtml(st, tenant, width));
+  w.document.close();
+}

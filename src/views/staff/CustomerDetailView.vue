@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import ReceiptModal from "../../components/ReceiptModal.vue";
+import StatementModal from "../../components/StatementModal.vue";
 import GiveawayModal from "../../components/GiveawayModal.vue";
 import EditDepositModal from "../../components/EditDepositModal.vue";
 import CustomerPinMap from "../../components/CustomerPinMap.vue";
@@ -249,6 +250,7 @@ async function doVoidPay() {
 
 // Benta (resibo)
 const saleOpen = ref(null);
+const billOpen = ref(false); // print na "Singil sa utang"
 
 // ===================== ADMIN: opening utang / opening loans =====================
 const adjOpen = ref(false);
@@ -422,6 +424,7 @@ onMounted(reloadAll);
             <button class="btn btn-success btn-sm fw-semibold mt-1" :disabled="!(c.balance > 0)" @click="openPay">
               <i class="bi bi-cash-coin me-1"></i>Tanggap ng Bayad
             </button>
+            <button v-if="c.balance > 0" class="btn btn-outline-primary btn-sm mt-1 ms-1" title="Listahan ng lahat ng hindi pa bayad" @click="billOpen = true"><i class="bi bi-printer me-1"></i>Singil sa utang</button>
           </div></div>
         </div>
         <div class="col-6 col-md-4">
@@ -755,6 +758,7 @@ onMounted(reloadAll);
     </AppModal>
 
     <!-- Resibo ng benta -->
+    <StatementModal v-if="billOpen" :customer-id="String(id)" @close="billOpen = false" />
     <ReceiptModal v-if="saleOpen" :sale="saleOpen" @close="saleOpen = null" />
     <GiveawayModal v-if="giveOpen && c" :customer-id="String(c._id)" :customer-name="c.name" @close="giveOpen = false" @done="onGiven" />
 

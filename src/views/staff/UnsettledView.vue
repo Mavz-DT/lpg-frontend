@@ -5,6 +5,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import CashDrawerButton from "../../components/CashDrawerButton.vue";
+import StatementModal from "../../components/StatementModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { businessDay } from "../../utils/phTime.js";
 import SearchBox from "../../components/SearchBox.vue";
@@ -85,6 +86,7 @@ const cents = (v) => Math.round(Number(v || 0) * 100);
 const payApplied = computed(() => Math.min(cents(pay.tendered), cents(pay.balance)) / 100);
 const paySukli = computed(() => Math.max(0, cents(pay.tendered) - cents(pay.balance)) / 100);
 const payReceipt = ref(null);
+const billFor = ref(""); // customer na sisingilin (print)
 const printWidth = ref(getPrinterWidth());
 async function submitPay() {
   payErr.value = "";
@@ -192,6 +194,7 @@ onMounted(load);
                 <td v-if="showDeliveredBy" class="text-center">{{ r.deliveredBy || "—" }}</td>
                 <td class="text-center text-nowrap">
                   <button class="btn btn-sm btn-success py-0" title="Tanggap ng Bayad" @click="openPay(r)"><i class="bi bi-cash-coin me-1"></i>Bayad</button>
+                  <button class="btn btn-sm btn-outline-primary py-0 ms-1" title="I-print ang singil sa utang (lahat ng hindi pa bayad)" :aria-label="`I-print ang singil sa utang ni ${r.customerName}`" @click="billFor = String(r.customer)"><i class="bi bi-printer"></i></button>
                   <button class="btn btn-sm btn-outline-secondary py-0 ms-1" title="History ng customer" @click="router.push(`/customers/${r.customer}`)"><i class="bi bi-clock-history"></i></button>
                 </td>
               </tr>
@@ -307,6 +310,8 @@ onMounted(load);
     </AppModal>
 
     <!-- Resibo ng bayad -->
+    <StatementModal v-if="billFor" :customer-id="billFor" @close="billFor = ''" />
+
     <AppModal v-if="payReceipt" :title="`Bayad ${paymentNoLabel(payReceipt.paymentNo)}`" icon="bi-receipt" @close="payReceipt = null">
       <div class="small" style="font-family: 'Courier New', monospace; max-width: 320px; margin: 0 auto;">
         <div class="d-flex justify-content-between"><span>Utang bago</span><span>{{ formatPeso(payReceipt.balanceBefore) }}</span></div>

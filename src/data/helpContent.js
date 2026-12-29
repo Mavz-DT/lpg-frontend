@@ -158,6 +158,7 @@ export const HELP = {
         "History: sa detalye ng customer, makikita ang bawat pagbabago (dati, bago, saan, kailan at sino). Nasa Audit Trail din (ADMIN).",
       ] },
       { h: "Paano", items: [
+        "Singil sa utang (sa tabi ng Tanggap ng Bayad): i-print ang listahan ng lahat ng hindi pa bayad ng customer at ang kabuuan ngayon.",
         "Tanggap ng Bayad: kapag sobra ang inabot, ibinabawas muna sa utang at ibinibigay ang sukli.",
         "Ledger: lahat ng utang, bayad, deposit, at refund — may balanse pagkatapos ng bawat isa.",
         "Hiniram: ang mga tangke na nasa customer at ang aktwal na deposit na ibinayad. Ito rin ang \"Hawak\" na makikita sa POS at sa listahan ng customers (hindi kasama ang hinuhulugan). ADMIN: may \"I-edit ang deposit\" dito para itama ang deposit (hindi galaw ang kaha).",
@@ -341,7 +342,11 @@ export const HELP = {
   },
   "/unsettled": {
     title: "Unsettled Sales (Utang)",
-    sections: [{ h: "Paano", items: [
+    sections: [{ h: "I-print ang singil sa utang", items: [
+      "Pindutin ang 🖨 sa tabi ng customer. Nakalista sa isang papel ang LAHAT ng hindi pa niya bayad: petsa, items, bayad na, balanse, at ang kabuuang utang ngayon. Kasama ang dating utang sa kuwaderno at ang mga due date.",
+      "Piliin ang lapad ng papel, tapos RawBT (Bluetooth sa Android) o USB / System. May parehong button na \"Singil sa utang\" sa detalye ng customer.",
+      "Hindi kasama ang hulugang tangke. Ang mismong lumang resibo ay nasa Customers → customer → Mga Benta (i-tap ang benta), pero ang utang doon ay ang halaga noong araw ng benta.",
+    ] }, { h: "Paano", items: [
       "Lahat ng benta na hindi pa fully bayad — ang listahan ng utang, kada benta (gaya ng online WRS).",
       "I-sort ayon sa petsa, customer, o balance; i-filter ayon sa customer (pangalan o numero) o driver (Delivered By). Sakop din ng customer search ang Partially Paid at Settled sa ibaba.",
       "Bayad: buo o partial. Ang bayad ay ibinabawas sa PINAKAMATANDANG utang muna, kaya ang luma ang unang mawawala sa listahan.",
