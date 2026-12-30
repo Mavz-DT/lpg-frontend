@@ -96,7 +96,7 @@ const CMD = {
   DOUBLE_ON: GS + "!\x11", DOUBLE_OFF: GS + "!\x00", CUT: GS + "V\x42\x00",
 };
 // ASCII lang ang ligtas sa karamihan ng thermal printer (walang ₱, ñ → n)
-const ascii = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/₱/g, "P").replace(/[^\x20-\x7E]/g, "");
+const ascii = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/₱/g, "P").replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E]/g, "");
 const wrap = (text, W) => {
   const out = [];
   let cur = "";
@@ -120,6 +120,21 @@ const twoCol = (l, r, W) => {
 const whenShort = (d) =>
   new Date(d).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).replace(",", "");
 
+// ---- Header at footer (tenant = auth.receiptInfo) — iisa sa benta, bayad at singil, RawBT man o USB
+export const DEFAULT_FOOTER = "Salamat po!";
+export const footerLines = (info) => {
+  const l = String(info?.footer || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  return l.length ? l : [DEFAULT_FOOTER];
+};
+const escHeader = (info, W) => {
+  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + wrap(ascii(info?.businessName || "LPG Store"), W).join("\n") + "\n" + CMD.BOLD_OFF;
+  for (const x of [info?.address, info?.contactNumber]) if (x) s += wrap(ascii(x), W).join("\n") + "\n";
+  return s;
+};
+const escFooter = (info, W) => footerLines(info).flatMap((l) => wrap(ascii(l), W)).join("\n") + "\n\n\n" + CMD.CUT;
+const htmlHeader = (info) => [`<b>${esc(info?.businessName || "LPG Store")}</b>`, esc(info?.address), esc(info?.contactNumber)].filter(Boolean).join("<br>");
+const htmlFooter = (info) => footerLines(info).map(esc).join("<br>");
+
 // Due dates ng utang (kung meron) — [["Dec 15, 2026", "500.00"], ...]
 const dueDayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 export const dueReceiptRows = (sale) => (sale.dueSchedule || []).map((d, i) => [`${i + 1}. ${dueDayLabel(d.dueDay)}`, money(d.amount)]);
@@ -127,9 +142,7 @@ export const dueReceiptRows = (sale) => (sale.dueSchedule || []).map((d, i) => [
 export function buildEscPos(sale, tenant, width = getPrinterWidth()) {
   const W = width === "58" ? 32 : 48;
   const hr = "-".repeat(W);
-  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
-  if (tenant?.address) s += ascii(tenant.address) + "\n";
-  if (tenant?.contactNumber) s += ascii(tenant.contactNumber) + "\n";
+  let s = escHeader(tenant, W);
   if (sale.status === "VOIDED") s += CMD.BOLD_ON + "*** VOIDED ***\n" + CMD.BOLD_OFF;
   s += CMD.LEFT + hr + "\n";
   s += twoCol("Sale", saleNoLabel(sale.saleNo), W) + "\n";
@@ -144,7 +157,7 @@ export function buildEscPos(sale, tenant, width = getPrinterWidth()) {
     s += hr + "\n" + CMD.BOLD_ON + "Due dates ng utang:\n" + CMD.BOLD_OFF;
     for (const [l, r] of due) s += twoCol(l, r, W) + "\n";
   }
-  s += hr + "\n" + CMD.CENTER + "Salamat po!\n\n\n" + CMD.CUT;
+  s += hr + "\n" + CMD.CENTER + escFooter(tenant, W);
   return s;
 }
 
@@ -178,14 +191,14 @@ export function buildReceiptHtml(sale, tenant, width = getPrinterWidth()) {
   hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
   .void { font-weight: bold; font-size: 14px; border: 2px solid #000; padding: 2px; margin: 4px 0; }
 </style></head><body>
-<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>${esc(tenant?.address || "")}${tenant?.address ? "<br>" : ""}${esc(tenant?.contactNumber || "")}</div>
+<div class="c">${htmlHeader(tenant)}</div>
 ${sale.status === "VOIDED" ? '<div class="c void">VOIDED</div>' : ""}
 <hr><table>
 <tr><td>Sale ${esc(saleNoLabel(sale.saleNo))}</td><td class="r">${esc(when(sale.saleDate))}</td></tr>
 <tr><td>Customer</td><td class="r">${esc(sale.customerName)}</td></tr>
 <tr><td>Cashier</td><td class="r">${esc(sale.createdByName)}</td></tr>
 </table><hr><table>${rows}</table><hr><table>${tots}</table>${due}<hr>
-<div class="c">Salamat po!</div>
+<div class="c">${htmlFooter(tenant)}</div>
 <script>window.onload=function(){window.focus();window.print();}<\/script>
 </body></html>`;
 }
@@ -208,7 +221,7 @@ const paymentRows = (p) => [
 export function buildPaymentEscPos(p, tenant, width = getPrinterWidth()) {
   const W = width === "58" ? 32 : 48;
   const hr = "-".repeat(W);
-  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
+  let s = escHeader(tenant, W);
   s += "RESIBO NG BAYAD\n";
   if (p.status === "VOIDED") s += CMD.BOLD_ON + "*** VOIDED ***\n" + CMD.BOLD_OFF;
   s += CMD.LEFT + hr + "\n";
@@ -216,7 +229,7 @@ export function buildPaymentEscPos(p, tenant, width = getPrinterWidth()) {
     if (!r) { s += hr + "\n"; continue; }
     s += (r[2] ? CMD.BOLD_ON : "") + twoCol(r[0], r[1], W) + "\n" + (r[2] ? CMD.BOLD_OFF : "");
   }
-  return s + hr + "\n" + CMD.CENTER + "Salamat po!\n\n\n" + CMD.CUT;
+  return s + hr + "\n" + CMD.CENTER + escFooter(tenant, W);
 }
 
 export function printPaymentRawBT(p, tenant, width) {
@@ -235,8 +248,8 @@ export function printPaymentSystem(p, tenant, width = getPrinterWidth()) {
 <style>@page{size:${mm}mm auto;margin:0}body{width:${mm - 6}mm;margin:0 auto;padding:3mm 0;font:11px/1.35 "Courier New",monospace}
 .c{text-align:center}.r{text-align:right;white-space:nowrap;padding-left:4px}table{width:100%;border-collapse:collapse}.b td{font-weight:bold}
 hr{border:0;border-top:1px dashed #000;margin:4px 0}</style></head><body>
-<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>RESIBO NG BAYAD${p.status === "VOIDED" ? "<br><b>VOIDED</b>" : ""}</div>
-<hr><table>${rows}</table><hr><div class="c">Salamat po!</div>
+<div class="c">${htmlHeader(tenant)}<br>RESIBO NG BAYAD${p.status === "VOIDED" ? "<br><b>VOIDED</b>" : ""}</div>
+<hr><table>${rows}</table><hr><div class="c">${htmlFooter(tenant)}</div>
 <script>window.onload=function(){window.focus();window.print();}<\/script></body></html>`;
   const w = window.open("", "_blank", "width=420,height=640");
   if (!w) { alert("Na-block ang popup. Payagan ang popups para sa site na ito."); return; }
@@ -282,12 +295,10 @@ export function statementLines(st) {
 export function buildStatementEscPos(st, tenant, width = getPrinterWidth()) {
   const W = width === "58" ? 32 : 48;
   const hr = "-".repeat(W);
-  let s = CMD.INIT + CMD.CENTER + CMD.BOLD_ON + ascii(tenant?.businessName || "LPG Store") + "\n" + CMD.BOLD_OFF;
-  if (tenant?.address) s += ascii(tenant.address) + "\n";
-  if (tenant?.contactNumber) s += ascii(tenant.contactNumber) + "\n";
+  let s = escHeader(tenant, W);
   s += CMD.BOLD_ON + "SINGIL SA UTANG\n" + CMD.BOLD_OFF + CMD.LEFT + hr + "\n";
   for (const x of statementLines(st)) s += x ? (x.b ? CMD.BOLD_ON : "") + twoCol(x.l, x.r, W) + "\n" + (x.b ? CMD.BOLD_OFF : "") : hr + "\n";
-  return s + hr + "\n" + CMD.CENTER + "Hindi ito resibo ng bayad.\nSalamat po!\n\n\n" + CMD.CUT;
+  return s + hr + "\n" + CMD.CENTER + "Hindi ito resibo ng bayad.\n" + escFooter(tenant, W);
 }
 
 export function printStatementRawBT(st, tenant, width) {
@@ -304,8 +315,8 @@ export function buildStatementHtml(st, tenant, width = getPrinterWidth()) {
 <style>@page{size:${mm}mm auto;margin:0}body{width:${mm - 6}mm;margin:0 auto;padding:3mm 0;font:11px/1.35 "Courier New",monospace;color:#000}
 .c{text-align:center}.row{display:flex;justify-content:space-between}.r{text-align:right;padding-left:4px;overflow-wrap:break-word}.b{font-weight:bold}
 .sub{font-size:10px}.in{padding-left:8px}hr{border:0;border-top:1px dashed #000;margin:4px 0}</style></head><body>
-<div class="c"><b>${esc(tenant?.businessName || "LPG Store")}</b><br>${esc(tenant?.address || "")}${tenant?.address ? "<br>" : ""}${esc(tenant?.contactNumber || "")}${tenant?.contactNumber ? "<br>" : ""}<b>SINGIL SA UTANG</b></div>
-<hr>${rows}<hr><div class="c">Hindi ito resibo ng bayad.<br>Salamat po!</div>
+<div class="c">${htmlHeader(tenant)}<br><b>SINGIL SA UTANG</b></div>
+<hr>${rows}<hr><div class="c">Hindi ito resibo ng bayad.<br>${htmlFooter(tenant)}</div>
 <script>window.onload=function(){window.focus();window.print();}<\/script></body></html>`;
 }
 

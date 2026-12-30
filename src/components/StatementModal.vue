@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import api, { errMsg } from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import AppModal from "./AppModal.vue";
+import ReceiptHeader from "./ReceiptHeader.vue";
 import { statementLines, getPrinterWidth, setPrinterWidth, printStatementRawBT, printStatementSystem } from "../utils/receipt.js";
 
 // "Singil sa utang": lahat ng hindi pa bayad ng isang customer, para i-print at ipangsingil
@@ -29,7 +30,7 @@ onMounted(async () => {
     <template v-else>
       <div class="statement mx-auto small">
         <div class="text-center">
-          <div class="fw-bold">{{ auth.businessName }}</div>
+          <ReceiptHeader />
           <div class="fw-bold">SINGIL SA UTANG</div>
         </div>
         <hr class="my-1">
@@ -48,8 +49,8 @@ onMounted(async () => {
       </div>
     </template>
     <template v-if="st?.rows.length" #footer>
-      <button class="btn btn-outline-primary btn-sm" @click="printStatementRawBT(st, auth.tenant, width)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
-      <button class="btn btn-outline-primary btn-sm" @click="printStatementSystem(st, auth.tenant, width)"><i class="bi bi-printer me-1"></i>USB / System</button>
+      <button class="btn btn-outline-primary btn-sm" @click="printStatementRawBT(st, auth.receiptInfo, width)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
+      <button class="btn btn-outline-primary btn-sm" @click="printStatementSystem(st, auth.receiptInfo, width)"><i class="bi bi-printer me-1"></i>USB / System</button>
     </template>
   </AppModal>
 </template>

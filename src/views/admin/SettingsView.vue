@@ -1,8 +1,10 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import ChipListInput from "../../components/ChipListInput.vue";
+import ReceiptHeader from "../../components/ReceiptHeader.vue";
+import { footerLines, DEFAULT_FOOTER } from "../../utils/receipt.js";
 import { DELIVERY_FEATURE } from "../../config/features.js";
 
 const auth = useAuthStore();
@@ -29,7 +31,20 @@ const form = reactive({
   enableProductQr: false,
   enableGiveaways: false,
   enableCashDrawer: false,
+  receiptName: "",
+  receiptFooter: "",
 });
+// Resibo: ang address at contact ay sa negosyo mismo (pareho ng nasa Setup Wizard)
+const biz = reactive({ address: "", contactNumber: "" });
+const bizSaved = { address: "", contactNumber: "" };
+function fillBiz(t) {
+  for (const k of ["address", "contactNumber"]) { biz[k] = t?.[k] || ""; bizSaved[k] = biz[k]; }
+}
+const footerCount = computed(() => form.receiptFooter.split("\n").filter((l) => l.trim()).length);
+const preview = computed(() => ({
+  businessName: form.receiptName.trim() || auth.businessName,
+  address: biz.address.trim(), contactNumber: biz.contactNumber.trim(), footer: form.receiptFooter,
+}));
 const WEEKDAYS = [[0, "Linggo"], [1, "Lunes"], [2, "Martes"], [3, "Miyerkules"], [4, "Huwebes"], [5, "Biyernes"], [6, "Sabado"]];
 function toggleClosed(d) {
   const s = new Set(form.closedWeekdays);
@@ -55,12 +70,16 @@ function fill(s) {
   form.enableProductQr = !!s.enableProductQr;
   form.enableGiveaways = !!s.enableGiveaways;
   form.enableCashDrawer = !!s.enableCashDrawer;
+  form.receiptName = s.receiptName || "";
+  form.receiptFooter = s.receiptFooter || "";
 }
 
 async function load() {
   loading.value = true;
   try {
-    fill((await api.get("/settings")).data);
+    const [{ data }] = await Promise.all([api.get("/settings"), auth.refreshMe().catch(() => {})]);
+    fill(data);
+    fillBiz(auth.tenant);
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -75,6 +94,9 @@ async function save() {
   try {
     const { data } = await api.put("/settings", { ...form });
     fill(data);
+    if (biz.address.trim() !== bizSaved.address || biz.contactNumber.trim() !== bizSaved.contactNumber) {
+      fillBiz((await api.patch("/settings/business", { address: biz.address, contactNumber: biz.contactNumber })).data);
+    }
     success.value = "Na-save ang settings.";
     auth.refreshMe().catch(() => {});
   } catch (e) {
@@ -171,6 +193,41 @@ onMounted(load);
                   <span class="input-group-text">₱</span>
                   <input v-model.number="form.defaultDeposits[size]" type="number" min="0" step="0.01"
                     class="form-control" placeholder="0.00" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <h6 class="fw-bold mb-1"><i class="bi bi-receipt me-1"></i>Resibo</h6>
+            <p class="small text-muted mb-3">Lumalabas sa resibo ng benta, resibo ng bayad, at singil sa utang.</p>
+            <div class="row g-3">
+              <div class="col-md-7">
+                <label class="form-label small fw-semibold mb-1" for="rcName">Pangalan sa resibo</label>
+                <input id="rcName" v-model="form.receiptName" maxlength="120" class="form-control form-control-sm" :placeholder="auth.businessName" />
+                <div class="form-text mb-2">Kapag blangko: <b>{{ auth.businessName }}</b> (registered name). Sa resibo lang ito; hindi nagbabago ang pangalan sa app, reports at billing.</div>
+                <label class="form-label small fw-semibold mb-1" for="rcAddr">Address</label>
+                <input id="rcAddr" v-model="biz.address" maxlength="200" class="form-control form-control-sm mb-2" placeholder="hal. Purok 3, Brgy. San Isidro, Tarlac City" />
+                <label class="form-label small fw-semibold mb-1" for="rcContact">Contact number</label>
+                <input id="rcContact" v-model="biz.contactNumber" maxlength="30" inputmode="tel" class="form-control form-control-sm mb-2" placeholder="0917 123 4567" />
+                <label class="form-label small fw-semibold mb-1" for="rcFooter">Footer</label>
+                <textarea id="rcFooter" v-model="form.receiptFooter" rows="3" maxlength="250" class="form-control form-control-sm" :class="{ 'is-invalid': footerCount > 5 }" :placeholder="DEFAULT_FOOTER"></textarea>
+                <div class="form-text" :class="{ 'text-danger': footerCount > 5 }">Hanggang 5 linya. Kapag blangko: "{{ DEFAULT_FOOTER }}"</div>
+              </div>
+              <div class="col-md-5">
+                <div class="small fw-semibold mb-1">Preview</div>
+                <div class="receipt-preview border rounded p-3 mx-auto small">
+                  <ReceiptHeader :info="preview" />
+                  <hr class="my-1">
+                  <div class="d-flex justify-content-between"><span>Refill 11kg x1</span><span>950.00</span></div>
+                  <hr class="my-1">
+                  <div class="d-flex justify-content-between fw-bold"><span>KABUUAN</span><span>950.00</span></div>
+                  <hr class="my-1">
+                  <div class="text-center text-break"><div v-for="(l, i) in footerLines(preview)" :key="i">{{ l }}</div></div>
                 </div>
               </div>
             </div>
@@ -278,3 +335,7 @@ onMounted(load);
     </div>
   </div>
 </template>
+
+<style scoped>
+.receipt-preview { max-width: 300px; font-family: "Courier New", monospace; background: #fff; color: #000; }
+</style>

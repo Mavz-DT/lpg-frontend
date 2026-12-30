@@ -285,7 +285,7 @@ const stockSet = computed(() => stock.value.filter((r) => r.fullQty || r.emptyQt
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Pangalan ng negosyo</label>
               <input :value="auth.businessName" class="form-control form-control-sm" disabled />
-              <div class="form-text">Business ID: <b>{{ auth.slug }}</b>. Para palitan ang pangalan, i-message ang support.</div>
+              <div class="form-text">Business ID: <b>{{ auth.slug }}</b>. Para palitan ang pangalan, i-message ang support. Kung sa resibo lang: Settings → Resibo.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold" for="wz-owner">Pangalan ng may-ari</label>

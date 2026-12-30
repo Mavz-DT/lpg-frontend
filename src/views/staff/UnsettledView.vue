@@ -322,8 +322,8 @@ onMounted(load);
       </div>
       <template #footer>
         <CashDrawerButton class="me-auto" up :reason="`Bayad ${paymentNoLabel(payReceipt.paymentNo)}`" :btn-class="payReceipt.method === 'CASH' ? 'btn-dark' : 'btn-outline-dark'" />
-        <button class="btn btn-outline-primary btn-sm" @click="printPaymentRawBT(payReceipt, auth.tenant, printWidth)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
-        <button class="btn btn-outline-primary btn-sm" @click="printPaymentSystem(payReceipt, auth.tenant, printWidth)"><i class="bi bi-printer me-1"></i>USB / System</button>
+        <button class="btn btn-outline-primary btn-sm" @click="printPaymentRawBT(payReceipt, auth.receiptInfo, printWidth)"><i class="bi bi-bluetooth me-1"></i>RawBT</button>
+        <button class="btn btn-outline-primary btn-sm" @click="printPaymentSystem(payReceipt, auth.receiptInfo, printWidth)"><i class="bi bi-printer me-1"></i>USB / System</button>
         <button class="btn btn-primary btn-sm" @click="payReceipt = null">Done</button>
       </template>
     </AppModal>

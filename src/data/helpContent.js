@@ -433,6 +433,8 @@ export const HELP = {
       "Brands at sizes na hawak ng negosyo; default na deposit kada size (pang-prefill lang).",
       "Setup Wizard (button sa itaas): ulitin ang unang setup (negosyo, presyo, paunang stock, features, staff).",
       "Mga feature: utang, hulugang tangke (default na buwan), QR code ng produkto, Giveaways, Cash drawer. Naka-OFF ang mga bago hangga't hindi mo in-on.",
+      "Resibo: ilagay ang pangalan sa resibo, address, contact number at footer (hanggang 5 linya). May preview bago i-save. Gamit ito sa resibo ng benta, resibo ng bayad, at singil sa utang.",
+      "Kapag blangko ang pangalan sa resibo, ang registered name ang lalabas. Hindi nito binabago ang pangalan sa app, reports at billing; i-message ang support para palitan ang registered name. Hiwalay ang resibo ng bawat branch.",
       "Swap fee: dagdag na singil kada tangke kapag Swap (ibang brand ang empty ng customer). Walang swap fee ang Refill (parehong brand).",
       "Mga uri ng customer — para sa Customer Tracking (pwedeng magdagdag o magtanggal).",
       "Default na panimulang pera sa kaha: panukli sa umaga, para sa Cash Count. Puwedeng baguhin kada araw.",

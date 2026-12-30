@@ -3,6 +3,7 @@ import { ref, computed } from "vue";
 import AppModal from "./AppModal.vue";
 import CashDrawerButton from "./CashDrawerButton.vue";
 import GiveawayModal from "./GiveawayModal.vue";
+import ReceiptHeader from "./ReceiptHeader.vue";
 import { useAuthStore } from "../stores/auth.js";
 import {
   receiptRows, totalRows, payParts, dueReceiptRows, saleNoLabel, PAY_LABEL, isAndroid,
@@ -36,15 +37,15 @@ const givenNow = ref([]);
 function onGiven(g) { giveOpen.value = false; givenNow.value.push(`${g.itemName}${g.qty > 1 ? ` ×${g.qty}` : ""}`); }
 
 function setWidth(w) { width.value = w; setPrinterWidth(w); }
-const printRawBT = () => printViaRawBT(props.sale, auth.tenant, width.value);
-const printUsb = () => printViaSystem(props.sale, auth.tenant, width.value);
+const printRawBT = () => printViaRawBT(props.sale, auth.receiptInfo, width.value);
+const printUsb = () => printViaSystem(props.sale, auth.receiptInfo, width.value);
 </script>
 
 <template>
   <AppModal :title="`Benta ${saleNoLabel(sale.saleNo)}`" icon="bi-receipt" @close="emit('close')">
     <div class="receipt mx-auto">
       <div class="text-center">
-        <div class="fw-bold">{{ auth.businessName }}</div>
+        <ReceiptHeader />
         <div v-if="sale.status === 'VOIDED'" class="badge text-bg-danger my-1">VOIDED</div>
       </div>
       <div class="d-flex justify-content-between small text-muted mt-1">

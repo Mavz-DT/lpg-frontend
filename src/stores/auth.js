@@ -33,6 +33,13 @@ export const useAuthStore = defineStore("auth", () => {
     const s = user.value?.settings || {};
     return DELIVERY_FEATURE ? s : { ...s, enableDelivery: false, enableScheduledDelivery: false };
   });
+  // Header/footer ng lahat ng resibo (Settings → Resibo). Blangkong pangalan = registered name.
+  const receiptInfo = computed(() => ({
+    businessName: settings.value.receiptName || businessName.value,
+    address: tenant.value?.address || "",
+    contactNumber: tenant.value?.contactNumber || "",
+    footer: settings.value.receiptFooter || "",
+  }));
   // Expired na subscription → Billing page lang (hindi naka-lock ang SuperAdmin na nag-iimpersonate)
   const billingLocked = computed(() => !!tenant.value?.subscriptionLocked && !impersonating.value);
   const setBillingLocked = (on) => {
@@ -162,7 +169,7 @@ export const useAuthStore = defineStore("auth", () => {
     token, user, expiresAt,
     isAuthenticated, isExpired, role, username, fullName,
     isSuperAdmin, isAdmin, isStaff, isRider,
-    enabledMenus, tenant, slug, businessName, settings, billingLocked, setBillingLocked,
+    enabledMenus, tenant, slug, businessName, settings, receiptInfo, billingLocked, setBillingLocked,
     canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession, branches, switchBranch,
     impersonating, startImpersonation, stopImpersonation,
   };
